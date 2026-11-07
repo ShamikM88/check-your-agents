@@ -1,0 +1,22 @@
+# Check Your Agents
+
+**Check Your Agents is an open-source accountability protocol for multi-agent work.** It is a lightweight,
+tool-independent record of what AI agents were asked to do, what they report doing, the evidence behind those
+reports, and what remains for a person to decide.
+
+> Your agent says it's done. Here's how to check.
+
+**Status: 0.1 in progress.** Nothing here is ready to use yet. The core of 0.1 is the protocol, a paste-in block,
+a reference ledger, a ledger skill and a compatibility guide.
+
+## Where to look
+
+- [Product requirements](docs/prd.md): what 0.1 is, who it is for, and the protocol (Appendix A, frozen as
+  protocol 0.1).
+- [Agent ledger](../../issues/1): this repository's own ledger, kept under the protocol.
+
+The quick start, protocol, skills and security pages will be added under [`docs/`](docs/) as 0.1 is built.
+
+## Licence
+
+[MIT](LICENSE).
