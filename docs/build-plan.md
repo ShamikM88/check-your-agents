@@ -1,6 +1,6 @@
 # 0.1 build plan
 
-Status: draft for the maintainer's sign-off. Planned in issue #2. Nothing in this plan starts until it is signed off.
+Status: signed off by the maintainer on 8 November 2026. Planned in issue #2. Each item still gets its own plan and sign-off before its build starts.
 
 ## At a glance
 
@@ -94,7 +94,7 @@ Target dates. The core must land by Monday 30 November 2026.
 
 | Dates (2026) | Work |
 |---|---|
-| 8 to 10 Nov | #2: this plan reviewed and signed off; open decisions settled |
+| 8 to 10 Nov | #2: this plan signed off and decisions taken (8 Nov); review and merge of #13 |
 | 9 to 13 Nov | #3: comparison (Perplexity). #4: R1 written, reviewed and merged by 12 Nov |
 | 14 Nov | The maintainer decides the comparison's proposed requirement changes |
 | 12 to 18 Nov | #5: check suite and CI. #7: R3 drafted from 12 Nov |
