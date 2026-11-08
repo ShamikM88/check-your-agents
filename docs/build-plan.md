@@ -2,7 +2,7 @@
 
 Status: draft for the maintainer's sign-off. Planned in issue #2. Nothing in this plan starts until it is signed off.
 
-## In plain English
+## At a glance
 
 Version 0.1 is a rulebook for AI agents (the protocol), a short block of instructions people can paste into any
 agent, a worked example, one installable skill, a page saying which tools it works with, and two optional helper
