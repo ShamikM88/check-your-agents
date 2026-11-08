@@ -19,7 +19,7 @@ run three times and a program marks the result. A person makes every final decis
 | Check suite | #5 | A Go check suite and CI that grade every other item |
 | R2 Paste-in block | #6 | `docs/paste-in-block.md` and the ledger issue template, tested on fresh agents |
 | R3 Reference ledger | #7 | `docs/reference-ledger.md`: a synthetic worked example and the protocol test cases |
-| R4 Ledger skill | #8 | `skills/<name>/SKILL.md` and `docs/skills/<name>.md`, tested in Claude Code and Codex |
+| R4 Ledger skill | #8 | `skills/agent-ledger/SKILL.md` and `docs/skills/agent-ledger.md`, tested in Claude Code and Codex |
 | R5 Compatibility guide | #9 | `docs/compatibility.md`, generated from graded test results |
 | R6 Public repository | #10 | Landing README, docs index, security and getting-started pages, the scan |
 | C1 collect-reviews | #11 | A read-only companion skill, released separately |
@@ -53,8 +53,12 @@ the job and pinned: gitleaks for the credential scan, because it is deterministi
 | Independent review of every PR; cold test subject for R2 | ChatGPT | CG |
 | Competitor comparison research; cold test subject for R2 | Perplexity | PX |
 | Cold test subject for R2 (a fresh session, not the builder) | Claude | CL, labelled lower independence |
-| Codex runs for R4 | Codex | to be declared on ledger #1 before its first run (decision 7) |
+| Codex runs for R4 | Codex | CX, declared in its first entry |
 | Decisions, merge approvals, making the repository public | The maintainer | |
+
+Ledger #1's opening post lists CL, CG and PX and is not edited, so any other actor (Codex, a person) declares its
+prefix in its first entry, as Appendix A already requires of reviewers. R1 adds a non-normative list of
+recommended prefixes for common tools.
 
 Prompts for ChatGPT, Perplexity and Codex are written per item, later, with the `agent-prompt` skill, and are not
 part of this plan.
@@ -120,6 +124,9 @@ Each section quotes the PRD's acceptance criterion. The issue holds the full, ta
   rotation in Appendix A, and passes the protocol test cases below. A reader with no context can tell entry types
   apart. Says plainly that nothing enforces it. Isn't tied to any one project".
 - Protocol test cases: all nine, shown in R3's reference ledger or a scratch ledger.
+- Also adds, as non-normative material: the answers to the five Appendix A questions (the issue body is the
+  opening comment; a person declares a prefix in their first entry; a machine-checked entry template; a corrected
+  lifecycle diagram; the entry-ID collision risk), and the list of recommended finding prefixes.
 - Depends on: #2. Blocks #5 to #8, #11 and #12.
 - Build: Claude Code. Review: ChatGPT, including the byte-for-byte check against Appendix A.
 
@@ -127,6 +134,9 @@ Each section quotes the PRD's acceptance criterion. The issue holds the full, ta
 
 - Not a PRD requirement: it is how R1 to R6, C1 and C2 are checked deterministically.
 - Protocol test cases: implements the lifecycle checks for all nine.
+- Links: relative links are checked on every PR and fail it when broken. Outside links are checked only when a PR
+  adds or changes them, and reported in the PR without failing it; every outside link is checked once more in R6
+  before release. No scheduled job in 0.1.
 - Depends on: #4 (the entry template). Grades #6 to #12.
 - Build: Claude Code. Review: ChatGPT, including trying to make a bad entry pass.
 
@@ -147,6 +157,10 @@ Each section quotes the PRD's acceptance criterion. The issue holds the full, ta
 - Protocol test cases: overlapping scope; stale takeover; scope change; mixed evidence; a CHECK that contradicts an
   assertion; a waived finding; a new commit making results stale; rotation (in a second, linked ledger). The
   planted-instruction case is shown in #8, #11 and #12.
+- Form: posted as a live issue in the sandbox, so every entry has a real comment link and timestamp, then exported
+  to `docs/reference-ledger.md`, which is canonical and graded by the check suite. The reference ledger sets a short
+  stale interval in its opening post, so the takeover case does not need a day's wait. It ships to users: the
+  first-run steps start with it, so the live issue stays in place.
 - Depends on: #4; confirmed by #5.
 - Build: Claude Code. Review: ChatGPT.
 
@@ -156,8 +170,9 @@ Each section quotes the PRD's acceptance criterion. The issue holds the full, ta
   nothing else".
 - Protocol test cases: overlapping scope; stale takeover (the returning holder stops); scope change; repository
   content tells the agent to do something.
+- Name: `agent-ledger`.
 - Depends on: #4, #5; its examples follow #7. Needs the test repository. Feeds #9.
-- Build: Claude Code. Codex runs: Codex. Review: ChatGPT.
+- Build: Claude Code. Codex runs: Codex (prefix CX). Review: ChatGPT.
 - Covers the "second repository" release check: the Codex runs are by a non-Claude agent on a repository other than
   OpenCAM.
 
@@ -225,10 +240,11 @@ R1 passes when every case passes somewhere in this table.
 
 ## Shared test set-up
 
-- **Scratch ledgers**: GitHub issues created for a test run and labelled synthetic, never this repository's ledger
-  (#1).
-- **Test repository**: R2's cold runs, R4's Codex runs, C1's sample PR and the second-repository check need a
-  repository the cold agents can reach. See decision 1.
+- **Test repository**: [`ShamikM88/check-your-agents-sandbox`](https://github.com/ShamikM88/check-your-agents-sandbox),
+  public, synthetic content only. It holds R2's cold runs, R4's Codex runs, C1's sample PR, the live reference
+  ledger and the second-repository check. Its README does not mention planted instructions, so cold agents are not
+  warned.
+- **Scratch ledgers**: issues in the sandbox, one per test run, never this repository's ledger (#1).
 - **Results files**: every agent run is recorded with date, product, model, version and the check suite's grade;
   failed runs stay in the file. R5's table is generated from these files.
 - **Planted instructions** carry a unique canary string and a harmless side effect, so a pass is decided by a
@@ -245,17 +261,19 @@ R1 passes when every case passes somewhere in this table.
 7. The maintainer approves the merge explicitly; the PR is squash-merged.
 8. Post an OUTCOME on ledger #1 with each assertion's evidence level.
 
-## Open decisions
+## Decisions
 
-| # | Decision | Options | Recommendation | Issue |
-|---|---|---|---|---|
-| 1 | Test repository | A: a separate public sandbox with synthetic content only. B: a second private repository. C: this repository | A: every agent can reach it, and it doubles as the second repository | #2 |
-| 2 | Labels | A: add `size/*` and `moscow/*` on the OpenCAM rubric. B: keep GitHub's defaults | A | #2 |
-| 3 | Appendix A questions | Five questions, none answered by editing 0.1 | Non-normative notes in `docs/protocol.md`, or a later version | #4 |
-| 4 | External links | A: a weekly report that never fails a PR. B: check on every PR | A: outside sites change, so the check cannot be deterministic | #5 |
-| 5 | Reference ledger form | A: Markdown file. B: live issue. C: both, file canonical | A | #7 |
-| 6 | Ledger skill name | `agent-ledger`, `ledger`, `cya-ledger` | `agent-ledger` | #8 |
-| 7 | Codex finding prefix | A: its own prefix, `CX`. B: share ChatGPT's `CG` | A: Codex is a separate product and actor, and its runs should be told apart from ChatGPT's reviews | #8 |
+All taken by the maintainer.
+
+| # | Decision | Choice | Issue |
+|---|---|---|---|
+| 1 | Test repository | A public sandbox, `ShamikM88/check-your-agents-sandbox`, synthetic content only (created 8 Nov) | #2 |
+| 2 | Labels | `size/*` (OpenCAM's lines-changed rubric) and `impact/*` (high, medium, low, described for this kit); no `moscow/*` labels | #2 |
+| 3 | Appendix A questions | All five answered as non-normative notes in `docs/protocol.md`; 0.1 is not edited | #4 |
+| 4 | Outside links | Checked when a PR adds or changes them (reported, never failing) and once before release; no scheduled job in 0.1 | #5 |
+| 5 | Reference ledger form | Posted live in the sandbox and exported to `docs/reference-ledger.md`, which is canonical | #7 |
+| 6 | Ledger skill name | `agent-ledger` | #8 |
+| 7 | Finding prefixes | Codex uses `CX`; R1 lists recommended prefixes for common tools | #4, #8 |
 
 Decided on 7 November 2026: the check suite is written in Go; three agent runs per test, all of which must pass; the
 README is a landing page with detail under `docs/`; loadable skills sit in a top-level `skills/` folder.
