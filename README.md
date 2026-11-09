@@ -13,6 +13,7 @@ a reference ledger, a ledger skill and a compatibility guide.
 
 - [Product requirements](docs/prd.md): what 0.1 is, who it is for, and the protocol (Appendix A, frozen as
   protocol 0.1).
+- [Build plan](docs/build-plan.md): what 0.1 delivers, in what order, and how each piece is checked.
 - [Agent ledger](../../issues/1): this repository's own ledger, kept under the protocol.
 
 The quick start, protocol, skills and security pages will be added under [`docs/`](docs/) as 0.1 is built.
