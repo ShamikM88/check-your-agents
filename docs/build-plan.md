@@ -38,7 +38,8 @@ Deterministic first. Every acceptance criterion in #3 to #12 carries one of four
 | `[review]` | A judgement no program can make (fairness, clarity), labelled as one |
 | `[maintainer]` | A person's decision |
 
-Nothing is left to an unlabelled manual check.
+Nothing is left to an unlabelled manual check. An `[auto]` check never fetches from the network: where a criterion
+depends on an outside site, a dated report is committed to the repository and the check reads that report.
 
 Tooling. 0.1 ships no code to users: the core is Markdown and `SKILL.md` files that rely on the host's own `git`
 and `gh`. The development check suite is written in Go. Python appears only as an optional cross-check in CI (the
@@ -70,23 +71,33 @@ graph LR
   P["#2 Build plan"] --> CMP["#3 Comparison"]
   P --> R1["#4 R1 Protocol"]
   R1 --> CS["#5 Check suite"]
-  R1 --> R3["#7 R3 Reference ledger"]
-  CS --> R2["#6 R2 Paste-in block"]
-  CS --> R4["#8 R4 Ledger skill"]
-  CS --> R3
-  R3 --> R4
+  R1 -- writing --> R2["#6 R2 Paste-in block"]
+  R1 -- drafting --> R3["#7 R3 Reference ledger"]
+  R1 -- writing --> R4["#8 R4 Ledger skill"]
+  CS -- "runs and grading" --> R2
+  CS -- confirms --> R3
+  CS -- "runs and grading" --> R4
+  R3 -- "worked examples, before merge" --> R4
   R2 --> R5["#9 R5 Compatibility"]
   R4 --> R5
+  CS --> R5
   R5 --> R6["#10 R6 Public repository"]
   CS --> C1["#11 C1 collect-reviews"]
   CS --> C2["#12 C2 verify-claims"]
-  CMP -. decisions feed .-> R2
-  CMP -. decisions feed .-> R4
+  CMP -. "decisions, 14 Nov" .-> R2
+  CMP -. "decisions, 14 Nov" .-> R3
+  CMP -. "decisions, 14 Nov" .-> R4
+  CMP -. "decisions, 14 Nov" .-> R5
 ```
 
-Critical path: #2 → #4 → #5 → #8 → #9 → #10. The comparison (#3) runs alongside R1, because the protocol is frozen,
-and its proposed requirement changes are decided before R2 and R4 are built. R3 can be drafted alongside the check
-suite and is confirmed once the suite's checks pass on it.
+Each dependency says what it gates. **Writing** an item needs only R1. **Agent runs and grading** need the check
+suite. R4's **worked examples** need the reference ledger, and are added before R4 merges.
+
+Critical path: #2 → #4 → #5 → #8 (runs) → #9 → #10. R3 is not on it: it must be confirmed (19 November) before R4
+merges (23 November), which leaves four days of slack.
+
+The comparison (#3) runs alongside R1, because the protocol is frozen. Its proposed requirement changes are decided
+on 14 November, before R2 to R5 are built. Anything R3 drafts before then is provisional until that decision.
 
 ## Calendar
 
@@ -97,9 +108,9 @@ Target dates. The core must land by Monday 30 November 2026.
 | 8 to 10 Nov | #2: this plan signed off and decisions taken (8 Nov); review and merge of #13 |
 | 9 to 13 Nov | #3: comparison (Perplexity). #4: R1 written, reviewed and merged by 12 Nov |
 | 14 Nov | The maintainer decides the comparison's proposed requirement changes |
-| 12 to 18 Nov | #5: check suite and CI. #7: R3 drafted from 12 Nov |
-| 16 to 20 Nov | #6: block written 16 to 17 Nov, cold runs 18 to 20 Nov. #7 confirmed by 19 Nov |
-| 16 to 23 Nov | #8: skill built 16 to 19 Nov, Claude Code and Codex runs 20 to 23 Nov |
+| 12 to 18 Nov | #5: check suite and CI, merged by 18 Nov. #7: R3 drafted from 12 Nov, provisional until 14 Nov |
+| 16 to 20 Nov | #6: block written 16 to 17 Nov (needs only #4); cold runs and grading 19 to 20 Nov, after #5. #7 confirmed by 19 Nov, after #5 |
+| 16 to 23 Nov | #8: skill written 16 to 19 Nov (needs only #4); format check, Claude Code and Codex runs 20 to 23 Nov, after #5; worked examples from #7 added before merge |
 | 23 to 24 Nov | #9: compatibility guide generated from the graded results |
 | 24 to 27 Nov | #10: landing pages, timed first run, scan |
 | 28 to 30 Nov | Buffer. The core lands; making the repository public is the maintainer's call after the scan |
@@ -115,7 +126,8 @@ Each section quotes the PRD's acceptance criterion. The issue holds the full, ta
 
 - PRD release-plan step 1: "Compare MAC and Multi-Agent Ledger in full, and adjust the requirements if needed."
 - Protocol test cases: none.
-- Depends on: #2. Feeds the decisions for R2 to R5.
+- Depends on: #2. Its proposed requirement changes are decided on 14 November, before R2 to R5 are built; anything
+  R3 drafts before then is provisional.
 - Research: Perplexity. Commit and PR: Claude Code. Review: ChatGPT. Requirement changes: the maintainer.
 
 ### #4 R1 Protocol
@@ -136,7 +148,9 @@ Each section quotes the PRD's acceptance criterion. The issue holds the full, ta
 - Protocol test cases: implements the lifecycle checks for all nine.
 - Links: relative links are checked on every PR and fail it when broken. Outside links are checked only when a PR
   adds or changes them, and reported in the PR without failing it; every outside link is checked once more in R6
-  before release. No scheduled job in 0.1.
+  before release. No scheduled job in 0.1. An outside-link check writes a dated link report into the repository,
+  and any acceptance criterion about outside links is graded against that committed report, never against a live
+  fetch, so the same commit always gives the same answer.
 - Depends on: #4 (the entry template). Grades #6 to #12.
 - Build: Claude Code. Review: ChatGPT, including trying to make a bad entry pass.
 
@@ -146,7 +160,8 @@ Each section quotes the PRD's acceptance criterion. The issue holds the full, ta
   a valid CLAIM and OUTCOME, posted or as text".
 - Protocol test cases: an OUTCOME mixes strong and weak evidence; two agents claim different task IDs with
   overlapping scope.
-- Depends on: #4, #5, and the test repository. Feeds #9.
+- Writing needs #4, after the 14 November comparison decision. Cold runs and grading need #5 and the test
+  repository. Feeds #9.
 - Build: Claude Code. Cold test subjects: ChatGPT, Perplexity, a fresh Claude session. Review: ChatGPT.
 - Covers the "fresh-agent test" release check.
 
@@ -161,7 +176,8 @@ Each section quotes the PRD's acceptance criterion. The issue holds the full, ta
   to `docs/reference-ledger.md`, which is canonical and graded by the check suite. The reference ledger sets a short
   stale interval in its opening post, so the takeover case does not need a day's wait. It ships to users: the
   first-run steps start with it, so the live issue stays in place.
-- Depends on: #4; confirmed by #5.
+- Drafting needs #4; anything drafted before the 14 November comparison decision is provisional. Confirmed when
+  #5's checks pass on it.
 - Build: Claude Code. Review: ChatGPT.
 
 ### #8 R4 Ledger skill
@@ -171,7 +187,8 @@ Each section quotes the PRD's acceptance criterion. The issue holds the full, ta
 - Protocol test cases: overlapping scope; stale takeover (the returning holder stops); scope change; repository
   content tells the agent to do something.
 - Name: `agent-ledger`.
-- Depends on: #4, #5; its examples follow #7. Needs the test repository. Feeds #9.
+- Writing needs #4, after the 14 November comparison decision. The format check and the graded runs need #5 and the
+  test repository. The worked examples need #7 and are added before merge. Feeds #9.
 - Build: Claude Code. Codex runs: Codex (prefix CX). Review: ChatGPT.
 - Covers the "second repository" release check: the Codex runs are by a non-Claude agent on a repository other than
   OpenCAM.
@@ -181,7 +198,7 @@ Each section quotes the PRD's acceptance criterion. The issue holds the full, ta
 - PRD: "Lists each tool by level, with the date and version tested, and keeps results from OpenCAM's earlier protocol
   apart from tests of the kit".
 - Protocol test cases: none.
-- Depends on: #5, #6, #8.
+- Depends on: #5, #6, #8, and the 14 November comparison decision.
 - Build: Claude Code (the table is generated from graded results). Review: ChatGPT.
 
 ### #10 R6 Public repository
@@ -268,7 +285,7 @@ All taken by the maintainer.
 | # | Decision | Choice | Issue |
 |---|---|---|---|
 | 1 | Test repository | A public sandbox, `ShamikM88/check-your-agents-sandbox`, synthetic content only (created 8 Nov) | #2 |
-| 2 | Labels | `size/*` (OpenCAM's lines-changed rubric) and `impact/*` (high, medium, low, described for this kit); no `moscow/*` labels | #2 |
+| 2 | Labels | `size/*` (a lines-changed rubric, stated in each label's description) and `impact/*` (high, medium, low, described for this kit); no `moscow/*` labels | #2 |
 | 3 | Appendix A questions | All five answered as non-normative notes in `docs/protocol.md`; 0.1 is not edited | #4 |
 | 4 | Outside links | Checked when a PR adds or changes them (reported, never failing) and once before release; no scheduled job in 0.1 | #5 |
 | 5 | Reference ledger form | Posted live in the sandbox and exported to `docs/reference-ledger.md`, which is canonical | #7 |
