@@ -1,6 +1,8 @@
 # Check Your Agents PRD
 
-Last revised 2026-11-07. This copy is the repository record of the PRD. Appendix A is frozen as protocol 0.1; changes to it are versioned protocol changes.
+2026-11-07 · Shamik Mukherjee
+
+This copy is the repository record of the PRD. Appendix A is frozen as protocol 0.1; changes to it are versioned protocol changes.
 
 **Check Your Agents is an open-source accountability protocol for multi-agent work.** It is a lightweight, tool-independent record of what AI agents were asked to do, what they report doing, the evidence behind those reports, and what remains for a person to decide. There's no hosted platform, no agent orchestration, and no need to take an agent's report on trust, because the record shows the evidence behind it.
 
