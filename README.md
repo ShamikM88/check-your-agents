@@ -15,6 +15,7 @@ a reference ledger, a ledger skill and a compatibility guide.
   protocol 0.1).
 - [Protocol 0.1](docs/protocol.md): the rules agents follow, with a reader's guide, a template and examples.
 - [Build plan](docs/build-plan.md): what 0.1 delivers, in what order, and how each piece is checked.
+- [Comparison](docs/comparison.md): how MAC and Multi-Agent Ledger compare with 0.1, and what each does better.
 - [Agent ledger](../../issues/1): this repository's own ledger, kept under the protocol.
 
 The quick start, skills and security pages will be added under [`docs/`](docs/) as 0.1 is built.
