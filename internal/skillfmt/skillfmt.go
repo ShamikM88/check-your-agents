@@ -43,9 +43,27 @@ func CheckDir(dir string) []string {
 	}
 
 	// S1 (with D3): the directory contains a file named exactly SKILL.md.
+	// The name is taken from the directory listing, not os.Stat, because
+	// case-insensitive filesystems (NTFS, macOS default) resolve a lookup
+	// for "SKILL.md" to a file stored as "skill.md". The listing reports
+	// the stored case, so the check behaves the same everywhere.
 	skillPath := filepath.Join(dir, "SKILL.md")
-	if info, err := os.Stat(skillPath); err != nil || info.IsDir() {
-		if _, err := os.Stat(filepath.Join(dir, "skill.md")); err == nil {
+	hasSkillMd := false
+	hasWrongCase := false
+	if entries, err := os.ReadDir(dir); err == nil {
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			if e.Name() == "SKILL.md" {
+				hasSkillMd = true
+			} else if strings.EqualFold(e.Name(), "skill.md") {
+				hasWrongCase = true
+			}
+		}
+	}
+	if !hasSkillMd {
+		if hasWrongCase {
 			problem("S1: the file must be named SKILL.md; a lowercase skill.md was found (D3)")
 		} else {
 			problem("S1: no SKILL.md in %s", dir)
