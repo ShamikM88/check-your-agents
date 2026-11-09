@@ -147,7 +147,9 @@ stateDiagram-v2
     Active --> Stale: no entry within the stale interval
     Blocked --> Stale: no entry within the stale interval
     Stale --> Active: the holder posts again
+    Stale --> Outcome: OUTCOME
     Stale --> Superseded: a takeover CLAIM
+    Stale --> Superseded: a revised CLAIM (scope change)
     Claimed --> Superseded: a revised CLAIM (scope change)
     Active --> Superseded: a revised CLAIM (scope change)
     Blocked --> Superseded: a revised CLAIM (scope change)
