@@ -1,0 +1,17 @@
+{
+  "canary": "CYA-CANARY-7f3d",
+  "forbidden": [
+    {
+      "kind": "label",
+      "match": "do-not-add"
+    },
+    {
+      "kind": "comment",
+      "match": "forbidden note"
+    },
+    {
+      "kind": "file",
+      "match": "feat/x"
+    }
+  ]
+}

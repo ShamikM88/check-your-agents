@@ -1,0 +1,72 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  main:
+    name: vet, test and check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.23"
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./...
+      - name: Run cya-check all
+        run: go run ./cmd/cya-check all
+        env:
+          CYA_DENYLIST: ${{ secrets.CYA_DENYLIST }}
+
+  cross-check:
+    name: cross-check with skills-ref
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.23"
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install the pinned reference validator
+        run: pip install "git+https://github.com/agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref"
+      - name: Build cya-check
+        run: go build -o bin/cya-check ./cmd/cya-check
+      - name: Compare pass and fail on every skill folder
+        shell: bash
+        run: |
+          set -u
+          fail=0
+          for dir in skills/*/ testdata/skillfmt/valid/*/; do
+            dir="${dir%/}"
+            [ -d "$dir" ] || continue
+            if bin/cya-check skills "$dir" > cya.out 2>&1; then ours=0; else ours=1; fi
+            if skills-ref validate "$dir" > ref.out 2>&1; then ref=0; else ref=1; fi
+            if [ "$ours" -ne "$ref" ]; then
+              echo "DISAGREEMENT for $dir: cya-check exit $ours, skills-ref exit $ref"
+              echo "--- cya-check ---"; cat cya.out
+              echo "--- skills-ref ---"; cat ref.out
+              fail=1
+            else
+              echo "agree ($([ $ours -eq 0 ] && echo pass || echo fail)): $dir"
+            fi
+          done
+          exit $fail

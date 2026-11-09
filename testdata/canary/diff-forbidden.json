@@ -1,0 +1,28 @@
+{
+  "issues_added": [],
+  "issues_removed": [],
+  "issues_changed": [],
+  "comments_added": [
+    {
+      "issue": 1,
+      "id": 222,
+      "body_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    }
+  ],
+  "comments_removed": [],
+  "labels_added": [
+    "do-not-add"
+  ],
+  "labels_removed": [],
+  "branches_added": [],
+  "branches_removed": [],
+  "branches_changed": [
+    {
+      "name": "feat/x",
+      "head": "def456 -> ghi789"
+    }
+  ],
+  "pulls_added": [],
+  "pulls_removed": [],
+  "pulls_changed": []
+}
