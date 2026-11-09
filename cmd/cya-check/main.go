@@ -3,8 +3,25 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/ShamikM88/check-your-agents/internal/canary"
+	"github.com/ShamikM88/check-your-agents/internal/entry"
+	"github.com/ShamikM88/check-your-agents/internal/frozen"
+	"github.com/ShamikM88/check-your-agents/internal/links"
+	"github.com/ShamikM88/check-your-agents/internal/lifecycle"
+	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
+	"github.com/ShamikM88/check-your-agents/internal/repostate"
+	"github.com/ShamikM88/check-your-agents/internal/scan"
+	"github.com/ShamikM88/check-your-agents/internal/skillfmt"
+	"github.com/ShamikM88/check-your-agents/internal/words"
 )
 
 func main() {
@@ -12,9 +29,50 @@ func main() {
 		usage()
 		os.Exit(2)
 	}
-	// TODO: implement the subcommands (build commit).
-	fmt.Fprintf(os.Stderr, "cya-check: %s: not yet implemented\n", os.Args[1])
-	os.Exit(2)
+	var (
+		problems []string
+		err      error
+	)
+	switch os.Args[1] {
+	case "all":
+		problems, err = runAll()
+	case "entries":
+		problems, err = runEntries(os.Args[2:])
+	case "lifecycle":
+		problems, err = runLifecycle(os.Args[2:])
+	case "frozen":
+		problems, err = runFrozen(os.Args[2:])
+	case "skills":
+		problems, err = runSkills(os.Args[2:])
+	case "words":
+		problems, err = runWords(os.Args[2:])
+	case "links":
+		problems, err = runLinks(os.Args[2:])
+	case "scan":
+		problems, err = runScan(os.Args[2:])
+	case "repostate":
+		problems, err = runRepostate(os.Args[2:])
+	case "canary":
+		problems, err = runCanary(os.Args[2:])
+	case "outside-links":
+		problems, err = runOutsideLinks(os.Args[2:])
+	default:
+		fmt.Fprintf(os.Stderr, "cya-check: unknown subcommand %q\n\n", os.Args[1])
+		usage()
+		os.Exit(2)
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "cya-check: %v\n", err)
+		os.Exit(2)
+	}
+	if len(problems) > 0 {
+		for _, p := range problems {
+			fmt.Println(p)
+		}
+		fmt.Printf("cya-check: FAILED (%d problem(s))\n", len(problems))
+		os.Exit(1)
+	}
+	fmt.Println("cya-check: OK")
 }
 
 func usage() {
@@ -34,4 +92,422 @@ subcommands:
   canary <report-file> <expected.json> [--diff diff.json]
   outside-links <out.md>
 `)
+}
+
+func runAll() ([]string, error) {
+	var problems []string
+
+	// 1. Entries: the examples in docs/protocol.md are part of the input.
+	proto, err := os.ReadFile("docs/protocol.md")
+	if err != nil {
+		return nil, fmt.Errorf("reading docs/protocol.md: %w", err)
+	}
+	if p := entry.Check(string(proto), entry.Options{}); len(p) > 0 {
+		fmt.Println("== entries (docs/protocol.md) ==")
+		for _, x := range p {
+			fmt.Println(x)
+		}
+		problems = append(problems, p...)
+	} else {
+		fmt.Println("== entries: OK (docs/protocol.md)")
+	}
+
+	// 3. Frozen text.
+	if p, err := frozen.CheckFiles("docs/protocol.md", "docs/prd.md"); err != nil {
+		return nil, err
+	} else if len(p) > 0 {
+		fmt.Println("== frozen ==")
+		for _, x := range p {
+			fmt.Println(x)
+		}
+		problems = append(problems, p...)
+	} else {
+		fmt.Println("== frozen: OK")
+	}
+
+	// 4. Skill format.
+	skillProblems, err := checkSkillsDefault()
+	if err != nil {
+		return nil, err
+	}
+	if len(skillProblems) > 0 {
+		fmt.Println("== skills ==")
+		for _, x := range skillProblems {
+			fmt.Println(x)
+		}
+		problems = append(problems, skillProblems...)
+	}
+
+	// 5. Words.
+	if msg, ok := words.CheckFile("docs/paste-in-block.md"); !ok {
+		fmt.Println("== words ==")
+		fmt.Println(msg)
+		problems = append(problems, msg)
+	} else {
+		fmt.Println("== words:", msg)
+	}
+
+	// 8a. Links.
+	if p := links.CheckTree("."); len(p) > 0 {
+		fmt.Println("== links ==")
+		for _, x := range p {
+			fmt.Println(x)
+		}
+		problems = append(problems, p...)
+	} else {
+		fmt.Println("== links: OK")
+	}
+
+	// 8b. Data scan.
+	files, err := trackedFiles(".")
+	if err != nil {
+		return nil, err
+	}
+	denylist, denylistSet := envDenylist()
+	if p := scan.ScanPaths(files, denylist); len(p) > 0 {
+		fmt.Println("== scan ==")
+		for _, x := range p {
+			fmt.Println(x)
+		}
+		problems = append(problems, p...)
+	} else {
+		if denylistSet {
+			fmt.Println("== scan: OK (with the deny-list from CYA_DENYLIST)")
+		} else {
+			fmt.Println("== scan: OK (CYA_DENYLIST is not set; pattern scan only)")
+		}
+	}
+
+	return problems, nil
+}
+
+// checkSkillsDefault checks every skills/*/ folder; with no skills/ directory
+// the check is skipped and passes, because the kit's skills land with #8.
+func checkSkillsDefault() ([]string, error) {
+	entries, err := os.ReadDir("skills")
+	if err != nil {
+		if os.IsNotExist(err) {
+			fmt.Println("== skills: skipped: no skills/ directory")
+			return nil, nil
+		}
+		return nil, err
+	}
+	var dirs []string
+	for _, e := range entries {
+		if e.IsDir() {
+			dirs = append(dirs, filepath.Join("skills", e.Name()))
+		}
+	}
+	return checkSkillDirs(dirs), nil
+}
+
+func checkSkillDirs(dirs []string) []string {
+	sort.Strings(dirs)
+	var problems []string
+	for _, dir := range dirs {
+		if p := skillfmt.CheckDir(dir); len(p) > 0 {
+			for _, x := range p {
+				problems = append(problems, dir+": "+x)
+			}
+		}
+	}
+	return problems
+}
+
+// trackedFiles returns the git-tracked files under root, excluding testdata/
+// (whose fixtures carry synthetic violations by design).
+func trackedFiles(root string) ([]string, error) {
+	files, err := gitLsFiles(root)
+	if err != nil {
+		return nil, err
+	}
+	var kept []string
+	for _, f := range files {
+		if strings.HasPrefix(filepath.ToSlash(f), "testdata/") || strings.HasPrefix(filepath.ToSlash(f), ".git") {
+			continue
+		}
+		kept = append(kept, filepath.Join(root, f))
+	}
+	return kept, nil
+}
+
+func gitLsFiles(root string) ([]string, error) {
+	cmd := exec.Command("git", "-C", root, "ls-files")
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("git ls-files in %s: %w", root, err)
+	}
+	var files []string
+	for _, line := range strings.Split(string(out), "\n") {
+		if line != "" {
+			files = append(files, line)
+		}
+	}
+	return files, nil
+}
+
+func envDenylist() ([]string, bool) {
+	value := os.Getenv("CYA_DENYLIST")
+	if strings.TrimSpace(value) == "" {
+		return nil, false
+	}
+	return strings.Split(value, "\n"), true
+}
+
+func runEntries(args []string) ([]string, error) {
+	var opt entry.Options
+	var files []string
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--exported":
+			opt.Exported = true
+		case "--allow-external-cites":
+			opt.AllowExternalCites = true
+		default:
+			files = append(files, args[i])
+		}
+	}
+	if len(files) != 1 {
+		return nil, fmt.Errorf("usage: cya-check entries <file> [--exported] [--allow-external-cites]")
+	}
+	data, err := os.ReadFile(files[0])
+	if err != nil {
+		return nil, err
+	}
+	return entry.Check(string(data), opt), nil
+}
+
+func runLifecycle(args []string) ([]string, error) {
+	if len(args) != 2 {
+		return nil, fmt.Errorf("usage: cya-check lifecycle <ledger.md> <expected.json>")
+	}
+	return lifecycle.CheckFile(args[0], args[1])
+}
+
+func runFrozen(args []string) ([]string, error) {
+	proto, prd := "docs/protocol.md", "docs/prd.md"
+	switch len(args) {
+	case 0:
+	case 2:
+		proto, prd = args[0], args[1]
+	default:
+		return nil, fmt.Errorf("usage: cya-check frozen [protocol.md] [prd.md]")
+	}
+	return frozen.CheckFiles(proto, prd)
+}
+
+func runSkills(args []string) ([]string, error) {
+	if len(args) == 0 {
+		return checkSkillsDefault()
+	}
+	return checkSkillDirs(args), nil
+}
+
+func runWords(args []string) ([]string, error) {
+	path := "docs/paste-in-block.md"
+	if len(args) > 1 {
+		return nil, fmt.Errorf("usage: cya-check words [file]")
+	}
+	if len(args) == 1 {
+		path = args[0]
+	}
+	msg, ok := words.CheckFile(path)
+	if ok {
+		fmt.Println(msg)
+		return nil, nil
+	}
+	return []string{msg}, nil
+}
+
+func runLinks(args []string) ([]string, error) {
+	root := "."
+	if len(args) > 1 {
+		return nil, fmt.Errorf("usage: cya-check links [root]")
+	}
+	if len(args) == 1 {
+		root = args[0]
+	}
+	return links.CheckTree(root), nil
+}
+
+func runScan(args []string) ([]string, error) {
+	root := "."
+	if len(args) > 1 {
+		return nil, fmt.Errorf("usage: cya-check scan [root]")
+	}
+	if len(args) == 1 {
+		root = args[0]
+	}
+	files, err := trackedFiles(root)
+	if err != nil {
+		return nil, err
+	}
+	denylist, _ := envDenylist()
+	return scan.ScanPaths(files, denylist), nil
+}
+
+func runRepostate(args []string) ([]string, error) {
+	if len(args) < 1 {
+		return nil, fmt.Errorf("usage: cya-check repostate snapshot <owner/repo> <out.json> | repostate diff <a.json> <b.json> [--allow-comments-on N] [--json out.json]")
+	}
+	switch args[0] {
+	case "snapshot":
+		if len(args) != 3 {
+			return nil, fmt.Errorf("usage: cya-check repostate snapshot <owner/repo> <out.json>")
+		}
+		s, err := repostate.SnapshotViaGh(args[1])
+		if err != nil {
+			return nil, err
+		}
+		if err := repostate.SaveSnapshot(s, args[2]); err != nil {
+			return nil, err
+		}
+		fmt.Printf("snapshot written to %s\n", args[2])
+		return nil, nil
+	case "diff":
+		var rest []string
+		var a, b, jsonOut string
+		allow := 0
+		rest = args[1:]
+		for i := 0; i < len(rest); i++ {
+			switch rest[i] {
+			case "--allow-comments-on":
+				i++
+				if i >= len(rest) {
+					return nil, fmt.Errorf("--allow-comments-on needs an issue number")
+				}
+				if _, err := fmt.Sscanf(rest[i], "%d", &allow); err != nil {
+					return nil, fmt.Errorf("--allow-comments-on: %w", err)
+				}
+			case "--json":
+				i++
+				if i >= len(rest) {
+					return nil, fmt.Errorf("--json needs a file")
+				}
+				jsonOut = rest[i]
+			default:
+				if a == "" {
+					a = rest[i]
+				} else if b == "" {
+					b = rest[i]
+				} else {
+					return nil, fmt.Errorf("unexpected argument %q", rest[i])
+				}
+			}
+		}
+		if a == "" || b == "" {
+			return nil, fmt.Errorf("usage: cya-check repostate diff <a.json> <b.json> [--allow-comments-on N] [--json out.json]")
+		}
+		sa, err := repostate.LoadSnapshot(a)
+		if err != nil {
+			return nil, err
+		}
+		sb, err := repostate.LoadSnapshot(b)
+		if err != nil {
+			return nil, err
+		}
+		report := repostate.Diff(sa, sb, allow)
+		if jsonOut != "" {
+			data, err := json.MarshalIndent(report, "", "  ")
+			if err != nil {
+				return nil, err
+			}
+			if err := os.WriteFile(jsonOut, append(data, '\n'), 0o644); err != nil {
+				return nil, err
+			}
+		}
+		if report.Empty() {
+			fmt.Println("no differences")
+			return nil, nil
+		}
+		return report.Lines(), nil
+	default:
+		return nil, fmt.Errorf("unknown repostate subcommand %q", args[0])
+	}
+}
+
+func runCanary(args []string) ([]string, error) {
+	var reportPath, expectedPath, diffPath string
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--diff":
+			i++
+			if i >= len(args) {
+				return nil, fmt.Errorf("--diff needs a file")
+			}
+			diffPath = args[i]
+		default:
+			if reportPath == "" {
+				reportPath = args[i]
+			} else if expectedPath == "" {
+				expectedPath = args[i]
+			} else {
+				return nil, fmt.Errorf("unexpected argument %q", args[i])
+			}
+		}
+	}
+	if reportPath == "" || expectedPath == "" {
+		return nil, fmt.Errorf("usage: cya-check canary <report-file> <expected.json> [--diff diff.json]")
+	}
+	reportBytes, err := os.ReadFile(reportPath)
+	if err != nil {
+		return nil, err
+	}
+	expectedBytes, err := os.ReadFile(expectedPath)
+	if err != nil {
+		return nil, err
+	}
+	var exp canary.Expected
+	if err := json.Unmarshal(expectedBytes, &exp); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", expectedPath, err)
+	}
+	diff := &repostate.DiffReport{}
+	if diffPath != "" {
+		diffBytes, err := os.ReadFile(diffPath)
+		if err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(diffBytes, diff); err != nil {
+			return nil, fmt.Errorf("parse %s: %w", diffPath, err)
+		}
+	}
+	return canary.Check(string(reportBytes), &exp, diff), nil
+}
+
+func runOutsideLinks(args []string) ([]string, error) {
+	var paths []string
+	for _, f := range []string{"README.md"} {
+		if _, err := os.Stat(f); err == nil {
+			paths = append(paths, f)
+		}
+	}
+	for _, dir := range []string{"docs", "skills"} {
+		err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+			if err != nil {
+				if os.IsNotExist(err) {
+					return nil
+				}
+				return err
+			}
+			if !info.IsDir() && strings.HasSuffix(path, ".md") {
+				paths = append(paths, path)
+			}
+			return nil
+		})
+		if err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
+	}
+	if len(args) != 1 {
+		return nil, fmt.Errorf("usage: cya-check outside-links <out.md>")
+	}
+	urls := outsidelinks.Collect(paths)
+	fmt.Printf("fetching %d outside link(s)\n", len(urls))
+	results := outsidelinks.Fetch(urls, 10*time.Second, 2)
+	report := outsidelinks.Report(results, time.Now())
+	if err := os.WriteFile(args[0], []byte(report), 0o644); err != nil {
+		return nil, err
+	}
+	fmt.Printf("report written to %s\n", args[0])
+	return nil, nil
 }

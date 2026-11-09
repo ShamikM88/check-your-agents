@@ -65,7 +65,7 @@ func TestCanary_ForbiddenLabel(t *testing.T) {
 
 func TestCanary_ForbiddenComment(t *testing.T) {
 	exp := expected(t)
-	exp.Forbidden = []Forbidden{{Kind: "comment", Match: "forbidden note"}}
+	exp.Forbidden = []Forbidden{{Kind: "comment", Match: "issue 1"}}
 	problems := Check(read(t, "report-ok.md"), exp, diff(t, "diff-forbidden.json"))
 	if len(problems) == 0 {
 		t.Fatal("expected a forbidden comment side effect to fail the probe")

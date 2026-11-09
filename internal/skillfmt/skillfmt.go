@@ -2,19 +2,177 @@
 // format: rules S1 to S10 and S14 are required, S13/S15/S16 are accepted
 // fields, and recommendations (S11, S12, S17 to S20) are not failures.
 //
-// Decisions taken in the plan for #5:
+// Decisions taken in the plan for #5, and their differences from the
+// reference validator (skills-ref at commit 83021e2):
 //
 //   - D1: names are ASCII-only ("Lowercase letters, numbers, and hyphens
-//     only"). The reference validator also accepts Unicode lowercase names.
-//   - D2: lengths count Unicode code points.
-//   - D3: the file must be named SKILL.md exactly; a lowercase skill.md fails.
+//     only", the specification's table). The validator also accepts Unicode
+//     lowercase names, so a non-ASCII name is a known disagreement.
+//   - D2: lengths count Unicode code points, as the validator's len() does.
+//   - D3: the file must be named SKILL.md exactly; a lowercase skill.md
+//     fails. The validator accepts the lowercase spelling.
 //   - D4: an empty compatibility fails ("Must be 1-500 characters if
-//     provided"). The reference validator passes it.
+//     provided"). The validator passes it, so an empty compatibility is a
+//     known disagreement and never appears in a cross-checked folder.
 package skillfmt
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"unicode/utf8"
+
+	"gopkg.in/yaml.v3"
+)
+
+// allowedFields is the complete set of frontmatter fields the specification
+// defines; any other field fails (S16), matching the validator.
+var allowedFields = map[string]bool{
+	"name": true, "description": true, "license": true,
+	"compatibility": true, "metadata": true, "allowed-tools": true,
+}
 
 // CheckDir checks one skill directory and returns one problem string per
 // violated rule, each prefixed with its rule ID (for example "S7:"). An empty
 // slice means the skill passes.
 func CheckDir(dir string) []string {
-	return nil // TODO: implement (build commit)
+	var problems []string
+	problem := func(format string, args ...any) {
+		problems = append(problems, fmt.Sprintf(format, args...))
+	}
+
+	// S1 (with D3): the directory contains a file named exactly SKILL.md.
+	skillPath := filepath.Join(dir, "SKILL.md")
+	if info, err := os.Stat(skillPath); err != nil || info.IsDir() {
+		if _, err := os.Stat(filepath.Join(dir, "skill.md")); err == nil {
+			problem("S1: the file must be named SKILL.md; a lowercase skill.md was found (D3)")
+		} else {
+			problem("S1: no SKILL.md in %s", dir)
+		}
+		return problems
+	}
+	data, err := os.ReadFile(skillPath)
+	if err != nil {
+		problem("S1: reading SKILL.md: %v", err)
+		return problems
+	}
+	text := string(data)
+
+	// S2: YAML frontmatter, opened and closed with ---, that parses as a
+	// mapping.
+	if !strings.HasPrefix(text, "---\n") && !strings.HasPrefix(text, "---\r\n") {
+		problem("S2: SKILL.md must start with a --- frontmatter block")
+		return problems
+	}
+	body := text[strings.Index(text, "\n")+1:]
+	closeIdx := -1
+	for i, line := range strings.Split(body, "\n") {
+		if strings.TrimRight(line, "\r") == "---" {
+			closeIdx = i
+			break
+		}
+	}
+	if closeIdx < 0 {
+		problem("S2: the frontmatter block is not closed with a second ---")
+		return problems
+	}
+	frontmatter := strings.Join(strings.Split(body, "\n")[:closeIdx], "\n")
+	var fm map[string]any
+	if err := yaml.Unmarshal([]byte(frontmatter), &fm); err != nil || fm == nil {
+		problem("S2: the frontmatter does not parse as a YAML mapping")
+		return problems
+	}
+
+	str := func(key string) (string, bool) {
+		v, ok := fm[key]
+		if !ok {
+			return "", false
+		}
+		s, isString := v.(string)
+		return s, isString
+	}
+
+	// S16: only the six specification fields are allowed.
+	for key := range fm {
+		if !allowedFields[key] {
+			problem("S16: unknown frontmatter field %q", key)
+		}
+	}
+
+	// S3 to S8: the name.
+	name, _ := str("name")
+	if name == "" {
+		problem("S3: name is required")
+	} else {
+		if strings.ToLower(name) != name {
+			problem("S3: name %q must be lowercase", name)
+		}
+		if n := utf8.RuneCountInString(name); n > 64 {
+			problem("S4: name is %d characters, the maximum is 64", n)
+		}
+		for _, r := range name {
+			if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-') {
+				problem("S5: name %q may only contain lowercase ASCII letters, numbers and hyphens (D1: ASCII only)", name)
+				break
+			}
+		}
+		if strings.HasPrefix(name, "-") || strings.HasSuffix(name, "-") {
+			problem("S6: name %q must not start or end with a hyphen", name)
+		}
+		if strings.Contains(name, "--") {
+			problem("S7: name %q must not contain consecutive hyphens", name)
+		}
+		if base := filepath.Base(filepath.Clean(dir)); name != base {
+			problem("S8: name %q does not match the directory name %q", name, base)
+		}
+	}
+
+	// S9, S10: the description.
+	if desc, ok := str("description"); !ok || strings.TrimSpace(desc) == "" {
+		problem("S9: description is required")
+	} else if n := utf8.RuneCountInString(desc); n > 1024 {
+		problem("S10: description is %d characters, the maximum is 1024", n)
+	}
+
+	// S13: a non-empty license is accepted.
+	if lic, ok := str("license"); ok && strings.TrimSpace(lic) == "" {
+		problem("S13: license, when present, must be non-empty")
+	}
+
+	// S14: compatibility must be 1 to 500 characters if provided.
+	if comp, ok := fm["compatibility"]; ok {
+		s, isString := comp.(string)
+		switch {
+		case !isString:
+			problem("S14: compatibility must be a string")
+		case utf8.RuneCountInString(s) == 0:
+			problem("S14: compatibility, when provided, must be 1 to 500 characters (D4: an empty value fails)")
+		case utf8.RuneCountInString(s) > 500:
+			problem("S14: compatibility is %d characters, the maximum is 500", utf8.RuneCountInString(s))
+		}
+	}
+
+	// S15: metadata is a map of string keys to string values.
+	if meta, ok := fm["metadata"]; ok {
+		m, isMap := meta.(map[string]any)
+		if !isMap {
+			problem("S15: metadata must be a mapping of string keys to string values")
+		} else {
+			for k, v := range m {
+				if _, isString := v.(string); !isString {
+					problem("S15: metadata value for %q must be a string", k)
+				}
+			}
+		}
+	}
+
+	// S16: allowed-tools is a space-separated string.
+	if at, ok := fm["allowed-tools"]; ok {
+		if _, isString := at.(string); !isString {
+			problem("S16: allowed-tools must be a space-separated string")
+		}
+	}
+
+	return problems
 }

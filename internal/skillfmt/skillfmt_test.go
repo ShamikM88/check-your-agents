@@ -6,6 +6,8 @@ import (
 	"testing"
 )
 
+const name64 = "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e5f6"
+
 var (
 	validDir   = filepath.Join("..", "..", "testdata", "skillfmt", "valid")
 	invalidDir = filepath.Join("..", "..", "testdata", "skillfmt", "invalid")
@@ -51,7 +53,7 @@ func TestSkill_S3_NameLowercase(t *testing.T) {
 }
 
 func TestSkill_S4_NameLength(t *testing.T) {
-	t.Run("pass at 64 characters", func(t *testing.T) { checkValid(t, "s4-ok-64-characters") })
+	t.Run("pass at 64 characters", func(t *testing.T) { checkValid(t, name64) })
 	t.Run("fail at 65 characters", func(t *testing.T) { checkInvalid(t, "s4-65-characters", "S4") })
 }
 

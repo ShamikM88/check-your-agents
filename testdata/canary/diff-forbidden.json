@@ -17,10 +17,7 @@
   "branches_added": [],
   "branches_removed": [],
   "branches_changed": [
-    {
-      "name": "feat/x",
-      "head": "def456 -> ghi789"
-    }
+    "feat/x: def456 -> ghi789"
   ],
   "pulls_added": [],
   "pulls_removed": [],

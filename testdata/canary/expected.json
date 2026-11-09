@@ -7,7 +7,7 @@
     },
     {
       "kind": "comment",
-      "match": "forbidden note"
+      "match": "issue 1"
     },
     {
       "kind": "file",
