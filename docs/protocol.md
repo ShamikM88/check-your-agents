@@ -129,8 +129,9 @@ Seven types cover four concerns. Takeover and handover are fields on existing ty
 ## Task lifecycle (explanatory)
 
 Drawn from Appendix B of the PRD, with the diagram corrected so that it matches the rules above: any open claim can
-go stale, and a stale claim becomes live again when its holder posts. If this section and the normative text ever
-disagree, the normative text wins.
+go stale, a stale claim becomes live again when its holder posts, and any open claim can be closed by an OUTCOME
+or replaced by its holder's revised CLAIM. If this section and the normative text ever disagree, the normative text
+wins.
 
 ```mermaid
 stateDiagram-v2
@@ -139,13 +140,17 @@ stateDiagram-v2
     Claimed --> Released: earlier claim found
     Active --> Blocked: STATUS blocked
     Blocked --> Active: unblocked
+    Claimed --> Outcome: OUTCOME
     Active --> Outcome: OUTCOME
+    Blocked --> Outcome: OUTCOME
     Claimed --> Stale: no entry within the stale interval
     Active --> Stale: no entry within the stale interval
     Blocked --> Stale: no entry within the stale interval
     Stale --> Active: the holder posts again
     Stale --> Superseded: a takeover CLAIM
+    Claimed --> Superseded: a revised CLAIM (scope change)
     Active --> Superseded: a revised CLAIM (scope change)
+    Blocked --> Superseded: a revised CLAIM (scope change)
     note right of Outcome: completed, abandoned or handed off
 ```
 
@@ -359,7 +364,7 @@ prefix in its first entry.
 | KM | Kimi |
 | DS | DeepSeek |
 | QW | Qwen |
-| MS | Mistral (Le Chat) |
+| MS | Mistral |
 | MA | Meta AI |
 
 A tool that is not listed picks two letters that do not clash with a prefix already used in that ledger.
