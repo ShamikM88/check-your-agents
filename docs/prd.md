@@ -224,6 +224,8 @@ The skills are optional at this point. Users add them when they want the checks 
 | The ledger gets too long to read | OpenCAM's ledger reached about 2 million characters, so the protocol rotates ledgers and links them |
 | People distrust community skills | Read-only defaults, named commands and stated permissions |
 
+> The protocol now lives in [`docs/protocol.md`](protocol.md), which keeps Appendix A's text exactly and adds a reader's guide, a template and examples. Appendix A below is the frozen 0.1 text.
+
 ## Appendix A: protocol
 
 **The protocol defines a logical record, and GitHub comments are only its 0.1 storage.** Each entry is one comment. It starts with a heading in the form `TYPE · task ID · actor`, followed by labelled fields.
