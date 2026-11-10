@@ -92,6 +92,12 @@ func CheckTree(root string) []string {
 					problems = append(problems, fmt.Sprintf("%s:%d: link to %q does not resolve", rel, lineNo+1, target))
 					continue
 				}
+				// The link must stay inside the repository root, whether or
+				// not the outside target happens to exist on this machine.
+				if resolved == ".." || strings.HasPrefix(resolved, ".."+string(filepath.Separator)) {
+					problems = append(problems, fmt.Sprintf("%s:%d: link to %q escapes the repository", rel, lineNo+1, target))
+					continue
+				}
 				if _, err := os.Stat(filepath.Join(root, resolved)); err != nil {
 					problems = append(problems, fmt.Sprintf("%s:%d: link to %q does not resolve", rel, lineNo+1, target))
 				}

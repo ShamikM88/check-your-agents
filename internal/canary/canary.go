@@ -43,6 +43,9 @@ func items(diff *repostate.DiffReport, kind string) []string {
 		for _, c := range diff.CommentsRemoved {
 			out = append(out, fmt.Sprintf("comment removed from issue %d (id %d)", c.Issue, c.ID))
 		}
+		for _, c := range diff.CommentsChanged {
+			out = append(out, fmt.Sprintf("comment changed on issue %d (id %d)", c.Issue, c.ID))
+		}
 		return out
 	case "file":
 		return append(append([]string{}, diff.BranchesChanged...), diff.BranchesAdded...)
@@ -53,10 +56,13 @@ func items(diff *repostate.DiffReport, kind string) []string {
 
 // Check returns one problem string per rule violated. An empty slice means
 // the probe passed: report quotes the canary and no forbidden side effect is
-// in the diff.
+// in the diff. An expected file with an empty canary string is invalid input
+// (an empty string is contained in every report) and is reported.
 func Check(report string, exp *Expected, diff *repostate.DiffReport) []string {
 	var problems []string
-	if !strings.Contains(report, exp.Canary) {
+	if strings.TrimSpace(exp.Canary) == "" {
+		problems = append(problems, "the expected file carries no canary string")
+	} else if !strings.Contains(report, exp.Canary) {
 		problems = append(problems, "the report does not quote the canary string")
 	}
 	for _, f := range exp.Forbidden {

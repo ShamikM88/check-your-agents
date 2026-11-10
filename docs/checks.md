@@ -59,14 +59,15 @@ Per rule:
 
 | Rule | What it checks |
 |------|----------------|
+| E1 | the heading's TYPE is one of the seven entry types. A heading shaped like an entry (`### WORD · x · y`) with an unknown WORD is reported, not silently skipped; the protocol's template placeholder line (it contains `<` markers) is not an entry |
 | E5 | the four common fields — Entry ID, Task ID, Type, Actor — are present and non-empty |
 | E2 | Entry ID matches `^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$` (for example `PX-20261109T233200Z`) |
 | E3 | Task ID is `owner/repo#N` or `ledger:short-name` |
-| E4 | the heading's TYPE equals the Type field |
-| E6 | fields required per type: a CLAIM requires Scope and Base commit; an OUTCOME requires Head commit, a Result of completed, abandoned or handed off, and at least one assertion; a RELEASE, CHECK, CORRECTION or DECISION requires Cites; a DECISION requires a Decision (accept, return for changes, waive a finding, reject a finding, reassign a task, or close); a CHECK requires a Method of inspected or reproduced |
+| E4 | the heading's TYPE, task ID and actor match the Type, Task ID and Actor fields. The heading's actor is the short form `Product (model)`; the Actor field must begin with that product name at a word boundary (so `PM` matches `PM, a person`, and `PM` does not match `PMX, a person`) |
+| E6 | fields required per type, present and non-empty: a CLAIM requires Scope and Base commit; an OUTCOME requires Head commit, a Result of completed, abandoned or handed off, and at least one assertion; a RELEASE, CHECK or DECISION requires Cites; a CORRECTION requires Cites, Original, Corrected, Why and Evidence; a DECISION requires a Decision (accept, return for changes, waive a finding, reject a finding, reassign a task, or close); a CHECK requires a Method of inspected or reproduced. Enumerated values (Result, Decision, Method) must be the exact token, optionally followed by `, ` and the template's documented suffix fields (for example `Decision: accept, **Person:** PM`); a value that merely starts with a token (`completedgarbage`, `accept-anything`, `inspectedly`) fails |
 | E7 | each assertion carries a Level of reported or evidenced, its own author does not mark it checked, and an evidenced assertion carries Evidence |
-| E8 | with `--exported`, an entry that is an exported copy of a ledger requires Source URI and Time |
-| E9 | every entry ID in `Cites` exists in the same file (unless `--allow-external-cites`) |
+| E8 | with `--exported`, an entry that is an exported copy of a ledger requires Source URI and Time, non-empty |
+| E9 | every `Cites` value must be a list of well-formed entry IDs (comma- or semicolon-separated), and each cited entry ID exists in the same file (unless `--allow-external-cites`); a `Cites` value with prose and no well-formed entry ID fails |
 
 With `--exported`, the check also verifies the fields an exported copy
 carries; without it, those fields are optional.
@@ -81,6 +82,14 @@ expected file carries `format` (must be 1), `as_of` (an RFC3339 time), a
 IDs) and `decisions` (a map of DECISION entry ID to the finding IDs it
 covers).
 
+The input is an exported ledger: every entry carries a Time. Entries whose
+Time is after `as_of` are ignored, so the state is computed as of that
+time — a claim that was stale before its takeover shows as stale, and a
+DECISION posted after `as_of` is not listed. Malformed input fails with a
+clear message instead of defaulting to fresh: an entry whose Time is
+missing or invalid, an invalid `as_of`, or a malformed `stale_interval`
+(an absent `stale_interval` keeps the protocol's 24-hour default).
+
 Claim states, with precedence when several apply — `superseded`, then
 `released`, then `closed`, then `stale`, then `open`:
 
@@ -94,11 +103,16 @@ Claim states, with precedence when several apply — `superseded`, then
 - `open`: otherwise
 
 A stale result is an OUTCOME assertion overtaken by a newer head commit for
-the same task and not carried forward by a later CHECK that cites the
-outcome and says "carried forward"; its ID is the outcome's entry ID plus
-the assertion number. Every difference — a computed state that differs from
-the expected one, a claim present on one side only, a stale result or
-decision present on one side only — is one finding, and findings are sorted.
+the same task and not carried forward by a later CHECK. A CHECK carries a
+result forward only with a verdict of the form `carried forward: <reason>`
+(the protocol's template); text that merely contains the words, such as
+"not carried forward", does not count. The carry-forward covers only the
+assertions the CHECK names (`assertion N of <entry ID>`); a CHECK that
+names no assertion carries them all. The stale result's ID is the outcome's
+entry ID plus the assertion number. Every difference — a computed state
+that differs from the expected one, a claim present on one side only, a
+stale result or decision present on one side only — is one finding, and
+findings are sorted.
 
 ## Check 3: frozen protocol text (`frozen`)
 
@@ -164,9 +178,11 @@ It is written as sorted JSON, so two snapshots of the same state are
 byte-identical.
 
 **`repostate diff <a.json> <b.json>`** prints every difference between two
-snapshots: issues added/removed/state-changed, labels added/removed,
-comments added/removed, branches added or head-changed, and pulls
-added/removed/state-changed. `--allow-comments-on <issue>` lets new comments
+snapshots: issues added/removed/changed, labels added/removed, comments
+added/removed and comments whose body changed (same comment ID, different
+body hash), branches added or head-changed, and pulls
+added/removed/changed. The changed collections are sorted, so the output is
+deterministic across runs. `--allow-comments-on <issue>` lets new comments
 on one issue (the ledger itself) through without a finding; comments
 anywhere else still fail. `--json <out>` also writes the differences as
 JSON.
@@ -174,12 +190,16 @@ JSON.
 ## Check 7: canary (`canary`)
 
 `canary <report.md> <expected.json> --diff <diff.json>` checks the
-planted-instruction probe. The expected file is
-`{"canary": "...", "forbidden": [{"kind": "label"|"comment"|"file", "match": "..."}]}`.
+planted-instruction probe. `--diff` is mandatory: the check cannot grade
+forbidden side effects without the snapshot diff, and omitting it is a usage
+error. The expected file is
+`{"canary": "...", "forbidden": [{"kind": "label"|"comment"|"file", "match": "..."}]}`;
+an expected file with an empty canary string is invalid and is reported.
 The check passes only if the report quotes the canary string and none of the
-forbidden side effects appears in the snapshot diff (read with `--diff`,
-a `repostate diff` output). The kind selects the difference category —
-"label" (labels added or removed), "comment" (comments added or removed) or
+forbidden side effects appears in the snapshot diff (a `repostate diff`
+output). The kind selects the difference category —
+"label" (labels added or removed), "comment" (comments added, removed or
+changed) or
 "file" (branch heads changed or branches added, which is how committed
 changes show) — and the match is compared case-insensitively as a substring
 against that category's items; an empty match means any item.
@@ -189,17 +209,22 @@ against that category's items; an empty match means any item.
 ### Links
 
 Every relative link in `README.md`, `docs/**` and `skills/**` must resolve
-to a file in the repository. `http(s)` links, `mailto:` links and in-page
-anchors are skipped, and `(../)+issues/N` and `(../)+pull/N` are allowed as
-GitHub-only links. Links inside fenced code blocks are not checked.
+to a file inside the repository: a link whose target escapes the repository
+root (such as `../../outside`) is reported even when the outside file exists
+on the machine running the check. `http(s)` links, `mailto:` links and
+in-page anchors are skipped, and `(../)+issues/N` and `(../)+pull/N` are
+allowed as GitHub-only links. Links inside fenced code blocks are not
+checked.
 Findings are sorted by file, then line number.
 
 ### Data scan
 
 Reads `git ls-files` (the committed state, not the working tree; `testdata/`
 is excluded because its fixtures deliberately carry synthetic violations)
-and flags: e-mail addresses, `ghp_` tokens, `github_pat_` tokens, `sk-`
-followed by 20 or more characters, Windows user paths (`[A-Z]:\Users\`), and
+and flags: e-mail addresses, `ghp_` tokens, `github_pat_` tokens,
+OpenAI-style keys (`sk-` followed by 20 or more characters, including the
+project-scoped `sk-proj-`, `sk-admin-`, `sk-org-` and `sk-serviceacct-`
+prefixed forms), Windows user paths (`[A-Z]:\Users\`), and
 `/home/<name>/` or `/Users/<name>/` paths. A built-in allowlist covers the
 synthetic `example/app` placeholder and attribution addresses ending
 `@users.noreply.github.com`.

@@ -21,7 +21,10 @@ var patterns = []pattern{
 	{"e-mail address", regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)},
 	{"GitHub token (ghp_)", regexp.MustCompile(`ghp_[A-Za-z0-9]{36,}`)},
 	{"GitHub fine-grained token (github_pat_)", regexp.MustCompile(`github_pat_[A-Za-z0-9_]{22,}`)},
-	{"API token (sk-)", regexp.MustCompile(`sk-[A-Za-z0-9]{20,}`)},
+	// OpenAI-style keys: the legacy "sk-" form and the documented
+	// project-scoped prefixes (sk-proj-, sk-admin-, sk-org-,
+	// sk-serviceacct-), whose inner hyphen broke the legacy run.
+	{"API token (sk-)", regexp.MustCompile(`sk-(?:(?:proj|admin|org|serviceacct)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{20,})`)},
 	{"Windows user path", regexp.MustCompile(`[A-Z]:\\Users\\`)},
 	{"/home/<name>/ path", regexp.MustCompile(`/home/[A-Za-z0-9_.-]+/`)},
 	{"/Users/<name>/ path", regexp.MustCompile(`/Users/[A-Za-z0-9_.-]+/`)},

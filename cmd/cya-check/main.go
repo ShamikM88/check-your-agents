@@ -446,8 +446,8 @@ func runCanary(args []string) ([]string, error) {
 			}
 		}
 	}
-	if reportPath == "" || expectedPath == "" {
-		return nil, fmt.Errorf("usage: cya-check canary <report-file> <expected.json> [--diff diff.json]")
+	if reportPath == "" || expectedPath == "" || diffPath == "" {
+		return nil, fmt.Errorf("usage: cya-check canary <report-file> <expected.json> --diff <diff.json>")
 	}
 	reportBytes, err := os.ReadFile(reportPath)
 	if err != nil {

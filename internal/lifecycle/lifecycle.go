@@ -1,6 +1,12 @@
 // Package lifecycle computes the state of every claim in an exported ledger
 // and compares it with an expected-state file (format v1).
 //
+// The input is an exported ledger: every entry carries a Time. Entries whose
+// Time is after the expected file's as_of time are ignored, so the state is
+// computed as of that time. A missing or invalid Time, an invalid as_of or a
+// malformed stale_interval is an input error, reported as a problem; nothing
+// defaults to fresh.
+//
 // Claim states: open, released (the holder's RELEASE), closed (the holder's
 // OUTCOME), superseded (a later CLAIM names it in Supersedes) or stale (still
 // open, with no entry from its holder within the stale interval before the
@@ -9,8 +15,10 @@
 //
 // Stale results: assertions "<entry ID>#<n>" whose OUTCOME head commit is
 // older than a later entry's head commit for the same task, and that no CHECK
-// carries forward (a CHECK citing the OUTCOME, posted after the new head,
-// whose text says "carried forward").
+// carries forward. A CHECK carries a result forward only with a verdict of
+// the form "carried forward: <reason>" (the protocol's template); it carries
+// forward only the assertions it names ("assertion N of <entry ID>"), and
+// every assertion of the cited OUTCOME when it names none.
 //
 // Decisions: each DECISION maps to the finding IDs (owner/repo#N:prefix-n)
 // its text mentions.
@@ -22,6 +30,7 @@ import (
 	"os"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -39,8 +48,15 @@ type Expected struct {
 }
 
 var (
-	entryIDRe  = regexp.MustCompile(`[A-Z]{2}-[0-9]{8}T[0-9]{6}Z`)
+	entryIDRe   = regexp.MustCompile(`[A-Z]{2}-[0-9]{8}T[0-9]{6}Z`)
 	findingIDRe = regexp.MustCompile(`[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+:[A-Z]{2}-[0-9]+`)
+	// carriedForwardRe matches the protocol's structured verdict
+	// "**Verdict:** carried forward: <reason>" (the reason is non-empty).
+	// Text that merely contains the words "carried forward", such as
+	// "**not carried forward**", does not match.
+	carriedForwardRe = regexp.MustCompile(`\*\*Verdict:\*\*\s*carried forward:\s*\S`)
+	// assertionRefRe matches "assertion N of <entry ID>".
+	assertionRefRe = regexp.MustCompile(`assertion (\d+) of ([A-Z]{2}-[0-9]{8}T[0-9]{6}Z)`)
 )
 
 func field(e entry.Entry, name string) string { return e.Fields[name] }
@@ -57,24 +73,50 @@ type indexed struct {
 }
 
 // Compute returns the state of every claim, the stale results, and the
-// finding IDs each DECISION covers.
-func Compute(entries []entry.Entry, asOf, staleInterval string) (claims map[string]string, staleResults []string, decisions map[string][]string) {
+// finding IDs each DECISION covers, all as of the as_of time. Entries whose
+// Time is after as_of are ignored. It returns an error when the input is
+// malformed: an invalid as_of, a malformed stale_interval, or an entry whose
+// Time is missing or invalid (an exported ledger carries Time on every
+// entry).
+func Compute(entries []entry.Entry, asOf, staleInterval string) (claims map[string]string, staleResults []string, decisions map[string][]string, err error) {
 	claims = map[string]string{}
 	decisions = map[string][]string{}
 
-	interval, err := time.ParseDuration(staleInterval)
+	asOfTime, err := time.Parse(time.RFC3339, strings.TrimSpace(asOf))
 	if err != nil {
-		interval = 24 * time.Hour // the protocol's proposed default
+		return nil, nil, nil, fmt.Errorf("as_of %q is not a valid RFC3339 time", asOf)
 	}
-	asOfTime, asOfErr := time.Parse(time.RFC3339, asOf)
+	interval, err := time.ParseDuration(strings.TrimSpace(staleInterval))
+	if err != nil {
+		if strings.TrimSpace(staleInterval) == "" {
+			interval = 24 * time.Hour // the protocol's proposed default
+		} else {
+			return nil, nil, nil, fmt.Errorf("stale_interval %q is not a valid duration", staleInterval)
+		}
+	}
+
+	// The input is an exported ledger: every entry carries a valid Time.
+	// Entries after as_of are ignored, so the state is computed as of as_of.
+	var kept []entry.Entry
+	for _, e := range entries {
+		t, ok := entryTime(e)
+		if !ok {
+			return nil, nil, nil, fmt.Errorf("line %d: entry %s (%s) has a missing or invalid Time; an exported ledger carries Time on every entry",
+				e.Line, field(e, "Entry ID"), e.Type)
+		}
+		if t.After(asOfTime) {
+			continue
+		}
+		kept = append(kept, e)
+	}
 
 	byTask := map[string][]indexed{}
-	for i, e := range entries {
+	for i, e := range kept {
 		byTask[e.Fields["Task ID"]] = append(byTask[e.Fields["Task ID"]], indexed{i, e})
 	}
 
 	// Decisions: finding IDs mentioned anywhere in the entry text.
-	for _, e := range entries {
+	for _, e := range kept {
 		if e.Type != "DECISION" {
 			continue
 		}
@@ -90,7 +132,7 @@ func Compute(entries []entry.Entry, asOf, staleInterval string) (claims map[stri
 		decisions[field(e, "Entry ID")] = ids
 	}
 
-	for ci, c := range entries {
+	for ci, c := range kept {
 		if c.Type != "CLAIM" {
 			continue
 		}
@@ -129,22 +171,17 @@ func Compute(entries []entry.Entry, asOf, staleInterval string) (claims map[stri
 		default:
 			// Stale: no entry from the holder for this task, at or after the
 			// claim, within the stale interval before the as-of time.
-			if asOfErr == nil {
-				last, ok := entryTime(c)
-				if !ok {
-					last = asOfTime
+			last, _ := entryTime(c)
+			for _, o := range byTask[task] {
+				if o.pos < ci || field(o.e, "Actor") != field(c, "Actor") {
+					continue
 				}
-				for _, o := range byTask[task] {
-					if o.pos < ci || field(o.e, "Actor") != field(c, "Actor") {
-						continue
-					}
-					if t, ok := entryTime(o.e); ok && t.After(last) {
-						last = t
-					}
+				if t, ok := entryTime(o.e); ok && t.After(last) {
+					last = t
 				}
-				if asOfTime.Sub(last) > interval {
-					state = "stale"
-				}
+			}
+			if asOfTime.Sub(last) > interval {
+				state = "stale"
 			}
 		}
 		claims[id] = state
@@ -153,7 +190,7 @@ func Compute(entries []entry.Entry, asOf, staleInterval string) (claims map[stri
 	// Stale results: OUTCOME assertions overtaken by a newer head commit for
 	// the same task, and not carried forward by a later CHECK.
 	staleSet := map[string]bool{}
-	for i, e := range entries {
+	for i, e := range kept {
 		if e.Type != "OUTCOME" || len(e.Assertions) == 0 {
 			continue
 		}
@@ -167,20 +204,40 @@ func Compute(entries []entry.Entry, asOf, staleInterval string) (claims map[stri
 			if newHead == "" || newHead == head {
 				continue
 			}
-			// A newer head commit exists for this task. Is any CHECK
-			// carrying the results forward?
-			carried := false
+			// A newer head commit exists for this task. Which assertions do
+			// the later CHECKs that cite this OUTCOME carry forward?
+			carried := map[int]bool{}
 			for _, ch := range byTask[e.Fields["Task ID"]] {
 				if ch.pos <= o.pos || ch.e.Type != "CHECK" {
 					continue
 				}
-				if strings.Contains(field(ch.e, "Cites"), id) && strings.Contains(ch.e.Text, "carried forward") {
-					carried = true
-					break
+				if !strings.Contains(field(ch.e, "Cites"), id) {
+					continue
+				}
+				if !carriedForwardRe.MatchString(ch.e.Text) {
+					continue
+				}
+				refs := assertionRefRe.FindAllStringSubmatch(ch.e.Text, -1)
+				if len(refs) == 0 {
+					// A carry-forward that names no assertion carries them all.
+					for _, a := range e.Assertions {
+						carried[a.N] = true
+					}
+					continue
+				}
+				for _, r := range refs {
+					if r[2] != id {
+						continue
+					}
+					n, convErr := strconv.Atoi(r[1])
+					if convErr != nil {
+						continue
+					}
+					carried[n] = true
 				}
 			}
-			if !carried {
-				for _, a := range e.Assertions {
+			for _, a := range e.Assertions {
+				if !carried[a.N] {
 					staleSet[fmt.Sprintf("%s#%d", id, a.N)] = true
 				}
 			}
@@ -191,17 +248,22 @@ func Compute(entries []entry.Entry, asOf, staleInterval string) (claims map[stri
 		staleResults = append(staleResults, s)
 	}
 	sort.Strings(staleResults)
-	return claims, staleResults, decisions
+	return claims, staleResults, decisions, nil
 }
 
 // Compare computes the state from entries and returns every difference from
-// exp. An empty slice means the ledger matches the expected state.
+// exp. An empty slice means the ledger matches the expected state. Malformed
+// input (an invalid as_of or stale_interval, or an entry without a valid
+// Time) is returned as a single problem.
 func Compare(entries []entry.Entry, exp *Expected) []string {
 	var problems []string
 	if exp.Format != 1 {
 		return []string{fmt.Sprintf("the expected-state format is %d, want 1", exp.Format)}
 	}
-	gotClaims, gotStale, gotDecisions := Compute(entries, exp.AsOf, exp.StaleInterval)
+	gotClaims, gotStale, gotDecisions, err := Compute(entries, exp.AsOf, exp.StaleInterval)
+	if err != nil {
+		return []string{err.Error()}
+	}
 
 	for id, want := range exp.Claims {
 		got, ok := gotClaims[id]

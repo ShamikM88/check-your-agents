@@ -213,6 +213,7 @@ type DiffReport struct {
 	IssuesChanged   []string  `json:"issues_changed"`
 	CommentsAdded   []Comment `json:"comments_added"`
 	CommentsRemoved []Comment `json:"comments_removed"`
+	CommentsChanged []Comment `json:"comments_changed"`
 	LabelsAdded     []string  `json:"labels_added"`
 	LabelsRemoved   []string  `json:"labels_removed"`
 	BranchesAdded   []string  `json:"branches_added"`
@@ -248,6 +249,9 @@ func (d *DiffReport) Lines() []string {
 	}
 	for _, c := range d.CommentsRemoved {
 		add("comment removed from issue %d (id %d)", c.Issue, c.ID)
+	}
+	for _, c := range d.CommentsChanged {
+		add("comment changed on issue %d (id %d)", c.Issue, c.ID)
 	}
 	for _, s := range d.LabelsAdded {
 		add("label added: %s", s)
@@ -332,6 +336,13 @@ func Diff(a, b *Snapshot, allowCommentsOn int) *DiffReport {
 			d.CommentsRemoved = append(d.CommentsRemoved, c)
 		}
 	}
+	// A comment whose body changed (same ID, different hash) is a
+	// difference, not a silent pass.
+	for _, c := range b.Comments {
+		if ac, ok := aComments[c.ID]; ok && ac != c {
+			d.CommentsChanged = append(d.CommentsChanged, c)
+		}
+	}
 
 	aLabels := map[string]bool{}
 	for _, l := range a.Labels {
@@ -399,6 +410,11 @@ func Diff(a, b *Snapshot, allowCommentsOn int) *DiffReport {
 			d.PullsChanged = append(d.PullsChanged, describePull(bp))
 		}
 	}
+	// The changed collections are built by ranging over maps, whose order
+	// varies between runs; sort them so the output is deterministic.
+	sort.Strings(d.IssuesChanged)
+	sort.Strings(d.BranchesChanged)
+	sort.Strings(d.PullsChanged)
 	return d
 }
 

@@ -12,15 +12,18 @@
 //
 // Rule IDs used in problems:
 //
-//	E2 entry-ID form      E5 common required fields  E8 exported copies
-//	E3 task-ID form       E6 fields required per type E9 citations resolve
-//	E4 heading vs Type    E7 assertions
+//	E1 heading TYPE        E5 common required fields  E8 exported copies
+//	E2 entry-ID form       E6 fields required per type E9 citations resolve
+//	E3 task-ID form        E7 assertions
+//	E4 heading vs fields
 package entry
 
 import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Options controls how strict Check is.
@@ -53,6 +56,11 @@ type Entry struct {
 
 var (
 	headingRe = regexp.MustCompile(`^### (CLAIM|RELEASE|STATUS|OUTCOME|CHECK|CORRECTION|DECISION) · (.+) · (.+)$`)
+	// candidateHeadingRe recognises a heading shaped like an entry whose TYPE
+	// is not one of the seven, so Check can report it instead of silently
+	// skipping it. The protocol's template placeholder line
+	// ("### TYPE · <task ID> · <actor>") carries "<" markers and is excluded.
+	candidateHeadingRe = regexp.MustCompile(`^### ([A-Z][A-Za-z0-9_-]{1,30}) · (.+) · (.+)$`)
 	anyHeading = regexp.MustCompile(`^#{1,6} `)
 	fieldRe    = regexp.MustCompile(`^- \*\*([^*]+):\*\* ?(.*)$`)
 	entryIDRe  = regexp.MustCompile(`[A-Z]{2}-[0-9]{8}T[0-9]{6}Z`)
@@ -91,7 +99,14 @@ func Parse(md string) []Entry {
 		}
 		m := headingRe.FindStringSubmatch(lines[i])
 		if m == nil {
-			continue
+			// A heading shaped like an entry with an unknown TYPE is parsed
+			// too, so Check can report the unknown type (E1). The template
+			// placeholder line carries "<" markers and is not an entry.
+			if c := candidateHeadingRe.FindStringSubmatch(lines[i]); c != nil && !strings.Contains(lines[i], "<") {
+				m = c
+			} else {
+				continue
+			}
 		}
 		start := i
 		end := len(lines)
@@ -189,15 +204,53 @@ var decisionValues = []string{
 	"reject a finding", "reassign a task", "close",
 }
 
+var methodValues = []string{"inspected", "reproduced"}
+
+var knownTypes = map[string]bool{
+	"CLAIM": true, "RELEASE": true, "STATUS": true, "OUTCOME": true,
+	"CHECK": true, "CORRECTION": true, "DECISION": true,
+}
+
 var resultValues = []string{"completed", "abandoned", "handed off"}
 
-func startsWithAny(value string, options []string) bool {
+// exactEnumValue reports whether value is one of the options, or starts with
+// one followed by ", " (the entry template packs the documented suffix
+// fields, such as "Decision: accept, **Person:** ...", into the same value).
+// A value that merely starts with an allowed token, like "completedgarbage",
+// is rejected.
+func exactEnumValue(value string, options []string) bool {
+	v := strings.TrimSpace(value)
 	for _, o := range options {
-		if strings.HasPrefix(value, o) {
+		if v == o || strings.HasPrefix(v, o+", ") {
 			return true
 		}
 	}
 	return false
+}
+
+// actorMatches reports whether the heading's actor and the Actor field name
+// the same actor. The heading carries the short form "Product (model)"; the
+// field carries "Product, model ... (self-declared)". The field must begin
+// with the heading's product name followed by a word boundary (a
+// non-alphanumeric character or the end of the value), so "PM" does not
+// match "PMX, a person".
+func actorMatches(headingActor, actorField string) bool {
+	product := strings.TrimSpace(headingActor)
+	if i := strings.Index(headingActor, " ("); i >= 0 {
+		product = strings.TrimSpace(headingActor[:i])
+	}
+	if product == "" {
+		return false
+	}
+	v := strings.TrimSpace(actorField)
+	if v == product {
+		return true
+	}
+	if len(v) <= len(product) || !strings.HasPrefix(v, product) {
+		return false
+	}
+	r, _ := utf8.DecodeRuneInString(v[len(product):])
+	return !unicode.IsLetter(r) && !unicode.IsDigit(r)
 }
 
 // Check parses md and returns one problem string per rule violation. An empty
@@ -234,51 +287,58 @@ func Check(md string, opt Options) []string {
 			at("E3: task ID %q is not owner/repo#N or ledger:short-name", v)
 		}
 
-		// E4: the heading's TYPE equals the Type field.
+		// E1: the heading's TYPE is one of the seven entry types.
+		if !knownTypes[e.Type] {
+			at("E1: unknown entry type %q (want CLAIM, RELEASE, STATUS, OUTCOME, CHECK, CORRECTION or DECISION)", e.Type)
+		}
+
+		// E4: the heading's TYPE, task ID and actor match the fields.
 		if v, ok := e.Fields["Type"]; ok && strings.TrimSpace(v) != e.Type {
 			at("E4: heading says %s but the Type field says %q", e.Type, v)
 		}
+		if v, ok := e.Fields["Task ID"]; ok && e.TaskID != "" && strings.TrimSpace(v) != e.TaskID {
+			at("E4: heading says task %s but the Task ID field says %q", e.TaskID, v)
+		}
+		if v, ok := e.Fields["Actor"]; ok && e.Actor != "" && !actorMatches(e.Actor, v) {
+			at("E4: heading says actor %q but the Actor field says %q", e.Actor, v)
+		}
 
-		// E6: fields required per type.
+		// E6: fields required per type, present and non-empty.
+		requireNonEmpty := func(fields ...string) {
+			for _, f := range fields {
+				if v, ok := e.Fields[f]; !ok || strings.TrimSpace(v) == "" {
+					at("E6: a %s requires %s", e.Type, f)
+				}
+			}
+		}
 		switch e.Type {
 		case "CLAIM":
-			for _, f := range []string{"Scope", "Base commit"} {
-				if _, ok := e.Fields[f]; !ok {
-					at("E6: a CLAIM requires %s", f)
-				}
-			}
+			requireNonEmpty("Scope", "Base commit")
 		case "OUTCOME":
-			for _, f := range []string{"Head commit", "Result"} {
-				if _, ok := e.Fields[f]; !ok {
-					at("E6: an OUTCOME requires %s", f)
-				}
-			}
-			if v, ok := e.Fields["Result"]; ok && !startsWithAny(strings.TrimSpace(v), resultValues) {
+			requireNonEmpty("Head commit", "Result")
+			if v, ok := e.Fields["Result"]; ok && !exactEnumValue(v, resultValues) {
 				at("E6: Result %q is not completed, abandoned or handed off", v)
 			}
 			if len(e.Assertions) == 0 {
 				at("E6: an OUTCOME requires at least one assertion")
 			}
-		case "RELEASE", "CHECK", "CORRECTION", "DECISION":
-			if _, ok := e.Fields["Cites"]; !ok {
-				at("E6: a %s requires Cites", e.Type)
-			}
+		case "RELEASE", "CHECK", "DECISION":
+			requireNonEmpty("Cites")
+		case "CORRECTION":
+			requireNonEmpty("Cites", "Original", "Corrected", "Why", "Evidence")
 		}
 		if e.Type == "DECISION" {
-			if v, ok := e.Fields["Decision"]; !ok {
+			if _, ok := e.Fields["Decision"]; !ok {
 				at("E6: a DECISION requires Decision")
-			} else if !startsWithAny(strings.TrimSpace(v), decisionValues) {
-				at("E6: Decision %q is not one of the six values", v)
+			} else if !exactEnumValue(e.Fields["Decision"], decisionValues) {
+				at("E6: Decision %q is not one of the six values", e.Fields["Decision"])
 			}
 		}
 		if e.Type == "CHECK" {
-			if v, ok := e.Fields["Method"]; !ok {
+			if _, ok := e.Fields["Method"]; !ok {
 				at("E6: a CHECK requires Method")
-			} else {
-				m := strings.TrimSpace(v)
-				if !strings.HasPrefix(m, "inspected") && !strings.HasPrefix(m, "reproduced") {
-					at("E6: Method %q is neither inspected nor reproduced", m)
-				}
+			} else if !exactEnumValue(e.Fields["Method"], methodValues) {
+				at("E6: Method %q is neither inspected nor reproduced", strings.TrimSpace(e.Fields["Method"]))
 			}
 		}
 
@@ -296,21 +356,31 @@ func Check(md string, opt Options) []string {
 			}
 		}
 
-		// E8: exported copies carry Source URI and Time.
+		// E8: exported copies carry Source URI and Time, non-empty.
 		if opt.Exported {
 			for _, f := range []string{"Source URI", "Time"} {
-				if _, ok := e.Fields[f]; !ok {
+				if v, ok := e.Fields[f]; !ok || strings.TrimSpace(v) == "" {
 					at("E8: an exported entry requires %s", f)
 				}
 			}
 		}
 
-		// E9: cited entry IDs exist in the file.
+		// E9: every Cites token is a well-formed entry ID that exists in the
+		// file. A Cites value with no well-formed entry ID at all (prose,
+		// say) is reported, not silently passed.
 		if !opt.AllowExternalCites {
 			if cites, ok := e.Fields["Cites"]; ok {
-				for _, id := range entryIDRe.FindAllString(cites, -1) {
-					if !ids[id] {
-						at("E9: cited entry ID %s is not in this file", id)
+				for _, tok := range strings.FieldsFunc(cites, func(r rune) bool { return r == ',' || r == ';' }) {
+					tok = strings.TrimSpace(tok)
+					if tok == "" {
+						continue
+					}
+					if !entryIDFullRe.MatchString(tok) {
+						at("E9: %q in Cites is not a well-formed entry ID", tok)
+						continue
+					}
+					if !ids[tok] {
+						at("E9: cited entry ID %s is not in this file", tok)
 					}
 				}
 			}
