@@ -50,16 +50,29 @@ type Expected struct {
 var (
 	entryIDRe   = regexp.MustCompile(`[A-Z]{2}-[0-9]{8}T[0-9]{6}Z`)
 	findingIDRe = regexp.MustCompile(`[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+:[A-Z]{2}-[0-9]+`)
-	// carriedForwardRe matches the protocol's structured verdict
-	// "**Verdict:** carried forward: <reason>" (the reason is non-empty).
-	// Text that merely contains the words "carried forward", such as
-	// "**not carried forward**", does not match.
-	carriedForwardRe = regexp.MustCompile(`\*\*Verdict:\*\*\s*carried forward:\s*\S`)
+	// carriedForwardRe matches a Verdict that begins with the carry-forward
+	// form "carried forward: <reason>" (the reason is non-empty). It is
+	// applied only to the Method field's Verdict part, never to the whole
+	// entry text, so a Note cannot inject a verdict (CG16-19).
+	carriedForwardRe = regexp.MustCompile(`^\s*carried forward:\s*\S`)
 	// assertionRefRe matches "assertion N of <entry ID>".
 	assertionRefRe = regexp.MustCompile(`assertion (\d+) of ([A-Z]{2}-[0-9]{8}T[0-9]{6}Z)`)
 )
 
 func field(e entry.Entry, name string) string { return e.Fields[name] }
+
+// verdictOf returns the text of a CHECK's Method field after
+// "**Verdict:**". The carry-forward form and the assertion references are
+// read only from here, so free text elsewhere in the entry (a Note, say)
+// cannot inject a verdict.
+func verdictOf(e entry.Entry) string {
+	m := strings.TrimSpace(field(e, "Method"))
+	i := strings.Index(m, "**Verdict:**")
+	if i < 0 {
+		return ""
+	}
+	return m[i+len("**Verdict:**"):]
+}
 
 func entryTime(e entry.Entry) (time.Time, bool) {
 	t, err := time.Parse(time.RFC3339, strings.TrimSpace(field(e, "Time")))
@@ -214,10 +227,13 @@ func Compute(entries []entry.Entry, asOf, staleInterval string) (claims map[stri
 				if !strings.Contains(field(ch.e, "Cites"), id) {
 					continue
 				}
-				if !carriedForwardRe.MatchString(ch.e.Text) {
+				// The carry-forward is read only from the Method field's
+				// Verdict part; a Note cannot inject a verdict.
+				verdict := verdictOf(ch.e)
+				if verdict == "" || !carriedForwardRe.MatchString(verdict) {
 					continue
 				}
-				refs := assertionRefRe.FindAllStringSubmatch(ch.e.Text, -1)
+				refs := assertionRefRe.FindAllStringSubmatch(verdict, -1)
 				if len(refs) == 0 {
 					// A carry-forward that names no assertion carries them all.
 					for _, a := range e.Assertions {

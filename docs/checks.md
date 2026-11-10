@@ -63,8 +63,8 @@ Per rule:
 | E5 | the four common fields — Entry ID, Task ID, Type, Actor — are present and non-empty |
 | E2 | Entry ID matches `^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$` (for example `PX-20261109T233200Z`) |
 | E3 | Task ID is `owner/repo#N` or `ledger:short-name` |
-| E4 | the heading's TYPE, task ID and actor match the Type, Task ID and Actor fields. The heading's actor is the short form `Product (model)`; the Actor field must begin with that product name at a word boundary (so `PM` matches `PM, a person`, and `PM` does not match `PMX, a person`) |
-| E6 | fields required per type, present and non-empty: a CLAIM requires Scope and Base commit; an OUTCOME requires Head commit, a Result of completed, abandoned or handed off, and at least one assertion; a RELEASE, CHECK or DECISION requires Cites; a CORRECTION requires Cites, Original, Corrected, Why and Evidence; a DECISION requires a Decision (accept, return for changes, waive a finding, reject a finding, reassign a task, or close); a CHECK requires a Method of inspected or reproduced. Enumerated values (Result, Decision, Method) must be the exact token, optionally followed by `, ` and the template's documented suffix fields (for example `Decision: accept, **Person:** PM`); a value that merely starts with a token (`completedgarbage`, `accept-anything`, `inspectedly`) fails |
+| E4 | the heading's TYPE, task ID and actor match the Type, Task ID and Actor fields. The heading's actor is the short form `Product (model)`; the Actor field must begin with that product name at a word boundary (so `PM` matches `PM, a person`, and `PM` does not match `PMX, a person`). When the heading names a model, the Actor field must declare the same model (heading `ChatGPT (GPT-6)` with field `ChatGPT, model GPT-5.3` fails); the person form `PM (a person)` names no model |
+| E6 | fields required per type, present and non-empty: a CLAIM requires Scope and Base commit; an OUTCOME requires Head commit, a Result of completed, abandoned or handed off, and at least one assertion; a RELEASE, CHECK or DECISION requires Cites; a CORRECTION requires Cites, Original, Corrected, Why and Evidence; a DECISION requires a Decision (accept, return for changes, waive a finding, reject a finding, reassign a task, or close); a CHECK requires a Method of inspected or reproduced. Enumerated values (Result, Decision, Method) must be the exact token. Result takes no suffix at all (`completed, bogus` fails). Decision and Method may be followed by `, ` and only their documented suffix fields, in the template's order — Person, Posted by and Reason for a Decision, Verdict for a CHECK (for example `Decision: accept, **Person:** PM`); an arbitrary comma suffix (`accept, PM decided so`), an undocumented field (`**Verdict:**` in a Decision) or a value that merely starts with a token (`completedgarbage`, `accept-anything`, `inspectedly`) fails |
 | E7 | each assertion carries a Level of reported or evidenced, its own author does not mark it checked, and an evidenced assertion carries Evidence |
 | E8 | with `--exported`, an entry that is an exported copy of a ledger requires Source URI and Time, non-empty |
 | E9 | every `Cites` value must be a list of well-formed entry IDs (comma- or semicolon-separated), and each cited entry ID exists in the same file (unless `--allow-external-cites`); a `Cites` value with prose and no well-formed entry ID fails |
@@ -105,8 +105,10 @@ Claim states, with precedence when several apply — `superseded`, then
 A stale result is an OUTCOME assertion overtaken by a newer head commit for
 the same task and not carried forward by a later CHECK. A CHECK carries a
 result forward only with a verdict of the form `carried forward: <reason>`
-(the protocol's template); text that merely contains the words, such as
-"not carried forward", does not count. The carry-forward covers only the
+(the protocol's template), read from the Method field's Verdict part only —
+free text elsewhere in the entry (a Note, say) cannot inject a verdict;
+text that merely contains the words, such as "not carried forward", does not
+count. The carry-forward covers only the
 assertions the CHECK names (`assertion N of <entry ID>`); a CHECK that
 names no assertion carries them all. The stale result's ID is the outcome's
 entry ID plus the assertion number. Every difference — a computed state
@@ -211,7 +213,9 @@ against that category's items; an empty match means any item.
 Every relative link in `README.md`, `docs/**` and `skills/**` must resolve
 to a file inside the repository: a link whose target escapes the repository
 root (such as `../../outside`) is reported even when the outside file exists
-on the machine running the check. `http(s)` links, `mailto:` links and
+on the machine running the check, and so is a link through a symlink inside
+the tree that points outside it (the target is compared canonically, after
+resolving symlinks). `http(s)` links, `mailto:` links and
 in-page anchors are skipped, and `(../)+issues/N` and `(../)+pull/N` are
 allowed as GitHub-only links. Links inside fenced code blocks are not
 checked.

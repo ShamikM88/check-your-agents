@@ -98,11 +98,47 @@ func CheckTree(root string) []string {
 					problems = append(problems, fmt.Sprintf("%s:%d: link to %q escapes the repository", rel, lineNo+1, target))
 					continue
 				}
-				if _, err := os.Stat(filepath.Join(root, resolved)); err != nil {
+				targetPath := filepath.Join(root, resolved)
+				if _, err := os.Stat(targetPath); err != nil {
 					problems = append(problems, fmt.Sprintf("%s:%d: link to %q does not resolve", rel, lineNo+1, target))
+					continue
+				}
+				// A symlink inside the tree can point outside it; compare
+				// canonical paths after resolving symlinks.
+				if escapesRoot(root, targetPath) {
+					problems = append(problems, fmt.Sprintf("%s:%d: link to %q escapes the repository", rel, lineNo+1, target))
 				}
 			}
 		}
 	}
 	return problems
+}
+
+// escapesRoot reports whether target, after resolving symlinks, lies
+// outside root. A symlink inside the tree can point outside it, and the
+// link's target then resolves lexically inside the root, so only a
+// canonical-path comparison catches it. Errors resolve to false: the
+// caller has already checked the target exists.
+func escapesRoot(root, target string) bool {
+	rootAbs, err := filepath.Abs(root)
+	if err != nil {
+		return false
+	}
+	targetAbs, err := filepath.Abs(target)
+	if err != nil {
+		return false
+	}
+	rootCanon, err := filepath.EvalSymlinks(rootAbs)
+	if err != nil {
+		return false
+	}
+	targetCanon, err := filepath.EvalSymlinks(targetAbs)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(rootCanon, targetCanon)
+	if err != nil {
+		return true
+	}
+	return rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }

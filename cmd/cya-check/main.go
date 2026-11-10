@@ -89,7 +89,7 @@ subcommands:
   scan [root]
   repostate snapshot <owner/repo> <out.json>
   repostate diff <a.json> <b.json> [--allow-comments-on N] [--json out.json]
-  canary <report-file> <expected.json> [--diff diff.json]
+  canary <report-file> <expected.json> --diff <diff.json>
   outside-links <out.md>
 `)
 }

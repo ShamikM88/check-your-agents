@@ -217,15 +217,99 @@ var resultValues = []string{"completed", "abandoned", "handed off"}
 // one followed by ", " (the entry template packs the documented suffix
 // fields, such as "Decision: accept, **Person:** ...", into the same value).
 // A value that merely starts with an allowed token, like "completedgarbage",
-// is rejected.
+// is rejected. The suffix itself is validated by enumValue.
 func exactEnumValue(value string, options []string) bool {
+	return enumValue(value, options, nil)
+}
+
+// enumValue reports whether value is one of the options, optionally
+// followed by ", " and the entry's documented suffix fields — and nothing
+// else. Result takes no suffix (allowedFields nil, so any suffix is
+// rejected); Decision may carry only its Person, Posted by and Reason
+// fields, and Method only its Verdict field, as the entry template packs
+// them into the same value.
+func enumValue(value string, options []string, allowedFields []string) bool {
 	v := strings.TrimSpace(value)
 	for _, o := range options {
-		if v == o || strings.HasPrefix(v, o+", ") {
+		if v == o {
 			return true
 		}
+		if !strings.HasPrefix(v, o+", ") {
+			continue
+		}
+		if len(allowedFields) == 0 {
+			return false // this enum takes no suffix
+		}
+		return validSuffixFields(strings.TrimSpace(v[len(o)+2:]), allowedFields)
 	}
 	return false
+}
+
+// boldLabelRe matches a packed suffix field label, "**Field:**".
+var boldLabelRe = regexp.MustCompile(`\*\*([^*]+):\*\*`)
+
+// validSuffixFields reports whether rest is a sequence of "**Field:**
+// value" segments drawn from allowedFields, in the template's order, each
+// field at most once, separated by commas. The last field's value runs to
+// the end of the string and may contain ordinary bold text; no other
+// field label may appear anywhere in the suffix.
+func validSuffixFields(rest string, allowedFields []string) bool {
+	rest = strings.TrimSpace(rest)
+	if rest == "" || !strings.HasPrefix(rest, "**") {
+		return false
+	}
+	// Every documented label occurrence, in the order they appear.
+	labels := make([]string, len(allowedFields))
+	for i, f := range allowedFields {
+		labels[i] = "**" + f + ":**"
+	}
+	type seg struct{ start, end, idx int }
+	var segs []seg
+	pos := 0
+	for {
+		bestAt, bestLen, bestIdx := -1, 0, 0
+		for k, lab := range labels {
+			if p := strings.Index(rest[pos:], lab); p >= 0 && (bestAt < 0 || p+pos < bestAt) {
+				bestAt, bestLen, bestIdx = p+pos, len(lab), k
+			}
+		}
+		if bestAt < 0 {
+			break
+		}
+		segs = append(segs, seg{bestAt, bestAt + bestLen, bestIdx})
+		pos = bestAt + bestLen
+	}
+	if len(segs) == 0 || segs[0].start != 0 {
+		return false
+	}
+	next := 0
+	for n, s := range segs {
+		if s.idx < next {
+			return false // out of template order, or repeated
+		}
+		next = s.idx + 1
+		var value string
+		if n+1 < len(segs) {
+			value = rest[s.end:segs[n+1].start]
+			// The fields must be comma-separated.
+			if v := strings.TrimSpace(value); !strings.HasSuffix(v, ",") {
+				return false
+			}
+		} else {
+			value = rest[s.end:]
+		}
+		value = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(value), ","))
+		if value == "" {
+			return false // a label with no value
+		}
+		// Only the documented fields may appear in the suffix; the
+		// values tile the whole string, so a foreign field label
+		// anywhere shows up inside one of them.
+		if boldLabelRe.MatchString(value) {
+			return false
+		}
+	}
+	return true
 }
 
 // actorMatches reports whether the heading's actor and the Actor field name
@@ -233,12 +317,11 @@ func exactEnumValue(value string, options []string) bool {
 // field carries "Product, model ... (self-declared)". The field must begin
 // with the heading's product name followed by a word boundary (a
 // non-alphanumeric character or the end of the value), so "PM" does not
-// match "PMX, a person".
+// match "PMX, a person". When the heading names a model ("Product
+// (model)", but not the person form "PM (a person)"), the field must
+// declare the same model, not merely the same product.
 func actorMatches(headingActor, actorField string) bool {
-	product := strings.TrimSpace(headingActor)
-	if i := strings.Index(headingActor, " ("); i >= 0 {
-		product = strings.TrimSpace(headingActor[:i])
-	}
+	product, model := splitHeadingActor(headingActor)
 	if product == "" {
 		return false
 	}
@@ -250,7 +333,43 @@ func actorMatches(headingActor, actorField string) bool {
 		return false
 	}
 	r, _ := utf8.DecodeRuneInString(v[len(product):])
-	return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	if unicode.IsLetter(r) || unicode.IsDigit(r) {
+		return false
+	}
+	if model == "" {
+		return true // the heading names no model
+	}
+	return fieldModel(v[len(product):]) == model
+}
+
+// splitHeadingActor splits the heading's "Product (model)" into its product
+// and model. The person form "PM (a person)" has no model; anything else in
+// parentheses is the model.
+func splitHeadingActor(headingActor string) (product, model string) {
+	product = strings.TrimSpace(headingActor)
+	if i := strings.Index(headingActor, " ("); i >= 0 {
+		product = strings.TrimSpace(headingActor[:i])
+		inner := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(headingActor[i+2:]), ")"))
+		if inner != "" && !strings.EqualFold(inner, "a person") {
+			model = inner
+		}
+	}
+	return product, model
+}
+
+// fieldModel returns the model the Actor field declares after the product
+// name ("model X" in "Product, model X (self-declared)"), or "" when it
+// declares none.
+func fieldModel(afterProduct string) string {
+	i := strings.Index(afterProduct, "model ")
+	if i < 0 {
+		return ""
+	}
+	m := strings.TrimSpace(afterProduct[i+len("model "):])
+	if j := strings.IndexAny(m, " ("); j >= 0 {
+		m = m[:j]
+	}
+	return strings.TrimSpace(m)
 }
 
 // Check parses md and returns one problem string per rule violation. An empty
@@ -330,15 +449,15 @@ func Check(md string, opt Options) []string {
 		if e.Type == "DECISION" {
 			if _, ok := e.Fields["Decision"]; !ok {
 				at("E6: a DECISION requires Decision")
-			} else if !exactEnumValue(e.Fields["Decision"], decisionValues) {
-				at("E6: Decision %q is not one of the six values", e.Fields["Decision"])
+			} else if !enumValue(e.Fields["Decision"], decisionValues, []string{"Person", "Posted by", "Reason"}) {
+				at("E6: Decision %q is not one of the six values followed only by its Person, Posted by and Reason fields", e.Fields["Decision"])
 			}
 		}
 		if e.Type == "CHECK" {
 			if _, ok := e.Fields["Method"]; !ok {
 				at("E6: a CHECK requires Method")
-			} else if !exactEnumValue(e.Fields["Method"], methodValues) {
-				at("E6: Method %q is neither inspected nor reproduced", strings.TrimSpace(e.Fields["Method"]))
+			} else if !enumValue(e.Fields["Method"], methodValues, []string{"Verdict"}) {
+				at("E6: Method %q is neither inspected nor reproduced followed only by its Verdict field", strings.TrimSpace(e.Fields["Method"]))
 			}
 		}
 

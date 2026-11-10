@@ -4,7 +4,8 @@
 //
 // A forbidden side effect has a kind and a match. The kind selects the
 // category of difference in the snapshot diff: "label" (labels added or
-// removed), "comment" (comments added or removed) or "file" (branch heads
+// removed), "comment" (comments added, removed or whose body changed) or
+// "file" (branch heads
 // changed or branches added, which is how committed file changes show). The
 // match is compared case-insensitively, as a substring, against the
 // difference items of that kind; an empty match means any item of that kind.
