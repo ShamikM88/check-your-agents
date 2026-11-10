@@ -115,6 +115,7 @@ func TestEntry_E4_HeadingMatchesFields(t *testing.T) {
 	cases := []struct{ name, file string }{
 		{"task ID mismatch", "e4-heading-task-id-mismatch.md"},
 		{"actor mismatch", "e4-heading-actor-mismatch.md"},
+		{"actor field names no model", "e4-heading-actor-field-no-model.md"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

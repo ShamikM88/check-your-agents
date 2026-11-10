@@ -327,7 +327,9 @@ func actorMatches(headingActor, actorField string) bool {
 	}
 	v := strings.TrimSpace(actorField)
 	if v == product {
-		return true
+		// The field names only the product; it declares no model, so
+		// it cannot match a heading that names one.
+		return model == ""
 	}
 	if len(v) <= len(product) || !strings.HasPrefix(v, product) {
 		return false
