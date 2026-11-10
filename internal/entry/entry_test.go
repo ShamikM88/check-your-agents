@@ -192,6 +192,22 @@ func TestEntry_E6_RequiredFieldsNonEmpty(t *testing.T) {
 	}
 }
 
+func TestEntry_E4_HeadingActorModel(t *testing.T) {
+	// The heading names the model; the Actor field must declare the same
+	// model, not merely the same product.
+	t.Run("fail", func(t *testing.T) {
+		problems := problemsFor(t, []string{"invalid", "e4-heading-actor-model-mismatch.md"}, Options{})
+		if !hasRule(problems, "E4") {
+			t.Errorf("expected an E4 problem when the heading and Actor models disagree, got %v", problems)
+		}
+	})
+	t.Run("pass", func(t *testing.T) {
+		if problems := problemsFor(t, []string{"valid", "all-types.md"}, Options{}); hasRule(problems, "E4") {
+			t.Errorf("unexpected E4 problem in the valid fixture, got %v", problems)
+		}
+	})
+}
+
 func TestEntry_E6_EnumValuesExact(t *testing.T) {
 	cases := []struct{ name, file string }{
 		{"result with invalid suffix", "e6-outcome-bad-result-suffix.md"},
@@ -225,6 +241,25 @@ func TestEntry_E6_CorrectionRequiresItsFields(t *testing.T) {
 			problems := problemsFor(t, []string{"invalid", tc.file}, Options{})
 			if !hasRule(problems, "E6") {
 				t.Errorf("expected an E6 problem for a CORRECTION without %s, got %v", tc.name, problems)
+			}
+		})
+	}
+}
+
+func TestEntry_E6_EnumSuffixesOnlyDocumentedFields(t *testing.T) {
+	// Result takes no suffix; Decision and Method may carry only their
+	// documented suffix fields (Person, Posted by, Reason; Verdict).
+	cases := []struct{ name, file string }{
+		{"result with arbitrary suffix", "e6-outcome-result-arbitrary-suffix.md"},
+		{"decision with arbitrary suffix", "e6-decision-arbitrary-suffix.md"},
+		{"decision with wrong suffix field", "e6-decision-wrong-suffix-field.md"},
+		{"method with arbitrary suffix", "e6-check-method-arbitrary-suffix.md"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			problems := problemsFor(t, []string{"invalid", tc.file}, Options{})
+			if !hasRule(problems, "E6") {
+				t.Errorf("expected an E6 problem, got %v", problems)
 			}
 		})
 	}

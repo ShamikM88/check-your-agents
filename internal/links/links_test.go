@@ -1,6 +1,7 @@
 package links
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -45,5 +46,35 @@ func TestLinks_OutsideRoot(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("expected a link escaping the repository root to be reported, got %v", problems)
+	}
+}
+
+func TestLinks_SymlinkEscape(t *testing.T) {
+	// A symlink inside the tree can point outside it; the link target
+	// resolves lexically inside the root, so only canonical-path
+	// comparison after resolving symlinks catches it.
+	root := t.TempDir()
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "file.md"), []byte("outside\n"), 0o644); err != nil {
+		t.Fatalf("write outside file: %v", err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "docs"), 0o755); err != nil {
+		t.Fatalf("mkdir docs: %v", err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "docs", "sym")); err != nil {
+		t.Skipf("cannot create a symlink on this platform: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "docs", "escape.md"), []byte("[x](sym/file.md)\n"), 0o644); err != nil {
+		t.Fatalf("write doc: %v", err)
+	}
+	problems := CheckTree(root)
+	found := false
+	for _, p := range problems {
+		if strings.Contains(p, "escapes") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("expected a link through a symlink that escapes the root to be reported, got %v", problems)
 	}
 }

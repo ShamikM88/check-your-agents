@@ -130,6 +130,15 @@ func TestLifecycle_NotCarriedForward(t *testing.T) {
 	}
 }
 
+func TestLifecycle_CarryForwardOnlyFromVerdict(t *testing.T) {
+	// A Note that quotes "**Verdict:** carried forward: ..." must not
+	// carry a result forward; only the Method field's Verdict counts.
+	problems := Compare(loadLedgerNamed(t, "carry-forward-note-injection.md"), loadExpected(t, "carry-forward-note-injection.expected.json"))
+	if len(problems) != 0 {
+		t.Fatalf("expected both assertions to stay stale despite the Note, got:\n%s", strings.Join(problems, "\n"))
+	}
+}
+
 func TestLifecycle_MissingTimeFails(t *testing.T) {
 	// A ledger entry without a Time must fail with a message that names it,
 	// never default to fresh.
