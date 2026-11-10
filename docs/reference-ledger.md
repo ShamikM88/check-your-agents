@@ -1,12 +1,12 @@
 # Reference ledger (synthetic)
 
-> **Synthetic example.** Every task, commit, link and actor in this ledger is made up. The actors are self-declared,
-> and every entry was posted by one account. Only the ledger itself is real: each entry below was posted as a GitHub
-> comment, and its Source URI and Time are that comment's link and timestamp.
+> **Synthetic example.** Every task, commit, evidence link and actor in the entries is made up. The actors are
+> self-declared, and every entry was posted by one account. Only the ledger itself is real: each entry below was posted
+> as a GitHub comment in the public sandbox, and its Source URI and Time are that comment's real link and timestamp.
 
 ## At a glance
 
-A made-up team works through two small tasks in a placeholder repository, `example/app`, following
+A made-up team works through two small tasks, with a third left open, in a placeholder repository, `example/app`, following
 [protocol 0.1](protocol.md). Two agents claim overlapping work, and one gives way. An agent goes quiet, and another takes
 its task over. A report turns out to be wrong and is corrected in the open. Two reviewers check the work, and a person
 makes the final call. Then the ledger fills up and moves to a second issue. Each entry is followed by a line saying what
