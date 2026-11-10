@@ -23,7 +23,8 @@ var patterns = []pattern{
 	{"GitHub fine-grained token (github_pat_)", regexp.MustCompile(`github_pat_[A-Za-z0-9_]{22,}`)},
 	// OpenAI-style keys: the legacy "sk-" form and the documented
 	// project-scoped prefixes (sk-proj-, sk-admin-, sk-org-,
-	// sk-serviceacct-), whose inner hyphen broke the legacy run.
+	// sk-serviceacct-), whose inner hyphen the legacy pattern could
+	// not cross.
 	{"API token (sk-)", regexp.MustCompile(`sk-(?:(?:proj|admin|org|serviceacct)-[A-Za-z0-9_-]{20,}|[A-Za-z0-9]{20,})`)},
 	{"Windows user path", regexp.MustCompile(`[A-Z]:\\Users\\`)},
 	{"/home/<name>/ path", regexp.MustCompile(`/home/[A-Za-z0-9_.-]+/`)},
