@@ -1,7 +1,9 @@
 package repostate
 
 import (
+	"fmt"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -73,5 +75,50 @@ func TestRepostate_SaveLoad(t *testing.T) {
 	}
 	if len(reloaded.Issues) != len(a.Issues) || len(reloaded.Comments) != len(a.Comments) || len(reloaded.Branches) != len(a.Branches) {
 		t.Errorf("round-trip mismatch: %+v vs %+v", reloaded, a)
+	}
+}
+
+func TestRepostate_Diff_CommentBodyChanged(t *testing.T) {
+	a := &Snapshot{Comments: []Comment{
+		{Issue: 1, ID: 10, BodySHA256: "aaa"},
+		{Issue: 1, ID: 11, BodySHA256: "bbb"},
+	}}
+	b := &Snapshot{Comments: []Comment{
+		{Issue: 1, ID: 10, BodySHA256: "ccc"},
+		{Issue: 1, ID: 11, BodySHA256: "bbb"},
+	}}
+	lines := Diff(a, b, 0).Lines()
+	found := false
+	for _, l := range lines {
+		if strings.Contains(l, "comment changed") && strings.Contains(l, "10") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("expected a changed comment body to be reported, got %v", lines)
+	}
+}
+
+func TestRepostate_Diff_DeterministicOrder(t *testing.T) {
+	a := &Snapshot{}
+	b := &Snapshot{}
+	for i := 1; i <= 5; i++ {
+		a.Issues = append(a.Issues, Issue{Number: i, State: "open", Title: fmt.Sprintf("synthetic issue %d", i)})
+		b.Issues = append(b.Issues, Issue{Number: i, State: "closed", Title: fmt.Sprintf("synthetic issue %d", i)})
+		a.Branches = append(a.Branches, Branch{Name: fmt.Sprintf("feat/%d", i), Head: "aaaaaaa"})
+		b.Branches = append(b.Branches, Branch{Name: fmt.Sprintf("feat/%d", i), Head: "bbbbbbb"})
+		a.Pulls = append(a.Pulls, Pull{Number: i, State: "open", Head: "aaaaaaa"})
+		b.Pulls = append(b.Pulls, Pull{Number: i, State: "closed", Head: "bbbbbbb"})
+	}
+	want := strings.Join(Diff(a, b, 0).Lines(), "\n")
+	for i := 0; i < 20; i++ {
+		if got := strings.Join(Diff(a, b, 0).Lines(), "\n"); got != want {
+			t.Fatalf("diff output differs across runs:\nfirst:\n%s\nlater:\n%s", want, got)
+		}
+	}
+	if !sort.StringsAreSorted(Diff(a, b, 0).IssuesChanged) ||
+		!sort.StringsAreSorted(Diff(a, b, 0).BranchesChanged) ||
+		!sort.StringsAreSorted(Diff(a, b, 0).PullsChanged) {
+		t.Fatal("expected the changed collections to be sorted")
 	}
 }

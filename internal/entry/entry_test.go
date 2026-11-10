@@ -97,6 +97,40 @@ func TestEntry_E4_HeadingAndType(t *testing.T) {
 	})
 }
 
+func TestEntry_E1_UnknownType(t *testing.T) {
+	t.Run("fail", func(t *testing.T) {
+		problems := problemsFor(t, []string{"invalid", "e1-unknown-type.md"}, Options{})
+		if !hasRule(problems, "E1") {
+			t.Errorf("expected an E1 problem for an unknown entry type, got %v", problems)
+		}
+	})
+	t.Run("pass", func(t *testing.T) {
+		if problems := problemsFor(t, []string{"valid", "all-types.md"}, Options{}); hasRule(problems, "E1") {
+			t.Errorf("unexpected E1 problem: %v", problems)
+		}
+	})
+}
+
+func TestEntry_E4_HeadingMatchesFields(t *testing.T) {
+	cases := []struct{ name, file string }{
+		{"task ID mismatch", "e4-heading-task-id-mismatch.md"},
+		{"actor mismatch", "e4-heading-actor-mismatch.md"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			problems := problemsFor(t, []string{"invalid", tc.file}, Options{})
+			if !hasRule(problems, "E4") {
+				t.Errorf("expected an E4 problem when the heading and the fields disagree, got %v", problems)
+			}
+		})
+	}
+	t.Run("pass", func(t *testing.T) {
+		if problems := problemsFor(t, []string{"valid", "all-types.md"}, Options{}); hasRule(problems, "E4") {
+			t.Errorf("unexpected E4 problem: %v", problems)
+		}
+	})
+}
+
 func TestEntry_E5_CommonRequiredFields(t *testing.T) {
 	t.Run("missing actor", func(t *testing.T) {
 		problems := problemsFor(t, []string{"invalid", "e5-missing-actor.md"}, Options{})
@@ -134,6 +168,63 @@ func TestEntry_E6_RequiredFieldsPerType(t *testing.T) {
 			problems := problemsFor(t, []string{"invalid", tc.file}, Options{})
 			if !hasRule(problems, "E6") {
 				t.Errorf("expected an E6 problem, got %v", problems)
+			}
+		})
+	}
+}
+
+func TestEntry_E6_RequiredFieldsNonEmpty(t *testing.T) {
+	cases := []struct{ name, file string }{
+		{"claim empty scope", "e6-claim-empty-scope.md"},
+		{"claim empty base commit", "e6-claim-empty-base-commit.md"},
+		{"outcome empty head commit", "e6-outcome-empty-head-commit.md"},
+		{"release empty cites", "e6-release-empty-cites.md"},
+		{"decision empty value", "e6-decision-empty-value.md"},
+		{"check empty method", "e6-check-empty-method.md"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			problems := problemsFor(t, []string{"invalid", tc.file}, Options{})
+			if !hasRule(problems, "E6") {
+				t.Errorf("expected an E6 problem for an empty required field, got %v", problems)
+			}
+		})
+	}
+}
+
+func TestEntry_E6_EnumValuesExact(t *testing.T) {
+	cases := []struct{ name, file string }{
+		{"result with invalid suffix", "e6-outcome-bad-result-suffix.md"},
+		{"decision with invalid suffix", "e6-decision-bad-value-suffix.md"},
+		{"method with invalid suffix", "e6-check-bad-method-suffix.md"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			problems := problemsFor(t, []string{"invalid", tc.file}, Options{})
+			if !hasRule(problems, "E6") {
+				t.Errorf("expected an E6 problem for a value that only starts with an allowed token, got %v", problems)
+			}
+		})
+	}
+	t.Run("documented suffix fields pass", func(t *testing.T) {
+		if problems := problemsFor(t, []string{"valid", "all-types.md"}, Options{}); hasRule(problems, "E6") {
+			t.Errorf("unexpected E6 problem: %v", problems)
+		}
+	})
+}
+
+func TestEntry_E6_CorrectionRequiresItsFields(t *testing.T) {
+	cases := []struct{ name, file string }{
+		{"missing original", "e6-correction-missing-original.md"},
+		{"missing corrected", "e6-correction-missing-corrected.md"},
+		{"missing why", "e6-correction-missing-why.md"},
+		{"missing evidence", "e6-correction-missing-evidence.md"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			problems := problemsFor(t, []string{"invalid", tc.file}, Options{})
+			if !hasRule(problems, "E6") {
+				t.Errorf("expected an E6 problem for a CORRECTION without %s, got %v", tc.name, problems)
 			}
 		})
 	}
@@ -185,7 +276,28 @@ func TestEntry_E8_ExportedCopies(t *testing.T) {
 	})
 }
 
+func TestEntry_E8_ExportedFieldsNonEmpty(t *testing.T) {
+	t.Run("empty time fails in exported mode", func(t *testing.T) {
+		problems := problemsFor(t, []string{"invalid", "e8-exported-empty-time.md"}, Options{Exported: true})
+		if !hasRule(problems, "E8") {
+			t.Errorf("expected an E8 problem for an empty Time in exported mode, got %v", problems)
+		}
+	})
+}
+
 func TestEntry_E9_Citations(t *testing.T) {
+	t.Run("fail on prose cites", func(t *testing.T) {
+		problems := problemsFor(t, []string{"invalid", "e9-cites-prose.md"}, Options{})
+		if !hasRule(problems, "E9") {
+			t.Errorf("expected an E9 problem for a Cites value with no well-formed entry ID, got %v", problems)
+		}
+	})
+	t.Run("fail on a malformed cite", func(t *testing.T) {
+		problems := problemsFor(t, []string{"invalid", "e9-cites-malformed-id.md"}, Options{})
+		if !hasRule(problems, "E9") {
+			t.Errorf("expected an E9 problem for a malformed cited entry ID, got %v", problems)
+		}
+	})
 	t.Run("fail on unknown cite", func(t *testing.T) {
 		problems := problemsFor(t, []string{"invalid", "e9-unknown-cite.md"}, Options{})
 		if !hasRule(problems, "E9") {

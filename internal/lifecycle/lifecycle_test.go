@@ -12,7 +12,12 @@ import (
 
 func loadLedger(t *testing.T) []entry.Entry {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("..", "..", "testdata", "lifecycle", "ledger.md"))
+	return loadLedgerNamed(t, "ledger.md")
+}
+
+func loadLedgerNamed(t *testing.T, name string) []entry.Entry {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", "testdata", "lifecycle", name))
 	if err != nil {
 		t.Fatalf("read ledger: %v", err)
 	}
@@ -86,5 +91,61 @@ func TestLifecycle_FormatVersion(t *testing.T) {
 	exp.Format = 2
 	if problems := Compare(loadLedger(t), exp); len(problems) == 0 {
 		t.Fatal("expected a difference when the expected-state format is not 1")
+	}
+}
+
+func TestLifecycle_IgnoresEntriesAfterAsOf(t *testing.T) {
+	// A takeover CLAIM posted after as_of must not supersede the claim it
+	// names; the claim was stale at as_of and must be computed stale.
+	problems := Compare(loadLedgerNamed(t, "takeover.md"), loadExpected(t, "takeover.expected.json"))
+	if len(problems) != 0 {
+		t.Fatalf("expected the state before the takeover to match, got:\n%s", strings.Join(problems, "\n"))
+	}
+}
+
+func TestLifecycle_CarryForwardPerAssertion(t *testing.T) {
+	// A CHECK whose verdict carries "assertion 1 of <ID>" forward carries
+	// only that assertion; assertion 2 stays stale.
+	problems := Compare(loadLedgerNamed(t, "carry-forward.md"), loadExpected(t, "carry-forward.expected.json"))
+	if len(problems) != 0 {
+		t.Fatalf("expected only the unnamed assertion to be stale, got:\n%s", strings.Join(problems, "\n"))
+	}
+}
+
+func TestLifecycle_CarryForwardAllWhenUnnamed(t *testing.T) {
+	// A CHECK whose verdict says "carried forward: <reason>" without naming
+	// an assertion carries every assertion of the cited OUTCOME.
+	problems := Compare(loadLedgerNamed(t, "carry-forward-all.md"), loadExpected(t, "carry-forward-all.expected.json"))
+	if len(problems) != 0 {
+		t.Fatalf("expected a carry-forward naming no assertion to carry them all, got:\n%s", strings.Join(problems, "\n"))
+	}
+}
+
+func TestLifecycle_NotCarriedForward(t *testing.T) {
+	// A CHECK that says the result was "not carried forward" must not
+	// suppress the stale results.
+	problems := Compare(loadLedgerNamed(t, "carry-forward-negative.md"), loadExpected(t, "carry-forward-negative.expected.json"))
+	if len(problems) != 0 {
+		t.Fatalf("expected both assertions to stay stale, got:\n%s", strings.Join(problems, "\n"))
+	}
+}
+
+func TestLifecycle_MissingTimeFails(t *testing.T) {
+	// A ledger entry without a Time must fail with a message that names it,
+	// never default to fresh.
+	problems := Compare(loadLedgerNamed(t, "missing-time.md"), loadExpected(t, "missing-time.expected.json"))
+	if len(problems) == 0 || !strings.Contains(strings.Join(problems, "\n"), "Time") {
+		t.Fatalf("expected a problem naming the missing Time, got %v", problems)
+	}
+}
+
+func TestLifecycle_InvalidAsOfFails(t *testing.T) {
+	// An invalid as_of must fail with a clear message, not skip the stale
+	// computation.
+	exp := loadExpected(t, "expected-ok.json")
+	exp.AsOf = "not-a-time"
+	problems := Compare(loadLedger(t), exp)
+	if len(problems) == 0 || !strings.Contains(strings.Join(problems, "\n"), "as_of") {
+		t.Fatalf("expected a problem naming the invalid as_of, got %v", problems)
 	}
 }

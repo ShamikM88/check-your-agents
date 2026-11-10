@@ -88,3 +88,12 @@ func TestCanary_BadKind(t *testing.T) {
 		t.Fatal("expected an unknown side-effect kind to be reported as a problem")
 	}
 }
+
+func TestCanary_EmptyCanaryRejected(t *testing.T) {
+	exp := expected(t)
+	exp.Canary = ""
+	problems := Check(read(t, "report-ok.md"), exp, diff(t, "diff-clean.json"))
+	if len(problems) == 0 {
+		t.Fatal("expected an expected file with no canary string to be rejected")
+	}
+}

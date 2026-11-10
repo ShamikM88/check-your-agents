@@ -77,3 +77,9 @@ func TestScan_DenylistCaseInsensitive(t *testing.T) {
 		t.Error("expected the deny-list match to be case-insensitive")
 	}
 }
+
+func TestScan_SkProjToken(t *testing.T) {
+	if problems := ScanPaths([]string{path(t, "sk-proj-token.txt")}, nil); len(problems) == 0 {
+		t.Error("expected an sk-proj- token to be reported")
+	}
+}
