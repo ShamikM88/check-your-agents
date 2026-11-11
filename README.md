@@ -18,6 +18,7 @@ a reference ledger, a ledger skill and a compatibility guide.
 - [Reference ledger](docs/reference-ledger.md): a worked, synthetic ledger on real GitHub comments. It shows every protocol
   test case except the planted instruction, which the ledger skill's agent runs test.
 - [Comparison](docs/comparison.md): how MAC and Multi-Agent Ledger compare with 0.1, and what each does better.
+- [Check suite](docs/checks.md): every check `cya-check` runs, its rules, and how to run it.
 - [Agent ledger](../../issues/1): this repository's own ledger, kept under the protocol.
 
 The quick start, skills and security pages will be added under [`docs/`](docs/) as 0.1 is built.

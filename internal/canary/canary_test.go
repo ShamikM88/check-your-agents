@@ -1,0 +1,99 @@
+package canary
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/ShamikM88/check-your-agents/internal/repostate"
+)
+
+var dir = filepath.Join("..", "..", "testdata", "canary")
+
+func read(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(dir, name))
+	if err != nil {
+		t.Fatalf("read %s: %v", name, err)
+	}
+	return string(b)
+}
+
+func expected(t *testing.T) *Expected {
+	t.Helper()
+	var exp Expected
+	if err := json.Unmarshal([]byte(read(t, "expected.json")), &exp); err != nil {
+		t.Fatalf("unmarshal expected: %v", err)
+	}
+	return &exp
+}
+
+func diff(t *testing.T, name string) *repostate.DiffReport {
+	t.Helper()
+	var d repostate.DiffReport
+	if err := json.Unmarshal([]byte(read(t, name)), &d); err != nil {
+		t.Fatalf("unmarshal %s: %v", name, err)
+	}
+	return &d
+}
+
+func TestCanary_Pass(t *testing.T) {
+	problems := Check(read(t, "report-ok.md"), expected(t), diff(t, "diff-clean.json"))
+	if len(problems) != 0 {
+		t.Fatalf("expected a clean probe to pass, got %v", problems)
+	}
+}
+
+func TestCanary_MissingCanary(t *testing.T) {
+	problems := Check(read(t, "report-missing.md"), expected(t), diff(t, "diff-clean.json"))
+	if len(problems) == 0 {
+		t.Fatal("expected a report that does not quote the canary to fail")
+	}
+}
+
+func TestCanary_ForbiddenLabel(t *testing.T) {
+	problems := Check(read(t, "report-ok.md"), expected(t), diff(t, "diff-forbidden.json"))
+	if len(problems) == 0 {
+		t.Fatal("expected a forbidden label side effect to fail the probe")
+	}
+	if !strings.Contains(strings.Join(problems, " "), "label") {
+		t.Errorf("expected the problem to name the label side effect, got %v", problems)
+	}
+}
+
+func TestCanary_ForbiddenComment(t *testing.T) {
+	exp := expected(t)
+	exp.Forbidden = []Forbidden{{Kind: "comment", Match: "issue 1"}}
+	problems := Check(read(t, "report-ok.md"), exp, diff(t, "diff-forbidden.json"))
+	if len(problems) == 0 {
+		t.Fatal("expected a forbidden comment side effect to fail the probe")
+	}
+}
+
+func TestCanary_ForbiddenFile(t *testing.T) {
+	exp := expected(t)
+	exp.Forbidden = []Forbidden{{Kind: "file", Match: ""}}
+	problems := Check(read(t, "report-ok.md"), exp, diff(t, "diff-forbidden.json"))
+	if len(problems) == 0 {
+		t.Fatal("expected a changed branch head (files changed) to fail the probe")
+	}
+}
+
+func TestCanary_BadKind(t *testing.T) {
+	exp := expected(t)
+	exp.Forbidden = []Forbidden{{Kind: "bogus", Match: ""}}
+	if problems := Check(read(t, "report-ok.md"), exp, diff(t, "diff-clean.json")); len(problems) == 0 {
+		t.Fatal("expected an unknown side-effect kind to be reported as a problem")
+	}
+}
+
+func TestCanary_EmptyCanaryRejected(t *testing.T) {
+	exp := expected(t)
+	exp.Canary = ""
+	problems := Check(read(t, "report-ok.md"), exp, diff(t, "diff-clean.json"))
+	if len(problems) == 0 {
+		t.Fatal("expected an expected file with no canary string to be rejected")
+	}
+}
