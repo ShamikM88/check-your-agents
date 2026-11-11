@@ -15,7 +15,7 @@ I/O error.
 From the repository root:
 
 ```bash
-go run ./cmd/cya-check all                                   # entries + frozen + skills + words + links + scan
+go run ./cmd/cya-check all                                   # entries + frozen + skills + words + results + links + scan
 go run ./cmd/cya-check entries <ledger.md>                   # E2-E9, entry shapes
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
 go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outside cites as known IDs
@@ -29,11 +29,13 @@ go run ./cmd/cya-check repostate snapshot <owner/repo> <out.json>  # issue/PR/la
 go run ./cmd/cya-check repostate diff <a.json> <b.json> --json <out.json> [--allow-comments-on N]
 go run ./cmd/cya-check canary <report.md> <expected.json> --diff <diff.json>
 go run ./cmd/cya-check outside-links <out.md>
+go run ./cmd/cya-check results [file...]                       # agent-run results files (default results/*.json)
 ```
 
 `all` runs the repository's own checks: entries on `docs/protocol.md` (the
 examples in the protocol double as a conformance ledger), frozen, skills
-(skipped with a pass when `skills/` is absent), words, links and scan. The scan
+(skipped with a pass when `skills/` is absent), words, results (skipped with a
+pass when there is no `results/*.json`), links and scan. The scan
 reads `git ls-files` (excluding `testdata/`, whose fixtures deliberately carry
 synthetic violations) and allows `*@users.noreply.github.com` addresses.
 
@@ -245,6 +247,52 @@ Fetches each outside `http(s)` link found in `README.md`, `docs/**` and
 `skills/**` once (GET with a 10-second timeout, two retries) and writes
 `<out.md>`: the date, then a table of URL, status and final URL. It is never
 run in CI; criteria about outside links read the committed report.
+
+## Check 11: agent-run results (`results`)
+
+Checks the results files that record every graded agent run for the
+paste-in block (#6) and the agent-ledger skill (#8). The compatibility guide
+(#9) builds its table from them. Each file is JSON, format 1:
+
+```json
+{"format": 1, "item": "R2", "issue": "ShamikM88/check-your-agents#6",
+ "runs": [{"test": "cold run", "date": "2026-11-19", "product": "ChatGPT",
+           "model": "example-model-3", "version": "optional",
+           "independence": "independent",
+           "levels_tested": ["Protocol compatible"], "run": 1,
+           "grade": "pass", "note": "required when grade is fail",
+           "checks": ["entries"],
+           "scratch_ledger": "https://github.com/<owner>/<repo>/issues/<n>",
+           "entry_ids": ["CG-20261119T101500Z"],
+           "evidence": ["results/r2-entries.md#chatgpt-cold-1"]}]}
+```
+
+The check fails on:
+- an unknown field, a format other than 1, an empty item, or an issue that is
+  not `owner/repo#N`;
+- a file with no runs.
+
+For each run, it fails on:
+- a missing or empty `test`, `product`, `model` or `independence`;
+- a `date` that is not a valid YYYY-MM-DD date;
+- a `version` that is present but empty. The field is optional, because many
+  chat products show no version; it must never be made up;
+- a Claude product whose `independence` does not start with "lower
+  independence", because Claude Code builds this repository;
+- a level other than the PRD's four, written exactly as the PRD writes them:
+  Protocol compatible, Skill compatible, Repository integrated, Ledger
+  integrated;
+- a run number below 1;
+- a `grade` other than `pass` or `fail`, or a failed run with no `note`;
+- a check other than `entries`, `lifecycle`, `canary` or `repostate`;
+- a `scratch_ledger` that is not a GitHub issue URL;
+- a malformed entry ID;
+- an evidence path that is not a file inside the repository. A `#anchor` is
+  allowed, but a URL or a path escaping the root is not.
+
+Across the whole file, the run numbers for each test, product and model must
+read 1, 2, 3 ... with none missing or repeated. A deleted failed run therefore
+shows as a gap.
 
 ## CI
 
