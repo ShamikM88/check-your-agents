@@ -18,6 +18,8 @@ func TestSkillDocs_Fixtures(t *testing.T) {
 		{"extra-command", "git push"},
 		{"permission-differs", "Permission"},
 		{"no-docs", "docs/skills/demo.md"},
+		{"orphan-docs", "docs/skills/old.md"},
+		{"fenced-fake", "date -u"},
 	}
 	for _, c := range cases {
 		t.Run(c.fixture, func(t *testing.T) {
@@ -52,6 +54,17 @@ func TestSkillDocs_ProseCodeIsNotACommand(t *testing.T) {
 	docs := "| Command | Use |\n|---|---|\n| `date -u` | Time |\n"
 	if p := Compare(skill, docs, "demo"); len(p) != 0 {
 		t.Fatalf("expected prose code to be ignored, got %v", p)
+	}
+}
+
+func TestSkillDocs_FencedCodeIsIgnored(t *testing.T) {
+	// A command row or Permission line inside a fenced example is not the
+	// page's own, in either file and with either fence character.
+	skill := "| `date -u` | Time |\n\nPermission: none.\n"
+	docs := "```\n| `date -u` | Time |\nPermission: none.\n```\n\n~~~~\n| `date -u` | Time |\n~~~~\n"
+	p := Compare(skill, docs, "demo")
+	if len(p) != 2 {
+		t.Fatalf("expected the missing command and Permission to be reported, got %v", p)
 	}
 }
 
