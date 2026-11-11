@@ -1,0 +1,1 @@
+log at C:\Users\bob\file.txt

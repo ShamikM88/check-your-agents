@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "as_of": "2026-11-12T10:00:00Z",
+  "stale_interval": "10m",
+  "claims": {
+    "PX-20261112T090000Z": "closed"
+  },
+  "stale_results": [],
+  "decisions": {}
+}

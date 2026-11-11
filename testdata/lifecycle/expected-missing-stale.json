@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "as_of": "2026-11-12T10:00:00Z",
+  "stale_interval": "10m",
+  "claims": {
+    "CL-20261112T090000Z": "closed",
+    "CX-20261112T090100Z": "released",
+    "PX-20261112T080000Z": "superseded",
+    "CG-20261112T083500Z": "open",
+    "GK-20261112T081000Z": "stale"
+  },
+  "stale_results": [],
+  "decisions": {
+    "PM-20261112T095900Z": [
+      "example/app#12:CG-1"
+    ]
+  }
+}
