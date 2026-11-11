@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "as_of": "2026-11-10T03:43:00Z",
+  "stale_interval": "10m",
+  "claims": {
+    "CL-20261109T233004Z": "stale",
+    "CX-20261109T233007Z": "superseded",
+    "CX-20261109T233011Z": "stale",
+    "CG-20261109T233014Z": "released",
+    "CG-20261109T233019Z": "stale"
+  },
+  "stale_results": [],
+  "decisions": {}
+}
