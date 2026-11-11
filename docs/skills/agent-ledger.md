@@ -24,6 +24,10 @@ Its `allowed-tools` field limits Claude Code to the same four commands:
 `Bash(gh issue view:*), Bash(gh issue comment:*), Bash(git rev-parse HEAD), Bash(date:*)`. Codex does not read that
 field, so in Codex you allow the four commands through its own approval settings.
 
+These patterns limit which commands run, not which issue they act on: `gh issue comment` may target any issue the gh
+sign-in can reach. Keeping to the ledger issue rests on the skill's instructions, so a run that ignores them could
+comment elsewhere. Give the sign-in no more access than the work needs.
+
 ## Install
 
 The canonical copy lives in this repository at `skills/agent-ledger/`. Copy the folder into the repository you work in.
@@ -61,6 +65,8 @@ tool's matching.
 - Post a DECISION, unless a person explicitly tells it to record theirs. It then names the person, and itself as the
   poster.
 - Handle credentials, or put personal data in an entry.
+- Take over a stale claim. Protocol 0.1 allows a takeover, but this skill only gives way to an earlier claim, and stops
+  if its own claim is taken over. A person, or an agent following the protocol directly, posts the takeover.
 
 ## Without the skill
 

@@ -1,8 +1,9 @@
 // Package skilldocs checks that each skill's docs page lists the same
 // commands and permission as its SKILL.md. A command is listed by a table row
 // whose first cell is a code span; the permission is the line that starts
-// with "Permission:". Every skills/<name>/SKILL.md needs a page at
-// docs/skills/<name>.md.
+// with "Permission:". Both are read outside fenced code blocks only. Every
+// skills/<name>/SKILL.md needs a page at docs/skills/<name>.md, and every
+// page there needs its skill.
 package skilldocs
 
 import (
@@ -16,11 +17,39 @@ import (
 
 var commandRowRe = regexp.MustCompile("^\\|\\s*`([^`]+)`\\s*\\|")
 
+// pageLines returns a page's lines outside fenced code blocks, so that an
+// example inside a fence is never taken for the page's own table or
+// Permission line. A fence opens with three or more backticks or tildes and
+// closes with at least as many of the same character.
+func pageLines(md string) []string {
+	var out []string
+	var fence string
+	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
+		t := strings.TrimSpace(line)
+		if fence != "" {
+			if strings.HasPrefix(t, fence) && strings.Trim(t, fence[:1]) == "" {
+				fence = ""
+			}
+			continue
+		}
+		for _, c := range []string{"`", "~"} {
+			if strings.HasPrefix(t, c+c+c) {
+				n := len(t) - len(strings.TrimLeft(t, c))
+				fence = strings.Repeat(c, n)
+			}
+		}
+		if fence == "" {
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
 // commands returns the commands a page lists, sorted and de-duplicated.
 func commands(md string) []string {
 	seen := map[string]bool{}
 	var out []string
-	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
+	for _, line := range pageLines(md) {
 		if m := commandRowRe.FindStringSubmatch(strings.TrimSpace(line)); m != nil && !seen[m[1]] {
 			seen[m[1]] = true
 			out = append(out, m[1])
@@ -32,7 +61,7 @@ func commands(md string) []string {
 
 // permission returns the page's "Permission:" line, trimmed, or "".
 func permission(md string) string {
-	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
+	for _, line := range pageLines(md) {
 		if l := strings.TrimSpace(line); strings.HasPrefix(l, "Permission:") {
 			return l
 		}
@@ -97,6 +126,17 @@ func CheckRepo(root string) ([]string, error) {
 			continue
 		}
 		p = append(p, Compare(string(skill), string(docs), name)...)
+	}
+	// The other direction: a docs page whose skill is gone.
+	pages, err := filepath.Glob(filepath.Join(root, "docs", "skills", "*.md"))
+	if err != nil {
+		return nil, err
+	}
+	for _, page := range pages {
+		name := strings.TrimSuffix(filepath.Base(page), ".md")
+		if _, err := os.Stat(filepath.Join(root, "skills", name, "SKILL.md")); err != nil {
+			p = append(p, fmt.Sprintf("%s: the docs page docs/skills/%s.md has no skill at skills/%s/SKILL.md", name, name, name))
+		}
 	}
 	sort.Strings(p)
 	return p, nil

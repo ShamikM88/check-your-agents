@@ -51,7 +51,10 @@ Every entry is one comment, in this exact shape. Leave out the fields a type doe
 - **Head commit:** <commit sha> (OUTCOME)
 - **Result:** <completed | abandoned | handed off> (OUTCOME)
 - **Method:** <inspected | reproduced>, **Verdict:** <supported | contradicted | carried forward: reason> (CHECK)
-- **Original:** / **Corrected:** / **Why:** / **Evidence:** (CORRECTION, one line each)
+- **Original:** (CORRECTION)
+- **Corrected:**
+- **Why:**
+- **Evidence:**
 - **Decision:** <accept | return for changes | waive a finding | reject a finding | reassign a task | close>, **Person:** <the person>, **Posted by:** <you>, **Reason:** <their reason> (DECISION, only on a person's explicit instruction)
 
 **Assertions** (OUTCOME)

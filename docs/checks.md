@@ -261,6 +261,10 @@ matching `SKILL.md`.
   page fails, and so does one the skill does not list.
 - **The permission** is the line that starts with `Permission:`. It must be
   identical on both pages.
+- Rows and lines inside fenced code blocks are examples, not the page's own,
+  and are ignored.
+- Every page in `docs/skills/` needs its skill: a page whose
+  `skills/<name>/SKILL.md` is gone fails.
 
 Problems are sorted, and the check is skipped with a pass when there is no
 `skills/` folder.
