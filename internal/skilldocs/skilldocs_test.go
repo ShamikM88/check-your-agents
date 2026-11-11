@@ -20,6 +20,7 @@ func TestSkillDocs_Fixtures(t *testing.T) {
 		{"no-docs", "docs/skills/demo.md"},
 		{"orphan-docs", "docs/skills/old.md"},
 		{"fenced-fake", "date -u"},
+		{"indented-fence", "date -u"},
 	}
 	for _, c := range cases {
 		t.Run(c.fixture, func(t *testing.T) {
@@ -65,6 +66,33 @@ func TestSkillDocs_FencedCodeIsIgnored(t *testing.T) {
 	p := Compare(skill, docs, "demo")
 	if len(p) != 2 {
 		t.Fatalf("expected the missing command and Permission to be reported, got %v", p)
+	}
+}
+
+func TestSkillDocs_FenceIndentation(t *testing.T) {
+	// Markdown allows a fence to be indented by at most three spaces. A
+	// four-space-indented fence line is content: it neither closes an open
+	// fence nor opens one.
+	skill := "| `date -u` | Time |\n\nPermission: none.\n"
+	cases := []struct {
+		name, docs string
+		want       int
+	}{
+		{"four-space line inside a fence does not close it",
+			"```\n    ```\n| `date -u` | Time |\nPermission: none.\n```\n", 2},
+		{"three-space closer closes the fence",
+			"```\nfake\n   ```\n| `date -u` | Time |\nPermission: none.\n", 0},
+		{"four-space line outside a fence does not open one",
+			"    ```\n| `date -u` | Time |\nPermission: none.\n", 0},
+		{"a tab-indented line does not open a fence",
+			"\t```\n| `date -u` | Time |\nPermission: none.\n", 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if p := Compare(skill, c.docs, "demo"); len(p) != c.want {
+				t.Fatalf("expected %d problems, got %v", c.want, p)
+			}
+		})
 	}
 }
 
