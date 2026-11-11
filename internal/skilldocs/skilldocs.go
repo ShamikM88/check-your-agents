@@ -19,15 +19,20 @@ var commandRowRe = regexp.MustCompile("^\\|\\s*`([^`]+)`\\s*\\|")
 
 // pageLines returns a page's lines outside fenced code blocks, so that an
 // example inside a fence is never taken for the page's own table or
-// Permission line. A fence opens with three or more backticks or tildes and
-// closes with at least as many of the same character.
+// Permission line. As in Markdown, a fence line is indented by at most three
+// spaces: a fence opens with three or more backticks or tildes and closes with
+// at least as many of the same character. A line indented further, or by a
+// tab, is content.
 func pageLines(md string) []string {
 	var out []string
 	var fence string
 	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
 		t := strings.TrimSpace(line)
+		if len(line)-len(strings.TrimLeft(line, " ")) > 3 || strings.HasPrefix(strings.TrimLeft(line, " "), "\t") {
+			t = "" // too indented to be a fence line
+		}
 		if fence != "" {
-			if strings.HasPrefix(t, fence) && strings.Trim(t, fence[:1]) == "" {
+			if t != "" && strings.HasPrefix(t, fence) && strings.Trim(t, fence[:1]) == "" {
 				fence = ""
 			}
 			continue
