@@ -75,6 +75,11 @@ func TestResults_Invalid(t *testing.T) {
 		{"missing model", func(m map[string]any) { delete(run(m, 0), "model") }, "model"},
 		{"empty version", func(m map[string]any) { run(m, 0)["version"] = "" }, "version"},
 		{"missing independence", func(m map[string]any) { delete(run(m, 0), "independence") }, "independence"},
+		{"free-text independence", func(m map[string]any) { run(m, 0)["independence"] = "none" }, "independence"},
+		{"lower independence with no reason", func(m map[string]any) {
+			run(m, 0)["independence"] = "lower independence"
+		}, "independence"},
+		{"unknown test", func(m map[string]any) { run(m, 0)["test"] = "Cold run" }, "test"},
 		{"lowercase level", func(m map[string]any) { run(m, 0)["levels_tested"] = []any{"protocol compatible"} }, "level"},
 		{"no level", func(m map[string]any) { run(m, 0)["levels_tested"] = []any{} }, "level"},
 		{"run zero", func(m map[string]any) { run(m, 0)["run"] = 0 }, "run"},
@@ -132,5 +137,27 @@ func TestResults_Deterministic(t *testing.T) {
 		if got := strings.Join(check(t, m), "\n"); got != first {
 			t.Fatalf("output differs between runs:\n%s\n---\n%s", first, got)
 		}
+	}
+}
+
+// An evidence path inside the root that is a symlink to a file outside it
+// must fail: the file it names is not in the repository.
+func TestResults_EvidenceSymlinkEscapes(t *testing.T) {
+	repo, outside := t.TempDir(), t.TempDir()
+	target := filepath.Join(outside, "secret.md")
+	if err := os.WriteFile(target, []byte("outside"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(repo, "link.md")); err != nil {
+		t.Skipf("cannot create symlinks here: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "inside.md"), []byte("inside"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if msg := checkEvidence("link.md", repo); msg == "" {
+		t.Fatal("expected a symlink to a file outside the repository to fail")
+	}
+	if msg := checkEvidence("inside.md#run-1", repo); msg != "" {
+		t.Fatalf("expected a file inside the repository to pass, got %q", msg)
 	}
 }
