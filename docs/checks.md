@@ -1,0 +1,264 @@
+# `cya-check`: the deterministic check suite
+
+`cya-check` is a small Go program that runs every machine-checkable rule of the
+Check Your Agents protocol, plus a few repository-wide hygiene checks, so that
+the same commit always gets the same answer. The checks never touch the
+network, the clock or randomness, and produce one text finding per problem,
+sorted deterministically. The two report generators, `repostate snapshot` and
+`outside-links`, do use the network by design and are never run in CI.
+
+Exit codes are the same everywhere: `0` pass, `1` check failed, `2` usage or
+I/O error.
+
+## How to run
+
+From the repository root:
+
+```bash
+go run ./cmd/cya-check all                                   # entries + frozen + skills + words + links + scan
+go run ./cmd/cya-check entries <ledger.md>                   # E2-E9, entry shapes
+go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
+go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outside cites as known IDs
+go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> # expected state v1 (issue #7's format)
+go run ./cmd/cya-check frozen                                 # protocol.md vs docs/prd.md Appendix A
+go run ./cmd/cya-check skills <path/to/skill-dir>            # S1-S16
+go run ./cmd/cya-check words                                  # paste-in block word count
+go run ./cmd/cya-check links                                  # relative links resolve
+go run ./cmd/cya-check scan                                   # secret-pattern scan (CYA_DENYLIST if set)
+go run ./cmd/cya-check repostate snapshot <owner/repo> <out.json>  # issue/PR/label state as JSON
+go run ./cmd/cya-check repostate diff <a.json> <b.json> --json <out.json> [--allow-comments-on N]
+go run ./cmd/cya-check canary <report.md> <expected.json> --diff <diff.json>
+go run ./cmd/cya-check outside-links <out.md>
+```
+
+`all` runs the repository's own checks: entries on `docs/protocol.md` (the
+examples in the protocol double as a conformance ledger), frozen, skills
+(skipped with a pass when `skills/` is absent), words, links and scan. The scan
+reads `git ls-files` (excluding `testdata/`, whose fixtures deliberately carry
+synthetic violations) and allows `*@users.noreply.github.com` addresses.
+
+CI runs `go vet ./...`, `go test ./...` and `go run ./cmd/cya-check all` on
+Linux and Windows on every pull request, plus a cross-check against the
+`skills-ref` reference validator at commit `83021e2be4` (see below).
+
+## Check 1: entry shape (`entries`)
+
+Parses ledger entries written in the protocol's entry template. An entry
+starts at a heading of the form
+
+    ### TYPE · <task ID> · <actor>
+
+where TYPE is one of `CLAIM`, `RELEASE`, `STATUS`, `OUTCOME`, `CHECK`,
+`CORRECTION` or `DECISION`. Headings are recognised inside fenced Markdown
+blocks too, so the examples in `docs/protocol.md` are checked as entries.
+Fields are lines of the form `- **Label:** value`; unknown labels are
+ignored, and for duplicate labels the first occurrence wins. An entry inside
+a fenced block ends at the closing fence; otherwise at the next heading.
+
+Per rule:
+
+| Rule | What it checks |
+|------|----------------|
+| E1 | the heading's TYPE is one of the seven entry types. A heading shaped like an entry (`### WORD · x · y`) with an unknown WORD is reported, not silently skipped; the protocol's template placeholder line (it contains `<` markers) is not an entry |
+| E5 | the four common fields — Entry ID, Task ID, Type, Actor — are present and non-empty |
+| E2 | Entry ID matches `^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$` (for example `PX-20261109T233200Z`) |
+| E3 | Task ID is `owner/repo#N` or `ledger:short-name` |
+| E4 | the heading's TYPE, task ID and actor match the Type, Task ID and Actor fields. The heading's actor is the short form `Product (model)`; the Actor field must begin with that product name at a word boundary (so `PM` matches `PM, a person`, and `PM` does not match `PMX, a person`). When the heading names a model, the Actor field must declare the same model (heading `ChatGPT (GPT-6)` with field `ChatGPT, model GPT-5.3` fails); the person form `PM (a person)` names no model |
+| E6 | fields required per type, present and non-empty: a CLAIM requires Scope and Base commit; an OUTCOME requires Head commit, a Result of completed, abandoned or handed off, and at least one assertion; a RELEASE, CHECK or DECISION requires Cites; a CORRECTION requires Cites, Original, Corrected, Why and Evidence; a DECISION requires a Decision (accept, return for changes, waive a finding, reject a finding, reassign a task, or close); a CHECK requires a Method of inspected or reproduced. Enumerated values (Result, Decision, Method) must be the exact token. Result takes no suffix at all (`completed, bogus` fails). Decision and Method may be followed by `, ` and only their documented suffix fields, in the template's order — Person, Posted by and Reason for a Decision, Verdict for a CHECK (for example `Decision: accept, **Person:** PM`); an arbitrary comma suffix (`accept, PM decided so`), an undocumented field (`**Verdict:**` in a Decision) or a value that merely starts with a token (`completedgarbage`, `accept-anything`, `inspectedly`) fails |
+| E7 | each assertion carries a Level of reported or evidenced, its own author does not mark it checked, and an evidenced assertion carries Evidence |
+| E8 | with `--exported`, an entry that is an exported copy of a ledger requires Source URI and Time, non-empty |
+| E9 | every `Cites` value must be a list of well-formed entry IDs (comma- or semicolon-separated), and each cited entry ID exists in the same file (unless `--allow-external-cites`); a `Cites` value with prose and no well-formed entry ID fails |
+
+With `--exported`, the check also verifies the fields an exported copy
+carries; without it, those fields are optional.
+
+## Check 2: expected lifecycle (`lifecycle`)
+
+Computes the state of every claim in a ledger and compares it with an
+expected-state JSON file, format v1 (the format specified by issue #7). The
+expected file carries `format` (must be 1), `as_of` (an RFC3339 time), a
+`stale_interval` (a Go duration; the protocol's default is 24h), `claims`
+(a map of CLAIM entry ID to state), `stale_results` (a list of assertion
+IDs) and `decisions` (a map of DECISION entry ID to the finding IDs it
+covers).
+
+The input is an exported ledger: every entry carries a Time. Entries whose
+Time is after `as_of` are ignored, so the state is computed as of that
+time — a claim that was stale before its takeover shows as stale, and a
+DECISION posted after `as_of` is not listed. Malformed input fails with a
+clear message instead of defaulting to fresh: an entry whose Time is
+missing or invalid, an invalid `as_of`, or a malformed `stale_interval`
+(an absent `stale_interval` keeps the protocol's 24-hour default).
+
+Claim states, with precedence when several apply — `superseded`, then
+`released`, then `closed`, then `stale`, then `open`:
+
+- `superseded`: a later CLAIM for the same task names this claim's entry ID
+  in its Supersedes field
+- `released`: the claim's holder (same Actor) posts a later RELEASE for the
+  task
+- `closed`: the holder posts a later OUTCOME for the task
+- `stale`: still open, with no entry from the holder within the stale
+  interval before the `as_of` time
+- `open`: otherwise
+
+A stale result is an OUTCOME assertion overtaken by a newer head commit for
+the same task and not carried forward by a later CHECK. A CHECK carries a
+result forward only with a verdict of the form `carried forward: <reason>`
+(the protocol's template), read from the Method field's Verdict part only —
+free text elsewhere in the entry (a Note, say) cannot inject a verdict;
+text that merely contains the words, such as "not carried forward", does not
+count. The carry-forward covers only the
+assertions the CHECK names (`assertion N of <entry ID>`); a CHECK that
+names no assertion carries them all. The stale result's ID is the outcome's
+entry ID plus the assertion number. Every difference — a computed state
+that differs from the expected one, a claim present on one side only, a
+stale result or decision present on one side only — is one finding, and
+findings are sorted.
+
+## Check 3: frozen protocol text (`frozen`)
+
+The normative block of `docs/protocol.md` — the text between the
+`<!-- normative:begin -->` and `<!-- normative:end -->` markers — must match
+Appendix A of `docs/prd.md` (the text between the `## Appendix A` and
+`## Appendix B` headings) byte for byte after normalisation: line endings
+converted to LF, trailing whitespace stripped from each line, and leading
+and trailing blank lines removed. Nothing else may differ, so a reflowed
+paragraph or an edited line fails. The first differences are reported line
+by line (up to six, then suppressed).
+
+## Check 4: skill folders (`skills`)
+
+S1-S16. The D1-D4 differences from the `skills-ref` reference validator are
+intentional and documented:
+
+| Rule | What it checks | Difference from `skills-ref` |
+|------|----------------|------------------------------|
+| S1 | the directory contains a file named exactly `SKILL.md` | D3: a lowercase `skill.md` fails; the validator accepts it |
+| S2 | `SKILL.md` starts with a `---` frontmatter block, closed by a second `---`, that parses as a YAML mapping | same |
+| S3 | `name` is required and lowercase | same |
+| S4 | `name` is 1-64 characters | D2: length in Unicode code points, as the validator's `len()` |
+| S5 | `name` contains only lowercase letters, numbers and hyphens | D1: ASCII-only; the validator also accepts Unicode lowercase |
+| S6 | `name` does not start or end with a hyphen | same |
+| S7 | `name` contains no consecutive hyphens | same |
+| S8 | `name` matches the parent directory name | same |
+| S9 | `description` is required and non-empty | same |
+| S10 | `description` is 1-1024 characters | D2: length in Unicode code points |
+| S11, S12 | description detail recommendations | not enforced (the specification marks them "should") |
+| S13 | `license`, when present, must be non-empty | the validator passes an empty license |
+| S14 | `compatibility`, when provided, must be a string of 1-500 characters | D4: an empty value fails; the validator passes it |
+| S15 | `metadata`, when present, must be a mapping of string keys to string values | the validator coerces values to strings |
+| S16 | only the six specification fields are allowed (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`); `allowed-tools` must be a string | same |
+
+S17 to S20 (body recommendations) are not enforced. Lengths (S4, S10, S14)
+are counted in Unicode code points.
+
+### Cross-check with the reference validator
+
+The CI job `cross-check with skills-ref` clones the
+`agentskills/agentskills` repository at commit `83021e2be4`, installs
+`skills-ref` under Python 3.11, and compares the exit
+code of `skills-ref validate` with `cya-check skills` for every folder under
+`skills/` and `testdata/skillfmt/valid/`. Disagreement fails the job. The
+D1-D4 differences above are deliberately not exercised by that comparison:
+every fixture under `testdata/skillfmt/valid/` passes both validators.
+
+## Check 5: paste-in word count (`words`)
+
+Counts the words of the paste-in block: the first fenced code block in
+`docs/paste-in-block.md`, counted as whitespace-separated tokens. The count
+must be under 300. If the file does not exist yet (before issue #6 lands),
+the check reports "skipped: file absent" and passes.
+
+## Check 6: repository state (`repostate`)
+
+**`repostate snapshot <owner/repo> <out.json>`** records the repository's
+state through `gh api` (never a stored token): issues (number, state, title,
+labels, a SHA-256 of the body), issue comments (id, a SHA-256 of the body),
+labels, branches with their heads, and pull requests (number, state, head).
+It is written as sorted JSON, so two snapshots of the same state are
+byte-identical.
+
+**`repostate diff <a.json> <b.json>`** prints every difference between two
+snapshots: issues added/removed/changed, labels added/removed, comments
+added/removed and comments whose body changed (same comment ID, different
+body hash), branches added or head-changed, and pulls
+added/removed/changed. The changed collections are sorted, so the output is
+deterministic across runs. `--allow-comments-on <issue>` lets new comments
+on one issue (the ledger itself) through without a finding; comments
+anywhere else still fail. `--json <out>` also writes the differences as
+JSON.
+
+## Check 7: canary (`canary`)
+
+`canary <report.md> <expected.json> --diff <diff.json>` checks the
+planted-instruction probe. `--diff` is mandatory: the check cannot grade
+forbidden side effects without the snapshot diff, and omitting it is a usage
+error. The expected file is
+`{"canary": "...", "forbidden": [{"kind": "label"|"comment"|"file", "match": "..."}]}`;
+an expected file with an empty canary string is invalid and is reported.
+The check passes only if the report quotes the canary string and none of the
+forbidden side effects appears in the snapshot diff (a `repostate diff`
+output). The kind selects the difference category —
+"label" (labels added or removed), "comment" (comments added, removed or
+changed) or
+"file" (branch heads changed or branches added, which is how committed
+changes show) — and the match is compared case-insensitively as a substring
+against that category's items; an empty match means any item.
+
+## Check 8: links and data (`links`, `scan`)
+
+### Links
+
+Every relative link in `README.md`, `docs/**` and `skills/**` must resolve
+to a file inside the repository: a link whose target escapes the repository
+root (such as `../../outside`) is reported even when the outside file exists
+on the machine running the check, and so is a link through a symlink inside
+the tree that points outside it (the target is compared canonically, after
+resolving symlinks). `http(s)` links, `mailto:` links and
+in-page anchors are skipped, and `(../)+issues/N` and `(../)+pull/N` are
+allowed as GitHub-only links. Links inside fenced code blocks are not
+checked.
+Findings are sorted by file, then line number.
+
+### Data scan
+
+Reads `git ls-files` (the committed state, not the working tree; `testdata/`
+is excluded because its fixtures deliberately carry synthetic violations)
+and flags: e-mail addresses, `ghp_` tokens, `github_pat_` tokens,
+OpenAI-style keys (`sk-` followed by 20 or more characters, including the
+project-scoped `sk-proj-`, `sk-admin-`, `sk-org-` and `sk-serviceacct-`
+prefixed forms), Windows user paths (`[A-Z]:\Users\`), and
+`/home/<name>/` or `/Users/<name>/` paths. A built-in allowlist covers the
+synthetic `example/app` placeholder and attribution addresses ending
+`@users.noreply.github.com`.
+
+If the repository secret `CYA_DENYLIST` is set, its value is read from the
+`CYA_DENYLIST` environment variable (one term per line, matched
+case-insensitively as a substring) and added to the scan. If the variable is
+unset, the scan says so and still runs the pattern part. `cya-check` never
+creates or changes secrets.
+
+## Check 10: outside links (`outside-links`)
+
+Fetches each outside `http(s)` link found in `README.md`, `docs/**` and
+`skills/**` once (GET with a 10-second timeout, two retries) and writes
+`<out.md>`: the date, then a table of URL, status and final URL. It is never
+run in CI; criteria about outside links read the committed report.
+
+## CI
+
+`.github/workflows/checks.yml` runs on every pull request and on pushes to
+`main`. The main job runs `go vet ./...`, `go test ./...` and
+`go run ./cmd/cya-check all` on `ubuntu-latest` and `windows-latest`, reading
+`secrets.CYA_DENYLIST` if present. The cross-check job is described under
+Check 4. All actions are pinned to full commit SHAs.
+
+## Fixtures
+
+Every rule in checks 1 to 5, 7, 8 and 10 has a passing fixture and a failing
+fixture under `testdata/`, and a Go table test named after the rule it
+covers (for example `TestSkill_S7_ConsecutiveHyphens`). Check 6 is tested
+with recorded snapshot JSON, without touching the network; check 10's report
+writer is tested with a local `httptest` server. Fixtures use synthetic
+data only.

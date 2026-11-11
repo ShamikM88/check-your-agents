@@ -1,0 +1,14 @@
+### OUTCOME · example/app#12 · CL (example-model-1)
+
+- **Entry ID:** CL-20261110T150000Z
+- **Task ID:** example/app#12
+- **Type:** OUTCOME
+- **Actor:** CL, model example-model-1 (self-declared)
+- **Cites:** CL-20261110T090000Z
+- **Head commit:** e4f5a6b
+- **Result:** completed
+
+
+**Open decisions**
+
+- Accept the fix.

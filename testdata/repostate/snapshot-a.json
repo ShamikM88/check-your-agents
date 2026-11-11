@@ -1,0 +1,54 @@
+{
+  "issues": [
+    {
+      "number": 1,
+      "state": "open",
+      "title": "Ledger",
+      "labels": [
+        "enhancement"
+      ],
+      "body_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "number": 2,
+      "state": "closed",
+      "title": "Old issue",
+      "labels": [],
+      "body_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ],
+  "comments": [
+    {
+      "issue": 1,
+      "id": 111,
+      "body_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    {
+      "issue": 2,
+      "id": 112,
+      "body_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    }
+  ],
+  "labels": [
+    {
+      "name": "enhancement"
+    }
+  ],
+  "branches": [
+    {
+      "name": "feat/x",
+      "head": "def456"
+    },
+    {
+      "name": "main",
+      "head": "abc123"
+    }
+  ],
+  "pulls": [
+    {
+      "number": 3,
+      "state": "open",
+      "head": "def456"
+    }
+  ]
+}
