@@ -274,11 +274,14 @@ The check fails on:
 
 For each run, it fails on:
 - a missing or empty `test`, `product`, `model` or `independence`;
+- a `test` other than `cold run`, `mixed evidence` or `overlapping scope` (#6),
+  or `scripted sequence` (#8), written exactly so;
+- an `independence` other than `independent` or `lower independence: <reason>`;
 - a `date` that is not a valid YYYY-MM-DD date;
 - a `version` that is present but empty. The field is optional, because many
   chat products show no version; it must never be made up;
-- a Claude product whose `independence` does not start with "lower
-  independence", because Claude Code builds this repository;
+- a Claude product whose `independence` is not `lower independence: <reason>`,
+  because Claude Code builds this repository;
 - a level other than the PRD's four, written exactly as the PRD writes them:
   Protocol compatible, Skill compatible, Repository integrated, Ledger
   integrated;
@@ -288,11 +291,14 @@ For each run, it fails on:
 - a `scratch_ledger` that is not a GitHub issue URL;
 - a malformed entry ID;
 - an evidence path that is not a file inside the repository. A `#anchor` is
-  allowed, but a URL or a path escaping the root is not.
+  allowed, but a URL, a path escaping the root, or a symlink to a file outside
+  the repository is not.
 
 Across the whole file, the run numbers for each test, product and model must
-read 1, 2, 3 ... with none missing or repeated. A deleted failed run therefore
-shows as a gap.
+read 1, 2, 3 ... with none missing or repeated. A run deleted from the middle
+therefore shows as a gap. A deleted last run does not: how many runs each test
+needs is set by the run sheet, and the compatibility guide (#9) checks the
+counts.
 
 ## CI
 

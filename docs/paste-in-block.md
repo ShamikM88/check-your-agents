@@ -25,7 +25,10 @@ Each entry is one comment, in this exact shape:
 - **Note:** <free text> (STATUS, RELEASE)
 - **Head commit:** <commit sha> (OUTCOME)
 - **Result:** <completed | abandoned | handed off> (OUTCOME)
-- **Original:** / **Corrected:** / **Why:** / **Evidence:** (CORRECTION)
+- **Original:** (CORRECTION)
+- **Corrected:**
+- **Why:**
+- **Evidence:**
 
 **Assertions** (OUTCOME)
 
@@ -60,7 +63,7 @@ If you leave a placeholder unfilled, the agent is told to ask rather than guess.
 
 ## Why it is short
 
-The block is under 300 words, so it fits in any chat and leaves room for the task. `cya-check words` counts it on
+The block is 297 words, under the limit of 300, so it fits in any chat and leaves room for the task. `cya-check words` counts it on
 every pull request: whitespace-separated words in the first fenced block of this page. The block covers the entries an
 agent writes for its own work. Reviews (CHECK) and decisions belong to reviewers and people; the
 agent-ledger skill (issue #8) covers those for tools that load skills.

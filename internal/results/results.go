@@ -19,6 +19,14 @@ import (
 // Levels are the PRD's four tool-support level names, verbatim.
 var Levels = []string{"Protocol compatible", "Skill compatible", "Repository integrated", "Ledger integrated"}
 
+// Tests are the agent-run tests a row may record: the cold runs and two
+// scripted cases of the paste-in block (#6), and the scripted sequence of the
+// agent-ledger skill (#8).
+var Tests = []string{"cold run", "mixed evidence", "overlapping scope", "scripted sequence"}
+
+// lowerPrefix starts every lower-independence label; a reason must follow.
+const lowerPrefix = "lower independence: "
+
 // Checks are the cya-check subcommands a run may be graded by.
 var Checks = []string{"entries", "lifecycle", "canary", "repostate"}
 
@@ -98,6 +106,13 @@ func Check(data []byte, root string) []string {
 				at("%s is missing or empty", name)
 			}
 		}
+		if r.Test != "" && !contains(Tests, r.Test) {
+			at("test %q is not one of %s", r.Test, strings.Join(Tests, ", "))
+		}
+		if r.Independence != "" && r.Independence != "independent" &&
+			!(strings.HasPrefix(r.Independence, lowerPrefix) && strings.TrimSpace(r.Independence[len(lowerPrefix):]) != "") {
+			at("independence %q is neither \"independent\" nor \"lower independence: <reason>\"", r.Independence)
+		}
 		if _, err := time.Parse("2006-01-02", r.Date); err != nil {
 			at("date %q is not a valid YYYY-MM-DD date", r.Date)
 		}
@@ -105,7 +120,7 @@ func Check(data []byte, root string) []string {
 			at("version is present but empty; leave it out when the product shows none")
 		}
 		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(r.Product)), "claude") &&
-			!strings.HasPrefix(r.Independence, "lower independence") {
+			!strings.HasPrefix(r.Independence, lowerPrefix) {
 			at("a Claude run must be labelled lower independence, got %q", r.Independence)
 		}
 		if len(r.LevelsTested) == 0 {
@@ -160,7 +175,8 @@ func Check(data []byte, root string) []string {
 	}
 
 	// Run numbers for each test, product and model start at 1 and have no
-	// gaps or repeats, so a dropped failed run shows.
+	// gaps or repeats, so a run dropped from the middle shows. A dropped last
+	// run does not: how many runs each group needs is set by the run sheet.
 	for k, nums := range seen {
 		sort.Ints(nums)
 		for i, n := range nums {
@@ -189,10 +205,29 @@ func checkEvidence(e, root string) string {
 	if clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return "escapes the repository"
 	}
-	if fi, err := os.Stat(filepath.Join(root, clean)); err != nil || fi.IsDir() {
+	full := filepath.Join(root, clean)
+	if fi, err := os.Stat(full); err != nil || fi.IsDir() {
 		return "does not name a file in the repository"
 	}
+	if !inside(root, full) {
+		return "resolves, through a symlink, to a file outside the repository"
+	}
 	return ""
+}
+
+// inside reports whether path, with every symlink resolved, lies under root,
+// also resolved.
+func inside(root, path string) bool {
+	rootCanon, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return false
+	}
+	canon, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(rootCanon, canon)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
 func contains(list []string, s string) bool {
