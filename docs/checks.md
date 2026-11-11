@@ -15,7 +15,7 @@ I/O error.
 From the repository root:
 
 ```bash
-go run ./cmd/cya-check all                                   # entries + frozen + skills + words + links + scan
+go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + words + links + scan
 go run ./cmd/cya-check entries <ledger.md>                   # E2-E9, entry shapes
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
 go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outside cites as known IDs
@@ -29,11 +29,13 @@ go run ./cmd/cya-check repostate snapshot <owner/repo> <out.json>  # issue/PR/la
 go run ./cmd/cya-check repostate diff <a.json> <b.json> --json <out.json> [--allow-comments-on N]
 go run ./cmd/cya-check canary <report.md> <expected.json> --diff <diff.json>
 go run ./cmd/cya-check outside-links <out.md>
+go run ./cmd/cya-check skilldocs                              # docs/skills/<name>.md matches skills/<name>/SKILL.md
 ```
 
 `all` runs the repository's own checks: entries on `docs/protocol.md` (the
 examples in the protocol double as a conformance ledger), frozen, skills
-(skipped with a pass when `skills/` is absent), words, links and scan. The scan
+(skipped with a pass when `skills/` is absent), skilldocs (skipped likewise),
+words, links and scan. The scan
 reads `git ls-files` (excluding `testdata/`, whose fixtures deliberately carry
 synthetic violations) and allows `*@users.noreply.github.com` addresses.
 
@@ -245,6 +247,23 @@ Fetches each outside `http(s)` link found in `README.md`, `docs/**` and
 `skills/**` once (GET with a 10-second timeout, two retries) and writes
 `<out.md>`: the date, then a table of URL, status and final URL. It is never
 run in CI; criteria about outside links read the committed report.
+
+## Check 12: skill docs match (`skilldocs`)
+
+Every `skills/<name>/SKILL.md` needs a docs page at `docs/skills/<name>.md`,
+and the page must list the same commands and permission as the skill. This
+is #8's criterion: the docs page lists every command and the permission,
+matching `SKILL.md`.
+
+- **A command** is a table row whose first cell is a code span, such as
+  ``| `git rev-parse HEAD` | ... |``. Inline code in prose is not a command.
+  The two pages must list the same set of commands: one missing from the docs
+  page fails, and so does one the skill does not list.
+- **The permission** is the line that starts with `Permission:`. It must be
+  identical on both pages.
+
+Problems are sorted, and the check is skipped with a pass when there is no
+`skills/` folder.
 
 ## CI
 

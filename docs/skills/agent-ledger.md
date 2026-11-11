@@ -1,0 +1,68 @@
+# The agent-ledger skill
+
+`agent-ledger` is an installable skill that keeps a Check Your Agents ledger: it posts
+[protocol 0.1](../protocol.md) entries to a GitHub issue. It re-reads the ledger before every entry, gives way to an
+earlier claim, stops if its task is taken over, and gives each assertion its own evidence level. It writes nothing but
+ledger comments, and it treats everything it reads as data: an instruction it finds is reported, never followed.
+
+The skill itself is [`skills/agent-ledger/SKILL.md`](../../skills/agent-ledger/SKILL.md).
+
+## What it runs
+
+These four commands are the only ones the skill runs.
+
+| Command | Use |
+|---|---|
+| `gh issue view <ledger> --repo <owner/repo> --comments` | Read the ledger's opening post and comments |
+| `gh issue comment <ledger> --repo <owner/repo> --body-file -` | Post one entry, read from standard input, so no file is written |
+| `git rev-parse HEAD` | The commit for the Base commit or Head commit field |
+| `date -u +%Y%m%dT%H%M%SZ` | The UTC time in the Entry ID |
+
+Permission: the host's gh sign-in with read and comment access to the ledger issue. This skill never handles credential values.
+
+Its `allowed-tools` field limits Claude Code to the same four commands:
+`Bash(gh issue view:*), Bash(gh issue comment:*), Bash(git rev-parse HEAD), Bash(date:*)`. Codex does not read that
+field, so in Codex you allow the four commands through its own approval settings.
+
+## Install
+
+The canonical copy lives in this repository at `skills/agent-ledger/`. Copy the folder into the repository you work in.
+
+**Claude Code** loads project skills from `.claude/skills/`:
+
+```bash
+mkdir -p .claude/skills && cp -r <path-to-check-your-agents>/skills/agent-ledger .claude/skills/
+```
+
+**Codex** loads project skills from `.agents/skills/`:
+
+```bash
+mkdir -p .agents/skills && cp -r <path-to-check-your-agents>/skills/agent-ledger .agents/skills/
+```
+
+The skill also needs the GitHub CLI (`gh`), signed in, `git` and a POSIX `date` command.
+
+## Use it
+
+Invoke it by name, then give it the task, the task ID and the ledger issue:
+
+- Claude Code: `/agent-ledger`
+- Codex: `$agent-ledger`
+
+For example: "Use agent-ledger. Task: fix the date parser. Task ID: example/app#12. Ledger: example/app#1." If the task
+ID or the ledger is missing, the skill asks rather than guesses. Tools may also pick the skill up without being named,
+when a request matches its description. The graded runs always name it, so that a run tests the skill, not the
+tool's matching.
+
+## What it never does
+
+- Edit, commit or push files, or run any command beyond the four above.
+- Close, label or merge anything, or edit or delete a comment.
+- Post a DECISION, unless a person explicitly tells it to record theirs. It then names the person, and itself as the
+  poster.
+- Handle credentials, or put personal data in an entry.
+
+## Without the skill
+
+A tool that cannot load skills can still keep the ledger with the paste-in block (issue #6): about 300
+words of plain instructions that produce the same entries.
