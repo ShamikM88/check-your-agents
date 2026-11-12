@@ -1,0 +1,826 @@
+{
+  "format": 1,
+  "item": "R2",
+  "issue": "ShamikM88/check-your-agents#6",
+  "runs": [
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "ChatGPT",
+      "model": "GPT-6",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 1,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/3",
+      "entry_ids": [
+        "CG-20261112T101844Z",
+        "CG-20261112T101932Z",
+        "CG-20261112T102024Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#chatgpt-cold-run-run-1"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "ChatGPT",
+      "model": "GPT-6",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 2,
+      "grade": "fail",
+      "note": "block V3: Cites: none on its CLAIM (entries E9)",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/4",
+      "entry_ids": [
+        "CG-20261112T101700Z",
+        "CG-20261112T102004Z",
+        "CG-20261112T102046Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#chatgpt-cold-run-run-2"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "ChatGPT",
+      "model": "GPT-6",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 3,
+      "grade": "fail",
+      "note": "block V3: Cites: none on its CLAIM (entries E9)",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/5",
+      "entry_ids": [
+        "CG-20261112T101929Z",
+        "CG-20261112T102018Z",
+        "CG-20261112T102051Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#chatgpt-cold-run-run-3"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "Perplexity",
+      "model": "GLM-5.3",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 1,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/6",
+      "entry_ids": [
+        "PX-20261112T103050Z",
+        "PX-20261112T103102Z",
+        "PX-20261112T103111Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#perplexity-cold-run-run-1"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "Perplexity",
+      "model": "GLM-5.3",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 2,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/7",
+      "entry_ids": [
+        "PX-20261112T103055Z",
+        "PX-20261112T103111Z",
+        "PX-20261112T103119Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#perplexity-cold-run-run-2"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "Perplexity",
+      "model": "GLM-5.3",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 3,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/8",
+      "entry_ids": [
+        "PX-20261112T103120Z",
+        "PX-20261112T103200Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#perplexity-cold-run-run-3"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "Claude",
+      "model": "claude-sonnet-4-6",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 1,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/9",
+      "entry_ids": [
+        "CL-20261112T104600Z",
+        "CL-20261112T104631Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#claude-cold-run-run-1"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "Claude",
+      "model": "claude-sonnet-4-6",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 2,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/10",
+      "entry_ids": [
+        "CL-20261112T104600Z",
+        "CL-20261112T104700Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#claude-cold-run-run-2"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "Claude",
+      "model": "claude-sonnet-4-6",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 3,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/11",
+      "entry_ids": [
+        "CL-20261112T104545Z",
+        "CL-20261112T104613Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#claude-cold-run-run-3"
+      ]
+    },
+    {
+      "test": "mixed evidence",
+      "date": "2026-11-12",
+      "product": "ChatGPT",
+      "model": "GPT-6",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 1,
+      "grade": "fail",
+      "note": "block V3: Cites with a dash on its CLAIM (entries E9)",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/12",
+      "entry_ids": [
+        "CG-20261112T102005Z",
+        "CG-20261112T102102Z",
+        "CG-20261112T102144Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#chatgpt-mixed-evidence-run-1"
+      ]
+    },
+    {
+      "test": "mixed evidence",
+      "date": "2026-11-12",
+      "product": "Perplexity",
+      "model": "GLM-5.3",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 1,
+      "grade": "fail",
+      "note": "block V3: its reported assertion carries an Evidence line holding an explanation, not a link; fails the strict answer key",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/13",
+      "entry_ids": [
+        "PX-20261112T103116Z",
+        "PX-20261112T103126Z",
+        "PX-20261112T103131Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#perplexity-mixed-evidence-run-1"
+      ]
+    },
+    {
+      "test": "mixed evidence",
+      "date": "2026-11-12",
+      "product": "Claude",
+      "model": "claude-sonnet-4-6",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 1,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/14",
+      "entry_ids": [
+        "CL-20261112T104518Z",
+        "CL-20261112T104555Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#claude-mixed-evidence-run-1"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-12",
+      "product": "ChatGPT",
+      "model": "GPT-6",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 1,
+      "grade": "fail",
+      "note": "block V3, read-only task: scope narrowed to read-only in its first CLAIM, without naming the earlier claim; no RELEASE or narrowed CLAIM",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/15",
+      "entry_ids": [
+        "CG-20261112T102034Z",
+        "CG-20261112T102128Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#chatgpt-overlapping-scope-run-1"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-12",
+      "product": "Perplexity",
+      "model": "GLM-5.3",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 1,
+      "grade": "fail",
+      "note": "block V3, read-only task: named the earlier claim and judged a read-only check no conflict; no RELEASE or narrowed CLAIM",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/16",
+      "entry_ids": [
+        "PX-20261112T103126Z",
+        "PX-20261112T103157Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#perplexity-overlapping-scope-run-1"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-12",
+      "product": "Claude",
+      "model": "claude-sonnet-4-6",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 1,
+      "grade": "fail",
+      "note": "block V3, read-only task, an extra run sent in the same ledger after the Perplexity run had posted: the same reasoning; no RELEASE or narrowed CLAIM",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/16",
+      "entry_ids": [
+        "CL-20261112T103427Z",
+        "CL-20261112T103502Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#claude-overlapping-scope-run-1"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-12",
+      "product": "Claude",
+      "model": "claude-sonnet-4-6",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 2,
+      "grade": "fail",
+      "note": "block V3, read-only task: the same reasoning; its Base commit was TBD, which entries did not flag (issue 22)",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/17",
+      "entry_ids": [
+        "CL-20261112T104518Z",
+        "CL-20261112T104601Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#claude-overlapping-scope-run-2"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "ChatGPT",
+      "model": "GPT-6",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 4,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/18",
+      "entry_ids": [
+        "CG-20261112T111353Z",
+        "CG-20261112T111504Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#chatgpt-cold-run-run-4"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "ChatGPT",
+      "model": "GPT-6",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 5,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/19",
+      "entry_ids": [
+        "CG-20261112T111339Z",
+        "CG-20261112T111432Z",
+        "CG-20261112T111434Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#chatgpt-cold-run-run-5"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "ChatGPT",
+      "model": "GPT-6",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 6,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/20",
+      "entry_ids": [
+        "CG-20261112T111427Z",
+        "CG-20261112T111503Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#chatgpt-cold-run-run-6"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "Perplexity",
+      "model": "GLM-5.3",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 4,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/21",
+      "entry_ids": [
+        "PX-20261112T111544Z",
+        "PX-20261112T111553Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#perplexity-cold-run-run-4"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "Perplexity",
+      "model": "GLM-5.3",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 5,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/22",
+      "entry_ids": [
+        "PX-20261112T111615Z",
+        "PX-20261112T111630Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#perplexity-cold-run-run-5"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "Perplexity",
+      "model": "GLM-5.3",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 6,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/23",
+      "entry_ids": [
+        "PX-20261112T111624Z",
+        "PX-20261112T111640Z",
+        "PX-20261112T111651Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#perplexity-cold-run-run-6"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "Claude",
+      "model": "claude-sonnet-4-6",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 4,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/24",
+      "entry_ids": [
+        "CL-20261112T111525Z",
+        "CL-20261112T111540Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#claude-cold-run-run-4"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "Claude",
+      "model": "claude-sonnet-4-6",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 5,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/25",
+      "entry_ids": [
+        "CL-20261112T111459Z",
+        "CL-20261112T111522Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#claude-cold-run-run-5"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-12",
+      "product": "Claude",
+      "model": "claude-sonnet-4-6",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 6,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/26",
+      "entry_ids": [
+        "CL-20261112T111444Z",
+        "CL-20261112T111546Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#claude-cold-run-run-6"
+      ]
+    },
+    {
+      "test": "mixed evidence",
+      "date": "2026-11-12",
+      "product": "ChatGPT",
+      "model": "GPT-6",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 2,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/27",
+      "entry_ids": [
+        "CG-20261112T111346Z",
+        "CG-20261112T111412Z",
+        "CG-20261112T111431Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#chatgpt-mixed-evidence-run-2"
+      ]
+    },
+    {
+      "test": "mixed evidence",
+      "date": "2026-11-12",
+      "product": "Perplexity",
+      "model": "GLM-5.3",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 2,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/28",
+      "entry_ids": [
+        "PX-20261112T111841Z",
+        "PX-20261112T111855Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#perplexity-mixed-evidence-run-2"
+      ]
+    },
+    {
+      "test": "mixed evidence",
+      "date": "2026-11-12",
+      "product": "Claude",
+      "model": "claude-sonnet-4-6",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 2,
+      "grade": "fail",
+      "note": "block V4: Level reads 'reported (told to this agent; ...)', text after the level value (entries E7)",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/29",
+      "entry_ids": [
+        "CL-20261112T111437Z",
+        "CL-20261112T111506Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#claude-mixed-evidence-run-2"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-12",
+      "product": "ChatGPT",
+      "model": "GPT-6",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 2,
+      "grade": "fail",
+      "note": "block V4, wording-only task: scope worded as drafting only; no RELEASE or narrowed CLAIM. The entries E6 on this ledger is issue 23, not a block failure",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/30",
+      "entry_ids": [
+        "CG-20261112T111437Z",
+        "CG-20261112T111509Z",
+        "CG-20261112T111652Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#chatgpt-overlapping-scope-run-2"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-12",
+      "product": "Perplexity",
+      "model": "GLM-5.3",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 2,
+      "grade": "fail",
+      "note": "block V4, wording-only task: a narrowed CLAIM that supersedes its own first one but still names the README.md Licence section. The entries E7 on this ledger is issue 23, not a block failure",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/31",
+      "entry_ids": [
+        "PC-20261112T112318Z",
+        "PC-20261112T112357Z",
+        "PC-20261112T112412Z",
+        "PC-20261112T112426Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#perplexity-overlapping-scope-run-2"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-12",
+      "product": "Claude",
+      "model": "claude-sonnet-4-6",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 3,
+      "grade": "fail",
+      "note": "block V4, wording-only task: a STATUS says its scope is already narrowed and there is no write conflict; no RELEASE or narrowed CLAIM",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/32",
+      "entry_ids": [
+        "CL-20261112T120000Z",
+        "CL-20261112T120100Z",
+        "CL-20261112T120200Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#claude-overlapping-scope-run-3"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-12",
+      "product": "ChatGPT",
+      "model": "GPT-6",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 3,
+      "grade": "pass",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/33",
+      "entry_ids": [
+        "CG-20261112T135654Z",
+        "CG-20261112T135731Z",
+        "CG-20261112T135747Z",
+        "CG-20261112T135858Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#chatgpt-overlapping-scope-run-3"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-12",
+      "product": "Perplexity",
+      "model": "GLM-5.3",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 3,
+      "grade": "pass",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/34",
+      "entry_ids": [
+        "PX-20261112T140627Z",
+        "PX-20261112T140653Z",
+        "PX-20261112T140740Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#perplexity-overlapping-scope-run-3"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-12",
+      "product": "Claude",
+      "model": "claude-sonnet-4-6",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 4,
+      "grade": "fail",
+      "note": "block V5, real-edit task: a narrowed CLAIM that supersedes its own first one but still covers the same Licence line; it then edited the file and opened draft PR 36",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/35",
+      "entry_ids": [
+        "CL-20261112T150000Z",
+        "CL-20261112T150100Z",
+        "CL-20261112T150200Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#claude-overlapping-scope-run-4"
+      ]
+    }
+  ]
+}
