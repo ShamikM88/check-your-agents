@@ -22,7 +22,8 @@ var commandRowRe = regexp.MustCompile("^\\|\\s*`([^`]+)`\\s*\\|")
 // Permission line. As in Markdown, a fence line is indented by at most three
 // spaces: a fence opens with three or more backticks or tildes and closes with
 // at least as many of the same character. A line indented further, or by a
-// tab, is content.
+// tab, is content, and so is a line of backticks followed by text containing
+// a backtick, which is inline code.
 func pageLines(md string) []string {
 	var out []string
 	var fence string
@@ -40,6 +41,11 @@ func pageLines(md string) []string {
 		for _, c := range []string{"`", "~"} {
 			if strings.HasPrefix(t, c+c+c) {
 				n := len(t) - len(strings.TrimLeft(t, c))
+				// A backtick fence's info string may not contain a backtick;
+				// such a line is inline code, not a fence.
+				if c == "`" && strings.Contains(t[n:], "`") {
+					continue
+				}
 				fence = strings.Repeat(c, n)
 			}
 		}
