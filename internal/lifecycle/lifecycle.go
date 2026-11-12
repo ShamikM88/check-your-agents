@@ -1,5 +1,5 @@
 // Package lifecycle computes the state of every claim in an exported ledger
-// and compares it with an expected-state file (format v1).
+// and compares it with an expected-state file, format 1 or format 2.
 //
 // The input is an exported ledger: every entry carries a Time. Entries whose
 // Time is after the expected file's as_of time are ignored, so the state is
@@ -100,6 +100,13 @@ var (
 	carriedForwardRe = regexp.MustCompile(`^\s*carried forward:\s*\S`)
 	// assertionRefRe matches "assertion N of <entry ID>".
 	assertionRefRe = regexp.MustCompile(`assertion (\d+) of ([A-Z]{2}-[0-9]{8}T[0-9]{6}Z)`)
+	// verdictRe matches the supported and contradicted forms a CHECK's
+	// Verdict can state per assertion: "assertion N (of <entry ID>)?
+	// supported|contradicted". Like the carry-forward form, it is applied
+	// only to the Method field's Verdict part. A carried-forward verdict
+	// matches neither word and is not restated in a format 2 file; it is
+	// expressed by the stale results, as in format 1.
+	verdictRe = regexp.MustCompile(`assertion (\d+)(?: of ([A-Z]{2}-[0-9]{8}T[0-9]{6}Z))? (supported|contradicted)\b`)
 )
 
 func field(e entry.Entry, name string) string { return e.Fields[name] }
@@ -128,26 +135,129 @@ type indexed struct {
 	e   entry.Entry
 }
 
+// State is a ledger's computed state as of a time: the claim states,
+// the stale results, the finding IDs each DECISION covers, and the
+// parts a format 2 expected-state file compares. Problems carries the
+// computed-input problems the format 2 sections report (a CHECK verdict
+// that cannot be attributed to an OUTCOME, say); a format 1 comparison
+// ignores them, so its behaviour is unchanged.
+type State struct {
+	Claims          map[string]string
+	StaleResults    []string
+	Decisions       map[string][]string
+	AssertionLevels map[string]map[string]string // OUTCOME entry ID -> assertion number -> level
+	CheckVerdicts   map[string]map[string]string // CHECK entry ID -> "<OUTCOME>#<n>" -> supported|contradicted
+	Problems        []string
+	Kept            []indexed // entries at or before as_of, in file order
+}
+
+func (s *State) entryByID(id string) (indexed, bool) {
+	for _, k := range s.Kept {
+		if field(k.e, "Entry ID") == id {
+			return k, true
+		}
+	}
+	return indexed{}, false
+}
+
+// computeCheckVerdicts reads each CHECK's supported and contradicted
+// verdicts from the Method field's Verdict part only — the same trust
+// boundary as the carry-forward logic, so free text elsewhere in the
+// entry cannot inject a verdict. Without an explicit "of <entry ID>",
+// an assertion is attributed to the single OUTCOME among the CHECK's
+// Cites; a verdict that cannot be attributed, or that names an
+// assertion the OUTCOME does not have, is a problem.
+func computeCheckVerdicts(kept []indexed) (map[string]map[string]string, []string) {
+	verdicts := map[string]map[string]string{}
+	var problems []string
+	byID := map[string]indexed{}
+	for _, k := range kept {
+		byID[field(k.e, "Entry ID")] = k
+	}
+	for _, ch := range kept {
+		if ch.e.Type != "CHECK" {
+			continue
+		}
+		id := field(ch.e, "Entry ID")
+		v := verdictOf(ch.e)
+		if v == "" {
+			continue
+		}
+		for _, m := range verdictRe.FindAllStringSubmatch(v, -1) {
+			n, _ := strconv.Atoi(m[1])
+			outcomeID := m[2]
+			if outcomeID == "" {
+				var cited []string
+				for _, tok := range strings.FieldsFunc(field(ch.e, "Cites"), func(r rune) bool { return r == ',' || r == ';' }) {
+					tok = strings.TrimSpace(tok)
+					if o, ok := byID[tok]; ok && o.e.Type == "OUTCOME" {
+						cited = append(cited, tok)
+					}
+				}
+				if len(cited) == 1 {
+					outcomeID = cited[0]
+				} else {
+					problems = append(problems, fmt.Sprintf("check %s: its verdict names assertion %d but its Cites do not name exactly one OUTCOME, so the verdict cannot be attributed", id, n))
+					continue
+				}
+			}
+			o, ok := byID[outcomeID]
+			if !ok || o.e.Type != "OUTCOME" {
+				problems = append(problems, fmt.Sprintf("check %s: its verdict names %s, which is not an OUTCOME in the ledger", id, outcomeID))
+				continue
+			}
+			has := false
+			for _, a := range o.e.Assertions {
+				if a.N == n {
+					has = true
+				}
+			}
+			if !has {
+				problems = append(problems, fmt.Sprintf("check %s: its verdict names assertion %d of %s, which has %d assertions", id, n, outcomeID, len(o.e.Assertions)))
+				continue
+			}
+			if verdicts[id] == nil {
+				verdicts[id] = map[string]string{}
+			}
+			verdicts[id][fmt.Sprintf("%s#%d", outcomeID, n)] = m[3]
+		}
+	}
+	return verdicts, problems
+}
+
 // Compute returns the state of every claim, the stale results, and the
 // finding IDs each DECISION covers, all as of the as_of time. Entries whose
 // Time is after as_of are ignored. It returns an error when the input is
 // malformed: an invalid as_of, a malformed stale_interval, or an entry whose
 // Time is missing or invalid (an exported ledger carries Time on every
 // entry).
-func Compute(entries []entry.Entry, asOf, staleInterval string) (claims map[string]string, staleResults []string, decisions map[string][]string, err error) {
-	claims = map[string]string{}
-	decisions = map[string][]string{}
+func Compute(entries []entry.Entry, asOf, staleInterval string) (map[string]string, []string, map[string][]string, error) {
+	st, err := ComputeState(entries, asOf, staleInterval)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return st.Claims, st.StaleResults, st.Decisions, nil
+}
+
+// ComputeState computes everything an expected-state file can compare:
+// the claim states, the stale results, the decisions, and the format 2
+// sections (assertion levels, CHECK verdicts, and the kept entries the
+// rotation comparison walks). It applies the same input rules as
+// Compute and returns the same errors.
+func ComputeState(entries []entry.Entry, asOf, staleInterval string) (*State, error) {
+	claims := map[string]string{}
+	decisions := map[string][]string{}
 
 	asOfTime, err := time.Parse(time.RFC3339, strings.TrimSpace(asOf))
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("as_of %q is not a valid RFC3339 time", asOf)
+		return nil, fmt.Errorf("as_of %q is not a valid RFC3339 time", asOf)
 	}
 	interval, err := time.ParseDuration(strings.TrimSpace(staleInterval))
 	if err != nil {
 		if strings.TrimSpace(staleInterval) == "" {
 			interval = 24 * time.Hour // the protocol's proposed default
 		} else {
-			return nil, nil, nil, fmt.Errorf("stale_interval %q is not a valid duration", staleInterval)
+			return nil, fmt.Errorf("stale_interval %q is not a valid duration", staleInterval)
 		}
 	}
 
@@ -157,7 +267,7 @@ func Compute(entries []entry.Entry, asOf, staleInterval string) (claims map[stri
 	for _, e := range entries {
 		t, ok := entryTime(e)
 		if !ok {
-			return nil, nil, nil, fmt.Errorf("line %d: entry %s (%s) has a missing or invalid Time; an exported ledger carries Time on every entry",
+			return nil, fmt.Errorf("line %d: entry %s (%s) has a missing or invalid Time; an exported ledger carries Time on every entry",
 				e.Line, field(e, "Entry ID"), e.Type)
 		}
 		if t.After(asOfTime) {
@@ -167,8 +277,10 @@ func Compute(entries []entry.Entry, asOf, staleInterval string) (claims map[stri
 	}
 
 	byTask := map[string][]indexed{}
+	var keptIndexed []indexed
 	for i, e := range kept {
 		byTask[e.Fields["Task ID"]] = append(byTask[e.Fields["Task ID"]], indexed{i, e})
+		keptIndexed = append(keptIndexed, indexed{i, e})
 	}
 
 	// Decisions: finding IDs mentioned anywhere in the entry text.
@@ -303,26 +415,57 @@ func Compute(entries []entry.Entry, asOf, staleInterval string) (claims map[stri
 			break
 		}
 	}
+	var staleResults []string
 	for s := range staleSet {
 		staleResults = append(staleResults, s)
 	}
 	sort.Strings(staleResults)
-	return claims, staleResults, decisions, nil
+
+	// Format 2 sections: assertion levels and CHECK verdicts.
+	assertionLevels := map[string]map[string]string{}
+	for _, e := range kept {
+		if e.Type != "OUTCOME" || len(e.Assertions) == 0 {
+			continue
+		}
+		levels := map[string]string{}
+		for _, a := range e.Assertions {
+			levels[strconv.Itoa(a.N)] = a.Level
+		}
+		assertionLevels[field(e, "Entry ID")] = levels
+	}
+	checkVerdicts, verdictProblems := computeCheckVerdicts(keptIndexed)
+
+	return &State{
+		Claims:          claims,
+		StaleResults:    staleResults,
+		Decisions:       decisions,
+		AssertionLevels: assertionLevels,
+		CheckVerdicts:   checkVerdicts,
+		Problems:        verdictProblems,
+		Kept:            keptIndexed,
+	}, nil
 }
 
 // Compare computes the state from entries and returns every difference from
 // exp. An empty slice means the ledger matches the expected state. Malformed
 // input (an invalid as_of or stale_interval, or an entry without a valid
 // Time) is returned as a single problem.
+//
+// A format 1 file is compared with the format 1 fields only, exactly as
+// before. A format 2 file is compared with those and the format 2
+// sections: assertion levels, CHECK verdicts with the entries left
+// unchanged, and the rotation. Any other format value is rejected with
+// a clear message.
 func Compare(entries []entry.Entry, exp *Expected) []string {
 	var problems []string
-	if exp.Format != 1 {
-		return []string{fmt.Sprintf("the expected-state format is %d, want 1", exp.Format)}
+	if exp.Format != 1 && exp.Format != 2 {
+		return []string{fmt.Sprintf("the expected-state format is %d, want 1 or 2", exp.Format)}
 	}
-	gotClaims, gotStale, gotDecisions, err := Compute(entries, exp.AsOf, exp.StaleInterval)
+	state, err := ComputeState(entries, exp.AsOf, exp.StaleInterval)
 	if err != nil {
 		return []string{err.Error()}
 	}
+	gotClaims, gotStale, gotDecisions := state.Claims, state.StaleResults, state.Decisions
 
 	for id, want := range exp.Claims {
 		got, ok := gotClaims[id]
@@ -372,7 +515,214 @@ func Compare(entries []entry.Entry, exp *Expected) []string {
 			problems = append(problems, fmt.Sprintf("decision %s is computed but not in the expected file", id))
 		}
 	}
+
+	if exp.Format == 2 {
+		problems = append(problems, compareAssertionLevels(exp.AssertionLevels, state)...)
+		problems = append(problems, compareChecks(exp.Checks, state)...)
+		if exp.Rotation != nil {
+			problems = append(problems, compareRotation(exp.Rotation, state, exp.StaleInterval)...)
+		}
+		problems = append(problems, state.Problems...)
+	}
 	sort.Strings(problems)
+	return problems
+}
+
+// compareAssertionLevels compares each stated OUTCOME's assertion levels
+// symmetrically: every OUTCOME with assertions as of as_of must be stated,
+// each stated level must equal the parsed Level, and an assertion stated or
+// computed on one side only is a difference.
+func compareAssertionLevels(want map[string]map[string]string, state *State) []string {
+	var problems []string
+	for id, wantLevels := range want {
+		if _, ok := state.AssertionLevels[id]; !ok {
+			problems = append(problems, fmt.Sprintf("assertion levels are expected for %s, which is not an OUTCOME with assertions in the ledger", id))
+			continue
+		}
+		got := state.AssertionLevels[id]
+		for n, w := range wantLevels {
+			g, ok := got[n]
+			if !ok {
+				problems = append(problems, fmt.Sprintf("outcome %s: assertion %s is in the expected file but not in the ledger", id, n))
+				continue
+			}
+			if g != w {
+				problems = append(problems, fmt.Sprintf("outcome %s: assertion %s: computed level %s, expected %s", id, n, g, w))
+			}
+		}
+		for n, g := range got {
+			if _, ok := wantLevels[n]; !ok {
+				problems = append(problems, fmt.Sprintf("outcome %s: assertion %s has level %s, but the expected file says nothing", id, n, g))
+			}
+		}
+	}
+	for id := range state.AssertionLevels {
+		if _, ok := want[id]; !ok {
+			problems = append(problems, fmt.Sprintf("assertion levels of outcome %s are computed but not in the expected file", id))
+		}
+	}
+	return problems
+}
+
+// compareChecks compares each stated CHECK's verdicts per assertion and its
+// unchanged list, symmetrically: every CHECK with a supported or contradicted
+// verdict as of as_of must be stated and must match, and every OUTCOME a
+// CHECK contradicts must be listed in that CHECK's unchanged list. Each
+// entry listed as unchanged must exist.
+func compareChecks(want map[string]CheckExpectation, state *State) []string {
+	var problems []string
+	for id, w := range want {
+		ch, ok := state.entryByID(id)
+		if !ok || ch.e.Type != "CHECK" {
+			problems = append(problems, fmt.Sprintf("checks: %s is in the expected file but is not a CHECK in the ledger", id))
+			continue
+		}
+		got := state.CheckVerdicts[id]
+		if got == nil {
+			got = map[string]string{}
+		}
+		if w.Verdicts == nil {
+			w.Verdicts = map[string]string{}
+		}
+		for ref, wantWord := range w.Verdicts {
+			g, ok := got[ref]
+			if !ok {
+				problems = append(problems, fmt.Sprintf("check %s: verdict %s is expected but not computed", id, ref))
+				continue
+			}
+			if g != wantWord {
+				problems = append(problems, fmt.Sprintf("check %s: verdict %s: computed %s, expected %s", id, ref, g, wantWord))
+			}
+		}
+		for ref := range got {
+			if _, ok := w.Verdicts[ref]; !ok {
+				problems = append(problems, fmt.Sprintf("check %s: verdict %s is computed but not expected", id, ref))
+			}
+		}
+		unchangedSet := map[string]bool{}
+		for _, u := range w.Unchanged {
+			if _, ok := state.entryByID(u); !ok {
+				problems = append(problems, fmt.Sprintf("check %s lists %s as unchanged, which is not in the ledger", id, u))
+			}
+			unchangedSet[u] = true
+		}
+		// Every OUTCOME the CHECK contradicts — stated or computed — must
+		// be listed as unchanged: the disagreement leaves the original
+		// entry as it was.
+		contradicts := map[string]bool{}
+		for ref, g := range got {
+			if g == "contradicted" {
+				contradicts[ref] = true
+			}
+		}
+		for ref, wantWord := range w.Verdicts {
+			if wantWord == "contradicted" {
+				contradicts[ref] = true
+			}
+		}
+		for ref := range contradicts {
+			outcomeID := ref[:strings.Index(ref, "#")]
+			if !unchangedSet[outcomeID] {
+				problems = append(problems, fmt.Sprintf("check %s contradicts %s but does not list it as unchanged", id, outcomeID))
+			}
+		}
+	}
+	for id := range state.CheckVerdicts {
+		if _, ok := want[id]; !ok {
+			problems = append(problems, fmt.Sprintf("check %s has verdicts but is not in the expected file", id))
+		}
+	}
+	return problems
+}
+
+// compareRotation checks that each open claim of part 1 appears in part 2
+// with its original task ID and entry ID. The marker is the STATUS that
+// closes part 1; each carried claim must be open (or stale — a stale claim
+// is still an open task) at the marker's time and appear before it, and
+// its carry-over entry must be a STATUS after the marker with the same
+// task ID that cites the claim. Completeness: every claim open or stale
+// at the marker's time before the marker (except on the marker's own
+// task) must be carried.
+func compareRotation(rot *Rotation, state *State, staleInterval string) []string {
+	var problems []string
+	marker, ok := state.entryByID(rot.Marker)
+	if !ok || marker.e.Type != "STATUS" {
+		problems = append(problems, fmt.Sprintf("rotation: marker %s is not a STATUS in the ledger", rot.Marker))
+		return problems
+	}
+	markerTime, ok := entryTime(marker.e)
+	if !ok {
+		// ComputeState has already rejected entries without a valid
+		// Time; this cannot be reached with a kept marker.
+		problems = append(problems, fmt.Sprintf("rotation: marker %s has a missing or invalid Time", rot.Marker))
+		return problems
+	}
+	var kept []entry.Entry
+	for _, k := range state.Kept {
+		kept = append(kept, k.e)
+	}
+	atMarker, err := ComputeState(kept, markerTime.Format(time.RFC3339), staleInterval)
+	if err != nil {
+		problems = append(problems, fmt.Sprintf("rotation: %v", err))
+		return problems
+	}
+
+	carried := map[string]bool{}
+	for _, c := range rot.Carried {
+		carried[c.Claim] = true
+		claim, ok := state.entryByID(c.Claim)
+		if !ok || claim.e.Type != "CLAIM" {
+			problems = append(problems, fmt.Sprintf("rotation: carried claim %s is not a CLAIM in the ledger", c.Claim))
+			continue
+		}
+		if claim.pos >= marker.pos {
+			problems = append(problems, fmt.Sprintf("rotation: carried claim %s appears after the marker", c.Claim))
+			continue
+		}
+		if field(claim.e, "Task ID") != c.Task {
+			problems = append(problems, fmt.Sprintf("rotation: claim %s has task %s, expected %s", c.Claim, field(claim.e, "Task ID"), c.Task))
+		}
+		st, isClaim := atMarker.Claims[c.Claim]
+		if !isClaim || (st != "open" && st != "stale") {
+			stateWord := "absent"
+			if isClaim {
+				stateWord = st
+			}
+			problems = append(problems, fmt.Sprintf("rotation: claim %s is not open at the marker (state %s)", c.Claim, stateWord))
+		}
+		by, ok := state.entryByID(c.By)
+		if !ok || by.e.Type != "STATUS" {
+			problems = append(problems, fmt.Sprintf("rotation: carry-over %s is not a STATUS in the ledger", c.By))
+			continue
+		}
+		if by.pos <= marker.pos {
+			problems = append(problems, fmt.Sprintf("rotation: carry-over %s does not appear after the marker", c.By))
+			continue
+		}
+		if field(by.e, "Task ID") != c.Task {
+			problems = append(problems, fmt.Sprintf("rotation: carry-over %s has task %s, expected %s", c.By, field(by.e, "Task ID"), c.Task))
+		}
+		if !strings.Contains(field(by.e, "Cites"), c.Claim) {
+			problems = append(problems, fmt.Sprintf("rotation: carry-over %s does not cite the claim %s", c.By, c.Claim))
+		}
+	}
+	markerTask := field(marker.e, "Task ID")
+	for _, k := range state.Kept {
+		if k.e.Type != "CLAIM" || k.pos >= marker.pos {
+			continue
+		}
+		if field(k.e, "Task ID") == markerTask {
+			continue // the ledger's own task is not a carried task
+		}
+		id := field(k.e, "Entry ID")
+		st, isClaim := atMarker.Claims[id]
+		if !isClaim || (st != "open" && st != "stale") {
+			continue
+		}
+		if !carried[id] {
+			problems = append(problems, fmt.Sprintf("rotation: claim %s is open at the marker but is not carried over", id))
+		}
+	}
 	return problems
 }
 
