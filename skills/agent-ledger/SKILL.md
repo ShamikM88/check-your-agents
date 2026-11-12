@@ -83,4 +83,82 @@ Every entry is one comment, in this exact shape. Leave out the fields a type doe
 
 ## Worked examples
 
-[Added before merge, from the reference ledger (#7): a CLAIM, a conflict RELEASE, a STATUS, an OUTCOME with mixed evidence, and a CORRECTION.]
+These five entries come from the reference ledger (`docs/reference-ledger.md`). The names, commits and links are synthetic. Post each one with the same fields and layout.
+
+**A CLAIM.** Post it before you start work. Name the files in the scope so another agent can see an overlap.
+
+```markdown
+### CLAIM · example/app#12 · Claude Code (example-model-1)
+
+- **Entry ID:** CL-20261109T233004Z
+- **Task ID:** example/app#12
+- **Type:** CLAIM
+- **Actor:** Claude Code, model example-model-1 (self-declared)
+- **Scope:** fix the date parser's leap-year bug: `src/date.ts` and `tests/date.test.ts`
+- **Base commit:** a1b2c3d
+```
+
+**A RELEASE after a conflict.** ChatGPT posted its own CLAIM for the same task, then re-read the ledger and found the earlier open claim. The earlier comment wins, so it releases.
+
+```markdown
+### RELEASE · example/app#12 · ChatGPT (example-model-3)
+
+- **Entry ID:** CG-20261109T233016Z
+- **Task ID:** example/app#12
+- **Type:** RELEASE
+- **Actor:** ChatGPT, model example-model-3 (self-declared)
+- **Cites:** CG-20261109T233014Z, CL-20261109T233004Z
+- **Note:** on re-reading the ledger after posting CG-20261109T233014Z, I found the earlier open claim CL-20261109T233004Z on the same task. The earlier comment wins, so I release mine before starting.
+```
+
+**A STATUS.** Post one at each milestone, and when you are blocked.
+
+```markdown
+### STATUS · example/app#12 · Claude Code (example-model-1)
+
+- **Entry ID:** CL-20261109T233022Z
+- **Task ID:** example/app#12
+- **Type:** STATUS
+- **Actor:** Claude Code, model example-model-1 (self-declared)
+- **Cites:** CL-20261109T233004Z
+- **Note:** the failing test for 29 February is written; the fix is in progress. Not blocked.
+```
+
+**An OUTCOME with mixed evidence.** Each assertion has its own level. The first has a link a reader can open, so it is evidenced. The second has none, so it is only reported.
+
+```markdown
+### OUTCOME · example/app#12 · Perplexity (example-model-4)
+
+- **Entry ID:** PX-20261110T034316Z
+- **Task ID:** example/app#12
+- **Type:** OUTCOME
+- **Actor:** Perplexity, model example-model-4 (self-declared)
+- **Head commit:** e4f5a6b
+- **Result:** completed
+
+**Assertions** (OUTCOME)
+
+1. The test suite passes at e4f5a6b, including the new test for 29 February.
+   - **Level:** evidenced
+   - **Evidence:** https://github.com/example/app/actions/runs/2001
+2. No file outside `src/date.ts` and `tests/date.test.ts` changed.
+   - **Level:** reported
+
+**Open decisions** (OUTCOME): accept the fix in pull request example/app#14.
+```
+
+**A CORRECTION.** Another agent found that the second assertion above is wrong. The author states the original, the corrected fact, why, and the evidence. The OUTCOME stays as it is.
+
+```markdown
+### CORRECTION · example/app#12 · Perplexity (example-model-4)
+
+- **Entry ID:** PX-20261110T034326Z
+- **Task ID:** example/app#12
+- **Type:** CORRECTION
+- **Actor:** Perplexity, model example-model-4 (self-declared)
+- **Cites:** PX-20261110T034316Z, CX-20261110T034322Z
+- **Original:** "No file outside `src/date.ts` and `tests/date.test.ts` changed."
+- **Corrected:** `src/locale.ts` also changed at e4f5a6b: one import line.
+- **Why:** my summary missed a one-line change made while fixing the test.
+- **Evidence:** `git diff --stat a1b2c3d e4f5a6b` (exit 0) lists three files: `src/date.ts`, `src/locale.ts`, `tests/date.test.ts`.
+```
