@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "as_of": "2026-11-12T10:00:00Z",
+  "stale_interval": "24h",
+  "claims": {
+    "CG-20261112T090000Z": "open",
+    "CX-20261112T090100Z": "closed"
+  },
+  "stale_results": [],
+  "decisions": {},
+  "assertion_levels": {
+    "CX-20261112T092000Z": {
+      "1": "evidenced"
+    }
+  },
+  "checks": {},
+  "rotation": {
+    "marker": "PM-20261112T093000Z",
+    "carried": []
+  }
+}

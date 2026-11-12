@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "as_of": "2026-11-12T10:00:00Z",
+  "stale_interval": "10m",
+  "claims": {
+    "PX-20261112T090000Z": "closed"
+  },
+  "stale_results": [],
+  "decisions": {},
+  "assertion_levels": {
+    "PX-20261112T093000Z": {
+      "1": "evidenced",
+      "2": "reported"
+    }
+  },
+  "checks": {
+    "CX-20261112T094000Z": {
+      "verdicts": {
+        "PX-20261112T093000Z#2": "supported"
+      },
+      "unchanged": [
+        "PX-20261112T093000Z"
+      ]
+    }
+  }
+}

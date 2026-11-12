@@ -37,7 +37,15 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/entry"
 )
 
-// Expected is the expected-state file, format v1.
+// Expected is the expected-state file, format v1 or format 2.
+//
+// Format 1 carries the first six fields only. Format 2 adds the last
+// three, so that every protocol test case the reference ledger shows
+// has an expected state: mixed evidence (assertion_levels), a CHECK
+// that contradicts an assertion (checks, whose unchanged list names
+// the entries the disagreement leaves as they were) and a rotation
+// (rotation). A format 1 file behaves exactly as before: the format 2
+// fields are ignored.
 type Expected struct {
 	Format          int                 `json:"format"`
 	AsOf            string              `json:"as_of"`
@@ -45,6 +53,41 @@ type Expected struct {
 	Claims          map[string]string   `json:"claims"`
 	StaleResults    []string            `json:"stale_results"`
 	Decisions       map[string][]string `json:"decisions"`
+	AssertionLevels map[string]map[string]string `json:"assertion_levels,omitempty"`
+	Checks          map[string]CheckExpectation    `json:"checks,omitempty"`
+	Rotation        *Rotation                       `json:"rotation,omitempty"`
+}
+
+// CheckExpectation is one CHECK's expected state in a format 2 file.
+type CheckExpectation struct {
+	// Verdicts maps "<OUTCOME entry ID>#<assertion number>" to the
+	// verdict word the CHECK's Method Verdict states: supported or
+	// contradicted. A carried-forward verdict is not stated here; it is
+	// expressed by stale_results, as in format 1.
+	Verdicts map[string]string `json:"verdicts"`
+	// Unchanged lists the entry IDs the CHECK's disagreement leaves as
+	// they were. Every OUTCOME a CHECK contradicts must be listed here.
+	Unchanged []string `json:"unchanged"`
+}
+
+// Rotation is the expected rotation in a format 2 file.
+type Rotation struct {
+	// Marker is the STATUS that closes part 1 (the ledger's own task).
+	Marker string `json:"marker"`
+	// Carried lists each open claim of part 1 that appears in part 2
+	// with its original task ID and entry ID.
+	Carried []CarryOver `json:"carried"`
+}
+
+// CarryOver is one open claim carried from part 1 to part 2.
+type CarryOver struct {
+	// Claim is the claim's entry ID, unchanged by the move.
+	Claim string `json:"claim"`
+	// Task is the claim's task ID, unchanged by the move.
+	Task string `json:"task"`
+	// By is the entry ID of the part-2 carry-over entry (a STATUS that
+	// cites the claim).
+	By string `json:"by"`
 }
 
 var (
