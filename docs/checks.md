@@ -19,7 +19,7 @@ go run ./cmd/cya-check all                                   # entries + frozen 
 go run ./cmd/cya-check entries <ledger.md>                   # E2-E9, entry shapes
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
 go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outside cites as known IDs
-go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> # expected state v1 (issue #7's format)
+go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> # expected state, format 1 or 2
 go run ./cmd/cya-check frozen                                 # protocol.md vs docs/prd.md Appendix A
 go run ./cmd/cya-check skills <path/to/skill-dir>            # S1-S16
 go run ./cmd/cya-check words                                  # paste-in block word count
@@ -27,6 +27,8 @@ go run ./cmd/cya-check links                                  # relative links r
 go run ./cmd/cya-check scan                                   # secret-pattern scan (CYA_DENYLIST if set)
 go run ./cmd/cya-check repostate snapshot <owner/repo> <out.json>  # issue/PR/label state as JSON
 go run ./cmd/cya-check repostate diff <a.json> <b.json> --json <out.json> [--allow-comments-on N]
+go run ./cmd/cya-check unchanged snapshot <owner/repo> <out.json>  # live issue comments as JSON
+go run ./cmd/cya-check unchanged check <ledger.md> <comments.json>
 go run ./cmd/cya-check canary <report.md> <expected.json> --diff <diff.json>
 go run ./cmd/cya-check outside-links <out.md>
 ```
@@ -75,12 +77,14 @@ carries; without it, those fields are optional.
 ## Check 2: expected lifecycle (`lifecycle`)
 
 Computes the state of every claim in a ledger and compares it with an
-expected-state JSON file, format v1 (the format specified by issue #7). The
-expected file carries `format` (must be 1), `as_of` (an RFC3339 time), a
-`stale_interval` (a Go duration; the protocol's default is 24h), `claims`
-(a map of CLAIM entry ID to state), `stale_results` (a list of assertion
-IDs) and `decisions` (a map of DECISION entry ID to the finding IDs it
-covers).
+expected-state JSON file, format 1 (the format specified by issue #7) or
+format 2 (issue #21). The expected file carries `format` (must be 1 or 2;
+any other value is rejected with a message naming the value), `as_of` (an
+RFC3339 time), a `stale_interval` (a Go duration; the protocol's default is
+24h), `claims` (a map of CLAIM entry ID to state), `stale_results` (a list
+of assertion IDs) and `decisions` (a map of DECISION entry ID to the
+finding IDs it covers). A format 1 file is compared with those fields only,
+exactly as before; a format 2 file also carries the three sections below.
 
 The input is an exported ledger: every entry carries a Time. Entries whose
 Time is after `as_of` are ignored, so the state is computed as of that
@@ -115,6 +119,53 @@ entry ID plus the assertion number. Every difference — a computed state
 that differs from the expected one, a claim present on one side only, a
 stale result or decision present on one side only — is one finding, and
 findings are sorted.
+
+### Format 2 sections
+
+A format 2 file adds three optional sections, so that every protocol test case
+the reference ledger shows has an expected state (the planted-instruction case
+stays with the canary):
+
+- `assertion_levels`: a map of OUTCOME entry ID to that OUTCOME's assertion
+  levels, keyed by assertion number (`"PX-20261110T034316Z": {"1": "evidenced",
+  "2": "reported"}`). The comparison is symmetric: every OUTCOME with
+  assertions as of `as_of` must be stated, each stated level must equal the
+  parsed `- **Level:**` value, and an assertion stated or computed on one
+  side only is one finding. This states an OUTCOME that mixes strong and
+  weak evidence, where each assertion keeps its own level.
+- `checks`: a map of CHECK entry ID to `{"verdicts": {...}, "unchanged":
+  [...]}`. Verdicts map `"<OUTCOME entry ID>#<assertion number>"` to
+  `supported` or `contradicted`; they are computed from the CHECK's Method
+  Verdict text only (`assertion N (of <entry ID>)? supported|contradicted`),
+  the same trust boundary as the carry-forward logic, so a Note cannot
+  inject a verdict. Without `of <entry ID>`, the assertion is attributed to
+  the single OUTCOME among the CHECK's Cites; a verdict that cannot be
+  attributed, or that names an assertion the OUTCOME does not have, is
+  itself a finding. A `carried forward:` verdict is not restated here —
+  it is expressed by `stale_results`, as in format 1. The comparison is
+  symmetric: every CHECK with a supported or contradicted verdict as of
+  `as_of` must be stated and must match. `unchanged` lists the entries the
+  CHECK's disagreement leaves as they were; each must exist, and every
+  OUTCOME the CHECK contradicts — stated or computed — must be listed
+  there, so a contradiction cannot be stated without declaring the
+  original entry unchanged. Whether the entry *is* unchanged is verified
+  against the live comments by the `unchanged` check (check 9); the two
+  checks together cover the case.
+- `rotation`: `{"marker": "<STATUS entry ID>", "carried": [{"claim": ...,
+  "task": ..., "by": ...}]}`. The marker is the STATUS that closes part 1.
+  Each carried claim must appear before the marker, keep its original task
+  ID, and be open (or stale — a stale claim is still an open task) at the
+  marker's time; its carry-over entry (`by`) must be a STATUS after the
+  marker with the same task ID that cites the claim's entry ID — the
+  original task ID and entry ID, unchanged by the move. Completeness:
+  every claim open or stale at the marker's time before the marker
+  (except on the marker's own `ledger:` task) must be carried, so an open
+  claim cannot be left out. An absent `rotation` section means no rotation
+  is checked.
+
+The reference ledger's format 2 expected state is
+`testdata/reference-ledger/final-v2.expected.json`; its two format 1 files
+are unchanged and still match.
 
 ## Check 3: frozen protocol text (`frozen`)
 
@@ -238,6 +289,30 @@ If the repository secret `CYA_DENYLIST` is set, its value is read from the
 case-insensitively as a substring) and added to the scan. If the variable is
 unset, the scan says so and still runs the pattern part. `cya-check` never
 creates or changes secrets.
+
+## Check 9: unchanged entries (`unchanged`)
+
+The ledger is append-only by convention only; a CHECK's "the original entry is
+unchanged" cannot be seen from the ledger itself. This check is the mitigation.
+It reads an exported ledger and a snapshot of the live comments — never the
+network at check time — so tests need no network.
+
+**`unchanged snapshot <owner/repo> <out.json>`** records every issue
+comment's ID, issue number, body, `created_at` and `updated_at` through
+`gh api` (never a stored token), written as sorted JSON. It uses the network
+by design, like `repostate snapshot`, and is never run in CI; take it on
+demand against the sandbox.
+
+**`unchanged check <ledger.md> <comments.json>`** compares, for every entry
+whose Source URI carries an `#issuecomment-<id>` anchor: the comment must be
+in the snapshot; the live body, normalised (LF line endings, trailing
+whitespace stripped), must still equal the exported entry's text after
+removing the two field lines the export adds (`- **Source URI:**` and
+`- **Time:**` — the live comment bodies end at the entry's own content); and
+`updated_at` must equal `created_at`. A body that no longer matches, or an
+`updated_at` after `created_at`, is reported as the comment being edited
+since it was posted. An entry without a comment anchor is skipped: the
+`entries` check is what requires the field on an exported ledger.
 
 ## Check 10: outside links (`outside-links`)
 
