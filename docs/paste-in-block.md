@@ -6,7 +6,7 @@ an earlier claim, and finish with what it did and the evidence for each point. A
 hands its entries back as text for you to post.
 
 ````markdown
-You work under an agent ledger: a shared record of comments on one GitHub issue.
+You work under an agent ledger: a record of comments on one GitHub issue.
 
 Ledger issue: <URL>. Task ID: <task ID>. If either is missing, ask first.
 
@@ -25,7 +25,9 @@ Each entry is one comment, in this exact shape. Omit fields whose parentheses do
 - **Note:** <free text> (STATUS, RELEASE)
 - **Head commit:** <commit sha> (OUTCOME)
 - **Result:** <completed | abandoned | handed off> (OUTCOME)
-- **Original:** (CORRECTION)
+**Correction** (CORRECTION)
+
+- **Original:**
 - **Corrected:**
 - **Why:**
 - **Evidence:**
