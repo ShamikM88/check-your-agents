@@ -264,7 +264,7 @@ matching `SKILL.md`.
 - Rows and lines inside fenced code blocks are examples, not the page's own,
   and are ignored. As in Markdown, a fence line is indented by at most three
   spaces; a line indented further, or by a tab, is content and neither opens
-  nor closes a fence. A line such as ``` ``` `x` ``` ``` is inline code, not a
+  nor closes a fence. A line such as ```` ``` `x` ``` ```` is inline code, not a
   fence, because a backtick fence's info string cannot contain a backtick.
 - Every page in `docs/skills/` needs its skill: a page whose
   `skills/<name>/SKILL.md` is gone fails.
