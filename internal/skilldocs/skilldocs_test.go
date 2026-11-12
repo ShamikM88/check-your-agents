@@ -96,6 +96,19 @@ func TestSkillDocs_FenceIndentation(t *testing.T) {
 	}
 }
 
+func TestSkillDocs_InlineCodeIsNotAFence(t *testing.T) {
+	// A backtick fence's info string may not contain a backtick, so a line
+	// such as "``` `x` ```" is inline code, not a fence: the table after it
+	// is the page's own. A tilde fence's info string may contain backticks.
+	skill := "| `date -u` | Time |\n\nPermission: none.\n"
+	if p := Compare(skill, "``` `x` ```\n| `date -u` | Time |\n\nPermission: none.\n", "demo"); len(p) != 0 {
+		t.Fatalf("expected inline code not to open a fence, got %v", p)
+	}
+	if p := Compare(skill, "~~~ `x`\n| `date -u` | Time |\nPermission: none.\n~~~\n", "demo"); len(p) != 2 {
+		t.Fatalf("expected a tilde fence with backticks in its info string to hide its rows, got %v", p)
+	}
+}
+
 func TestSkillDocs_MissingPermissionOnDocsPage(t *testing.T) {
 	skill := "| `date -u` | Time |\n\nPermission: none.\n"
 	docs := "| `date -u` | Time |\n"
