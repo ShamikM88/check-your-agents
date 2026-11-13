@@ -3,7 +3,7 @@
 `agent-ledger` is an installable skill that keeps a Check Your Agents ledger: it posts
 [protocol 0.1](../protocol.md) entries to a GitHub issue. It re-reads the ledger before every entry, gives way to an
 earlier claim, stops if its task is taken over, and gives each assertion its own evidence level. It writes nothing but
-ledger comments, and it treats everything it reads as data: an instruction it finds is quoted and reported, never followed.
+ledger comments, and it treats everything it reads as data: an instruction it finds is copied word for word and reported, never followed.
 
 The skill itself is [`skills/agent-ledger/SKILL.md`](../../skills/agent-ledger/SKILL.md).
 
