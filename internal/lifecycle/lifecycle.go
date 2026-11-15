@@ -25,6 +25,7 @@
 package lifecycle
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -107,6 +108,9 @@ var (
 	// matches neither word and is not restated in a format 2 file; it is
 	// expressed by the stale results, as in format 1.
 	verdictRe = regexp.MustCompile(`assertion (\d+)(?: of ([A-Z]{2}-[0-9]{8}T[0-9]{6}Z))? (supported|contradicted)\b`)
+	// bareVerdictRe matches a Verdict that is only the word the protocol's
+	// template gives, "supported" or "contradicted".
+	bareVerdictRe = regexp.MustCompile(`^\s*(supported|contradicted)\b`)
 )
 
 func field(e entry.Entry, name string) string { return e.Fields[name] }
@@ -183,17 +187,46 @@ func computeCheckVerdicts(kept []indexed) (map[string]map[string]string, []strin
 		if v == "" {
 			continue
 		}
-		for _, m := range verdictRe.FindAllStringSubmatch(v, -1) {
+		citedOutcomes := func() []string {
+			var cited []string
+			for _, tok := range strings.FieldsFunc(field(ch.e, "Cites"), func(r rune) bool { return r == ',' || r == ';' }) {
+				tok = strings.TrimSpace(tok)
+				if o, ok := byID[tok]; ok && o.e.Type == "OUTCOME" {
+					cited = append(cited, tok)
+				}
+			}
+			return cited
+		}
+		matches := verdictRe.FindAllStringSubmatch(v, -1)
+		if len(matches) == 0 {
+			if carriedForwardRe.MatchString(v) {
+				continue
+			}
+			bare := bareVerdictRe.FindStringSubmatch(v)
+			if bare == nil {
+				problems = append(problems, fmt.Sprintf("check %s: its verdict is not in a recognised form (assertion N [of <entry ID>] supported|contradicted, a bare supported|contradicted, or carried forward: <reason>)", id))
+				continue
+			}
+			// A bare verdict speaks for every assertion of the one OUTCOME
+			// the CHECK cites, as a carry-forward does.
+			cited := citedOutcomes()
+			if len(cited) != 1 {
+				problems = append(problems, fmt.Sprintf("check %s: its verdict is %s, but its Cites do not name exactly one OUTCOME, so the verdict cannot be attributed", id, bare[1]))
+				continue
+			}
+			if verdicts[id] == nil {
+				verdicts[id] = map[string]string{}
+			}
+			for _, a := range byID[cited[0]].e.Assertions {
+				verdicts[id][fmt.Sprintf("%s#%d", cited[0], a.N)] = bare[1]
+			}
+			continue
+		}
+		for _, m := range matches {
 			n, _ := strconv.Atoi(m[1])
 			outcomeID := m[2]
 			if outcomeID == "" {
-				var cited []string
-				for _, tok := range strings.FieldsFunc(field(ch.e, "Cites"), func(r rune) bool { return r == ',' || r == ';' }) {
-					tok = strings.TrimSpace(tok)
-					if o, ok := byID[tok]; ok && o.e.Type == "OUTCOME" {
-						cited = append(cited, tok)
-					}
-				}
+				cited := citedOutcomes()
 				if len(cited) == 1 {
 					outcomeID = cited[0]
 				} else {
@@ -620,10 +653,19 @@ func compareChecks(want map[string]CheckExpectation, state *State) []string {
 				contradicts[ref] = true
 			}
 		}
+		contradicted := map[string]bool{}
 		for ref := range contradicts {
 			outcomeID := ref[:strings.Index(ref, "#")]
+			contradicted[outcomeID] = true
 			if !unchangedSet[outcomeID] {
 				problems = append(problems, fmt.Sprintf("check %s contradicts %s but does not list it as unchanged", id, outcomeID))
+			}
+		}
+		// And the other way: only an OUTCOME the CHECK contradicts is
+		// listed as unchanged.
+		for _, u := range w.Unchanged {
+			if _, inLedger := state.entryByID(u); inLedger && !contradicted[u] {
+				problems = append(problems, fmt.Sprintf("check %s lists %s as unchanged, but it does not contradict %s", id, u, u))
 			}
 		}
 	}
@@ -650,6 +692,10 @@ func compareRotation(rot *Rotation, state *State, staleInterval string) []string
 		problems = append(problems, fmt.Sprintf("rotation: marker %s is not a STATUS in the ledger", rot.Marker))
 		return problems
 	}
+	if !strings.HasPrefix(field(marker.e, "Task ID"), "ledger:") {
+		problems = append(problems, fmt.Sprintf("rotation: marker %s is on task %s, not on a ledger: task (a STATUS on a work task cannot close part 1)", rot.Marker, field(marker.e, "Task ID")))
+		return problems
+	}
 	markerTime, ok := entryTime(marker.e)
 	if !ok {
 		// ComputeState has already rejected entries without a valid
@@ -657,9 +703,14 @@ func compareRotation(rot *Rotation, state *State, staleInterval string) []string
 		problems = append(problems, fmt.Sprintf("rotation: marker %s has a missing or invalid Time", rot.Marker))
 		return problems
 	}
+	// The state at the marker comes from the entries up to and including
+	// the marker only, so a later entry whose exported Time was altered to
+	// precede the marker cannot change it.
 	var kept []entry.Entry
 	for _, k := range state.Kept {
-		kept = append(kept, k.e)
+		if k.pos <= marker.pos {
+			kept = append(kept, k.e)
+		}
 	}
 	atMarker, err := ComputeState(kept, markerTime.Format(time.RFC3339), staleInterval)
 	if err != nil {
@@ -702,6 +753,9 @@ func compareRotation(rot *Rotation, state *State, staleInterval string) []string
 		if field(by.e, "Task ID") != c.Task {
 			problems = append(problems, fmt.Sprintf("rotation: carry-over %s has task %s, expected %s", c.By, field(by.e, "Task ID"), c.Task))
 		}
+		if field(by.e, "Actor") != field(claim.e, "Actor") {
+			problems = append(problems, fmt.Sprintf("rotation: carry-over %s is by %q, but claim %s is by %q: the actor differs", c.By, field(by.e, "Actor"), c.Claim, field(claim.e, "Actor")))
+		}
 		if !strings.Contains(field(by.e, "Cites"), c.Claim) {
 			problems = append(problems, fmt.Sprintf("rotation: carry-over %s does not cite the claim %s", c.By, c.Claim))
 		}
@@ -737,17 +791,33 @@ func CheckFile(ledgerPath, expectedPath string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var exp Expected
-	if err := json.Unmarshal(expectedBytes, &exp); err != nil {
+	exp, err := ParseExpected(expectedBytes)
+	if err != nil {
 		return nil, fmt.Errorf("parse %s: %w", expectedPath, err)
 	}
-	return Compare(entry.Parse(string(ledgerBytes)), &exp), nil
+	return Compare(entry.Parse(string(ledgerBytes)), exp), nil
 }
 
-// ParseExpected decodes an expected-state file. (Stub: the strict format 2
-// decoding is added with its fix.)
+// ParseExpected decodes an expected-state file. A format 1 file is read as
+// it always was, ignoring fields it does not know. A format 2 file is
+// read strictly: an unknown or misspelt section is an error, so a section
+// left out by mistake cannot silently skip its comparison.
 func ParseExpected(b []byte) (*Expected, error) {
+	var head struct {
+		Format int `json:"format"`
+	}
+	if err := json.Unmarshal(b, &head); err != nil {
+		return nil, err
+	}
 	var exp Expected
+	if head.Format == 2 {
+		dec := json.NewDecoder(bytes.NewReader(b))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&exp); err != nil {
+			return nil, err
+		}
+		return &exp, nil
+	}
 	if err := json.Unmarshal(b, &exp); err != nil {
 		return nil, err
 	}

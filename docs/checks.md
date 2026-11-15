@@ -136,9 +136,12 @@ stays with the canary):
 - `checks`: a map of CHECK entry ID to `{"verdicts": {...}, "unchanged":
   [...]}`. Verdicts map `"<OUTCOME entry ID>#<assertion number>"` to
   `supported` or `contradicted`; they are computed from the CHECK's Method
-  Verdict text only (`assertion N (of <entry ID>)? supported|contradicted`),
+  Verdict text only (`assertion N (of <entry ID>)? supported|contradicted`, or
+  the bare word `supported` or `contradicted` the protocol's template gives,
+  which speaks for every assertion of the single OUTCOME the CHECK cites),
   the same trust boundary as the carry-forward logic, so a Note cannot
-  inject a verdict. Without `of <entry ID>`, the assertion is attributed to
+  inject a verdict. A Verdict in none of these forms, and not `carried
+  forward:`, is itself a finding. Without `of <entry ID>`, the assertion is attributed to
   the single OUTCOME among the CHECK's Cites; a verdict that cannot be
   attributed, or that names an assertion the OUTCOME does not have, is
   itself a finding. A `carried forward:` verdict is not restated here —
@@ -148,20 +151,27 @@ stays with the canary):
   CHECK's disagreement leaves as they were; each must exist, and every
   OUTCOME the CHECK contradicts — stated or computed — must be listed
   there, so a contradiction cannot be stated without declaring the
-  original entry unchanged. Whether the entry *is* unchanged is verified
+  original entry unchanged; only an OUTCOME the CHECK contradicts may be
+  listed. Whether the entry *is* unchanged is verified
   against the live comments by the `unchanged` check (check 9); the two
   checks together cover the case.
 - `rotation`: `{"marker": "<STATUS entry ID>", "carried": [{"claim": ...,
-  "task": ..., "by": ...}]}`. The marker is the STATUS that closes part 1.
+  "task": ..., "by": ...}]}`. The marker is the STATUS that closes part 1, on a `ledger:` task. The
+  state at the marker is computed from the entries up to the marker only.
   Each carried claim must appear before the marker, keep its original task
   ID, and be open (or stale — a stale claim is still an open task) at the
   marker's time; its carry-over entry (`by`) must be a STATUS after the
-  marker with the same task ID that cites the claim's entry ID — the
-  original task ID and entry ID, unchanged by the move. Completeness:
+  marker with the same task ID, by the claim's holder (the same Actor), that
+  cites the claim's entry ID — the original task ID and entry ID, unchanged
+  by the move. Completeness:
   every claim open or stale at the marker's time before the marker
   (except on the marker's own `ledger:` task) must be carried, so an open
   claim cannot be left out. An absent `rotation` section means no rotation
   is checked.
+
+A format 2 file with a field the format does not have is rejected, so a
+misspelt section cannot silently skip its comparison; a format 1 file is read
+as before.
 
 The reference ledger's format 2 expected state is
 `testdata/reference-ledger/final-v2.expected.json`; its two format 1 files
@@ -301,18 +311,22 @@ network at check time — so tests need no network.
 comment's ID, issue number, body, `created_at` and `updated_at` through
 `gh api` (never a stored token), written as sorted JSON. It uses the network
 by design, like `repostate snapshot`, and is never run in CI; take it on
-demand against the sandbox.
+demand against the sandbox. The snapshot holds the body of every issue comment
+in the repository, not only the ledger's, so do not commit a snapshot of a
+repository that holds real data.
 
 **`unchanged check <ledger.md> <comments.json>`** compares, for every entry
 whose Source URI carries an `#issuecomment-<id>` anchor: the comment must be
 in the snapshot; the live body, normalised (LF line endings, trailing
 whitespace stripped), must still equal the exported entry's text after
 removing the two field lines the export adds (`- **Source URI:**` and
-`- **Time:**` — the live comment bodies end at the entry's own content); and
-`updated_at` must equal `created_at`. A body that no longer matches, or an
-`updated_at` after `created_at`, is reported as the comment being edited
-since it was posted. An entry without a comment anchor is skipped: the
-`entries` check is what requires the field on an exported ledger.
+`- **Time:**`) and a trailing `*What this shows:*` commentary paragraph, the
+one form of commentary an export adds; the exported `Time` must be the same
+instant as the comment's `created_at`; and `updated_at` must equal
+`created_at`. A body that no longer matches, a different `Time`, or an
+`updated_at` after `created_at` is reported. An entry without a comment
+anchor is reported too, and so is a check that compared no entry at all: a
+check that verified nothing does not pass.
 
 ## Check 10: outside links (`outside-links`)
 

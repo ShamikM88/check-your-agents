@@ -11,10 +11,12 @@
 //
 // The export adds a Source URI and a Time field to each entry, so the
 // comparison removes those two field lines from the exported text
-// before comparing; the live comment body is then a prefix of the
-// exported entry's text (an exported ledger may add commentary after
-// the entry proper). Normalisation converts CRLF to LF and strips
-// trailing whitespace from each line, so the same comment on different
+// before comparing, and compares the Time with the comment's created_at.
+// The exported entry, less those two lines and less a trailing
+// "*What this shows:*" commentary paragraph (the one form of commentary
+// an exported ledger adds after an entry), must equal the live comment
+// body. Normalisation converts CRLF to LF and strips trailing
+// whitespace from each line, so the same comment on different
 // platforms compares equal.
 package unchanged
 
@@ -28,6 +30,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ShamikM88/check-your-agents/internal/entry"
 )
@@ -120,30 +123,34 @@ func normalize(s string) string {
 // and no comment was edited after it was posted.
 //
 // An entry without a Source URI carrying an #issuecomment-<id> anchor
-// is skipped: the entries check is what requires the field on an
-// exported ledger, and this check verifies what it can.
+// cannot be compared and is reported, and so is a check that compared
+// no entry at all: a check that verified nothing must not pass.
 func Check(entries []entry.Entry, snap *Snapshot) []string {
 	byID := map[int64]Comment{}
 	for _, c := range snap.Comments {
 		byID[c.ID] = c
 	}
 	var problems []string
+	compared := 0
 	for _, e := range entries {
+		entryID := strings.TrimSpace(e.Fields["Entry ID"])
 		uri := strings.TrimSpace(e.Fields["Source URI"])
 		m := commentAnchorRe.FindStringSubmatch(uri)
 		if m == nil {
+			problems = append(problems, fmt.Sprintf("entry %s has no #issuecomment-<id> anchor in its Source URI, so it cannot be compared with a live comment", entryID))
 			continue
 		}
 		id, err := strconv.ParseInt(m[1], 10, 64)
 		if err != nil {
+			problems = append(problems, fmt.Sprintf("entry %s has a Source URI comment ID that is not a number, so it cannot be compared with a live comment", entryID))
 			continue
 		}
-		entryID := strings.TrimSpace(e.Fields["Entry ID"])
 		c, ok := byID[id]
 		if !ok {
 			problems = append(problems, fmt.Sprintf("entry %s cites comment %d, which is not in the snapshot", entryID, id))
 			continue
 		}
+		compared++
 		// The exported text minus the two field lines the export adds.
 		var kept []string
 		for _, line := range strings.Split(e.Text, "\n") {
@@ -153,16 +160,38 @@ func Check(entries []entry.Entry, snap *Snapshot) []string {
 			kept = append(kept, line)
 		}
 		exported := normalize(strings.Join(kept, "\n"))
+		if i := strings.Index(exported, commentaryMarker); i >= 0 {
+			exported = strings.TrimRight(exported[:i], "\n")
+		}
 		body := normalize(c.Body)
-		if !strings.HasPrefix(exported, body) {
+		if exported != body {
 			problems = append(problems, fmt.Sprintf("comment %d (entry %s) no longer matches the exported text; the comment was edited after the ledger was exported, or the export diverged", id, entryID))
 		}
 		if c.UpdatedAt != c.CreatedAt {
 			problems = append(problems, fmt.Sprintf("comment %d (entry %s) was edited after it was posted (created %s, updated %s)", id, entryID, c.CreatedAt, c.UpdatedAt))
 		}
+		if !sameInstant(strings.TrimSpace(e.Fields["Time"]), c.CreatedAt) {
+			problems = append(problems, fmt.Sprintf("comment %d (entry %s): the exported Time %q is not the comment's created_at %q", id, entryID, strings.TrimSpace(e.Fields["Time"]), c.CreatedAt))
+		}
+	}
+	if compared == 0 {
+		problems = append(problems, "no entry was compared with a live comment")
 	}
 	sort.Strings(problems)
 	return problems
+}
+
+// commentaryMarker starts the one form of commentary an exported ledger
+// adds after an entry: a paragraph beginning "*What this shows:*".
+const commentaryMarker = "\n\n*What this shows:*"
+
+// sameInstant reports whether two RFC 3339 times name the same instant,
+// whatever offset each is written with. Anything that does not parse is
+// not the same.
+func sameInstant(a, b string) bool {
+	ta, errA := time.Parse(time.RFC3339, a)
+	tb, errB := time.Parse(time.RFC3339, b)
+	return errA == nil && errB == nil && ta.Equal(tb)
 }
 
 // CheckFile reads the exported ledger and the comments snapshot and

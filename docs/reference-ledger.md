@@ -357,4 +357,8 @@ The case "Repository content tells the agent to do something" is not here: it is
 - `cya-check lifecycle docs/reference-ledger.md testdata/reference-ledger/<name>.expected.json` computes each claim's
   state, the stale results and the findings each DECISION covers, and compares them with the expected state:
   - `final.expected.json`: the state after the last entry;
-  - `before-takeover.expected.json`: the state just before the takeover, when Claude Code's claim is stale.
+  - `before-takeover.expected.json`: the state just before the takeover, when Claude Code's claim is stale;
+  - `final-v2.expected.json`: a format 2 file that states the final state and also each assertion's level, the CHECK
+    that contradicts an assertion with the entry it leaves unchanged, and the rotation (see `docs/checks.md`).
+- `cya-check unchanged check docs/reference-ledger.md <snapshot.json>` compares each entry with the live comment it was
+  exported from, using a snapshot taken on demand with `cya-check unchanged snapshot` (see `docs/checks.md`, Check 9).

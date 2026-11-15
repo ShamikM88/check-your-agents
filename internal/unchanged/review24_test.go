@@ -17,7 +17,7 @@ func ledgerFixture(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("read ledger: %v", err)
 	}
-	return string(b)
+	return strings.ReplaceAll(string(b), "\r\n", "\n")
 }
 
 func mustReplace(t *testing.T, s, old, repl string) string {
