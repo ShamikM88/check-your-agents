@@ -743,3 +743,13 @@ func CheckFile(ledgerPath, expectedPath string) ([]string, error) {
 	}
 	return Compare(entry.Parse(string(ledgerBytes)), &exp), nil
 }
+
+// ParseExpected decodes an expected-state file. (Stub: the strict format 2
+// decoding is added with its fix.)
+func ParseExpected(b []byte) (*Expected, error) {
+	var exp Expected
+	if err := json.Unmarshal(b, &exp); err != nil {
+		return nil, err
+	}
+	return &exp, nil
+}
