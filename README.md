@@ -21,6 +21,7 @@ a reference ledger, a ledger skill and a compatibility guide.
   as Claude Code and Codex.
 - [Paste-in block](docs/paste-in-block.md): instructions you paste into any agent so that it keeps the ledger, with
   nothing installed.
+- [Compatibility](docs/compatibility.md): which tools were tested at which of the four levels, counted from the graded runs.
 - [Comparison](docs/comparison.md): how MAC and Multi-Agent Ledger compare with 0.1, and what each does better.
 - [Check suite](docs/checks.md): every check `cya-check` runs, its rules, and how to run it.
 - [Agent ledger](../../issues/1): this repository's own ledger, kept under the protocol.
