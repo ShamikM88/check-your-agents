@@ -135,6 +135,18 @@ func TestReview24_CheckVerdicts(t *testing.T) {
 			t.Fatalf("a malformed clause must not hide behind a valid one, got %v", problems)
 		}
 	})
+	t.Run("a bare verdict followed by a malformed assertion clause is reported (CG24-4)", func(t *testing.T) {
+		mixed := mustReplace(t, ledger, "**Verdict:** assertion 2 contradicted:", "**Verdict:** supported; assertion 2 is contradicted:")
+		exp := loadExpected(t, "check-contradiction.expected.json")
+		exp.Checks = map[string]CheckExpectation{
+			"CX-20261112T094000Z": {
+				Verdicts: map[string]string{"PX-20261112T093000Z#1": "supported", "PX-20261112T093000Z#2": "supported"},
+			},
+		}
+		if problems := compareText(mixed, exp); !hasProblem(problems, "recognised form") {
+			t.Fatalf("a bare verdict must not hide a malformed assertion clause after it, got %v", problems)
+		}
+	})
 	t.Run("two well-formed clauses are both computed", func(t *testing.T) {
 		both := mustReplace(t, ledger, "**Verdict:** assertion 2 contradicted:", "**Verdict:** assertion 1 supported; assertion 2 contradicted:")
 		exp := loadExpected(t, "check-contradiction.expected.json")
