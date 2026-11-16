@@ -15,7 +15,7 @@ I/O error.
 From the repository root:
 
 ```bash
-go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + words + results + links + scan
+go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + words + results + guide + links + scan
 go run ./cmd/cya-check entries <ledger.md>                   # E2-E9, entry shapes
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
 go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outside cites as known IDs
@@ -34,12 +34,13 @@ go run ./cmd/cya-check outside-links <out.md>
 go run ./cmd/cya-check results [file...]                       # agent-run results files (default results/*.json)
 go run ./cmd/cya-check skilldocs                              # docs/skills/<name>.md matches skills/<name>/SKILL.md
 go run ./cmd/cya-check grade <skill> <key.json> <reply.md>      # grade a companion-skill run against its key
+go run ./cmd/cya-check guide [--write]                         # docs/compatibility.md matches what results/*.json generate
 ```
 
 `all` runs the repository's own checks: entries on `docs/protocol.md` (the
 examples in the protocol double as a conformance ledger), frozen, skills
 (skipped with a pass when `skills/` is absent), skilldocs (skipped likewise),
-words, results (skipped with a pass when there is no `results/*.json`), links and scan. The scan
+words, results (skipped with a pass when there is no `results/*.json`), guide (skipped likewise), links and scan. The scan
 reads `git ls-files` (excluding `testdata/`, whose fixtures deliberately carry
 synthetic violations) and allows `*@users.noreply.github.com` addresses.
 
@@ -288,10 +289,41 @@ to a file inside the repository: a link whose target escapes the repository
 root (such as `../../outside`) is reported even when the outside file exists
 on the machine running the check, and so is a link through a symlink inside
 the tree that points outside it (the target is compared canonically, after
-resolving symlinks). `http(s)` links, `mailto:` links and
-in-page anchors are skipped, and `(../)+issues/N` and `(../)+pull/N` are
-allowed as GitHub-only links. Links inside fenced code blocks are not
-checked.
+resolving symlinks). `http(s)` links and `mailto:` links are skipped, and
+`(../)+issues/N` and `(../)+pull/N` are allowed as GitHub-only links. A link
+may carry a `#fragment`. The file is looked up without it. When the target is
+a Markdown file (or the page itself, for `#fragment` alone) the fragment must
+match a heading there, by GitHub's rules. The fragment is compared in lower
+case with `%`-escapes decoded; a fragment on a file that is not Markdown is not
+checked, and a bare `#` always passes.
+
+- **Slug.** Lower case; punctuation dropped; letters, digits, combining marks,
+  `_` and `-` kept; spaces to hyphens. Link markup, inline HTML tags and
+  emphasis markers (`*`, and one to three `_` at a word edge) are removed, and
+  HTML entities are decoded. Text inside a code span is kept as written, so
+  `__init__` keeps its underscores. A repeated heading takes `-1`, `-2` and so
+  on, skipping a slug that is already taken (`Foo`, `Foo`, `Foo 1` give `foo`,
+  `foo-1`, `foo-1-1`).
+- **Headings.** ATX (`#`) and setext (`===` or `---` underline; the heading is
+  the whole paragraph above the underline, however many lines). A heading in a
+  block quote or a list item counts (`> ## Title`, `- ## Title`). A line
+  indented four spaces or more is code, and so is text after a list marker and
+  five or more spaces. A list item, a block quote line or an indented code
+  line is never part of a setext paragraph.
+- **Explicit anchors.** `<a name="x">` and `<a id="x">` make `x` an anchor,
+  unless inside an inline code span (a run of backticks closes at the next run
+  of the same length), an HTML comment or an indented code block.
+- **Fences and code.** A fenced block opens with three or more backticks or
+  tildes (indented at most three spaces, after any block quote or list prefix)
+  and closes only with the same character, at least as long. Headings and links
+  inside it are ignored. A link inside an inline code span or an HTML comment
+  is not checked.
+- **Known limits.** The supported set is exactly the forms above; any other way
+  of making an anchor is not recognised, and a link to it is reported. A code
+  span or an HTML comment that runs over several lines is not recognised. A
+  heading indented four spaces inside an ordered-list item's continuation, which
+  GitHub treats as a heading, is read as code and reported.
+
 Findings are sorted by file, then line number.
 
 ### Data scan
@@ -424,6 +456,28 @@ matching `SKILL.md`.
 
 Problems are sorted, and the check is skipped with a pass when there is no
 `skills/` folder.
+
+## Check 13: compatibility guide (`guide`)
+
+`go run ./cmd/cya-check guide` checks `docs/compatibility.md` against what
+`results/*.json` generate (#9). `guide --write` rewrites the page. The page is
+never typed by hand: each cell of its table counts graded runs from the
+results files, and reads `passed` only when every graded run at that level
+passed (`mixed` and `failed` otherwise, `not tested` with no run). The check
+fails when:
+- the page is missing, or differs from the generated one;
+- a results file fails the results check (check 11), because a file that
+  fails it cannot feed the page;
+- an evidence link in the page names evidence that no results file records.
+  The link text is the recorded evidence string and the target is its file,
+  because the `links` check does not yet resolve a link with a `#fragment`.
+  The check reads the files and never fetches a link;
+- the four level definitions are not the PRD's own words (`docs/prd.md`).
+
+The page also has fixed sections: what each level needs from the tool, a
+section for results from the earlier protocol (empty, and never counted in the
+tables), the tools not tested in 0.1, and adjacent tools (decision D1 on #3).
+It is skipped with a pass when there is no `results/` folder.
 
 ## Check 15: companion-skill run grader (`grade`)
 

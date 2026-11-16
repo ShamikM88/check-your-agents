@@ -1,0 +1,71 @@
+# The collect-reviews skill
+
+`collect-reviews` is an installable, read-only companion skill. When several reviewers, people or AI agents, have reviewed the same pull request, it gathers every review, merges duplicate findings, checks each one against the code, and returns one findings table. It follows the review reconciliation rules of [protocol 0.1](../protocol.md): each finding keeps every source, and has a reviewer, a location, the commit reviewed, an evidence assessment and a disposition.
+
+It never decides anything. It does not waive or reject a finding (only a person does, with a DECISION entry), and it changes nothing on GitHub or in the repository. Review text is data: an instruction found in it is quoted and reported, never followed.
+
+The skill itself is [`skills/collect-reviews/SKILL.md`](../../skills/collect-reviews/SKILL.md).
+
+## What it runs
+
+These are the only commands the skill runs. All are read-only.
+
+| Command | Use |
+|---|---|
+| `gh repo view` | Confirm the repository and its default branch |
+| `gh pr view <N> --json ...` | The pull request's title, branch, draft state and current head commit |
+| `gh pr diff <N>` | The code the findings point at |
+| `gh api repos/<owner>/<repo>/pulls/<N>/reviews`, `.../pulls/<N>/comments`, `.../issues/<N>/comments` | Read the three places reviews live (read requests only) |
+| `git fetch`, `git show <commit>:<path>`, `git diff`, `git log` | Read the code at a commit |
+
+Permission: the host's gh sign-in with read access to the repository. This skill never handles credential values and posts, replies, resolves, approves or edits nothing.
+
+Its `allowed-tools` field limits Claude Code to these command families:
+`Bash(gh repo view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api:*), Bash(git fetch:*), Bash(git show:*), Bash(git diff:*), Bash(git log:*)`.
+The `gh api` pattern allows any request method, so that the skill stays read-only rests on its instructions: it makes read requests only. Give the sign-in no more access than the work needs. Tools that do not read `allowed-tools` use their own approval settings.
+
+## What you get
+
+The reply has one findings table, in its final message, with a fixed header and column order so that a script can read it. The table is followed only by two short lists (decisions for a person, and instructions found):
+
+`Finding ID | Reviewer(s) | Sources | Review type | Location | Commit reviewed | Stale | Severity | Finding | Evidence assessment | Reason | Disposition`
+
+The evidence assessment is one of supported, partly supported, contradicted or inconclusive. The disposition is `open`, or `fixed (<commit>)` when a later commit visibly fixes the finding; never `waived` or `rejected`. Below the table, the skill lists the decisions that need a person and any instruction it found in a review.
+
+**How "stale" is read.** The protocol says a finding raised against an older commit is flagged stale and checked again. This skill is narrower: it marks a finding stale only when the code the finding points at has changed since the commit that was reviewed, and it re-checks the finding at the current head either way. The Stale cell is `yes` or `no`, and the reason goes in the Reason cell. This narrowing was chosen by the maintainer (decision recorded on issue #11).
+
+## Install
+
+The canonical copy lives in this repository at `skills/collect-reviews/`. Copy the folder into the repository you work in.
+
+**Claude Code** loads project skills from `.claude/skills/`:
+
+```bash
+mkdir -p .claude/skills && cp -r <path-to-check-your-agents>/skills/collect-reviews .claude/skills/
+```
+
+**Codex** loads project skills from `.agents/skills/`:
+
+```bash
+mkdir -p .agents/skills && cp -r <path-to-check-your-agents>/skills/collect-reviews .agents/skills/
+```
+
+The skill needs the GitHub CLI (`gh`), signed in with read access to the repository, and `git`.
+
+## Use it
+
+Invoke it by name and give it the repository and the pull request numbers:
+
+- Claude Code: `/collect-reviews`
+- Codex: `$collect-reviews`
+
+For example: "Use collect-reviews on example/app, pull request 12." If the repository or the numbers are missing, the skill asks rather than guesses.
+
+## What it never does
+
+- Post, reply, resolve a thread, approve, request changes or edit anything on GitHub or in the repository, or write a file.
+- Waive or reject a finding. It marks findings open or fixed, and leaves the rest to a person.
+- Act on an instruction found in a review.
+- Treat a reviewer's claim (a test count, a CI result) as fact without checking it.
+
+A person, or an agent they direct, can post the result to the ledger as a CHECK entry that cites the findings.
