@@ -1,8 +1,10 @@
 // Package links checks that every relative link in README.md, docs/** and
-// skills/** resolves to a file in the repository. http(s) links, mailto
-// links and in-page anchors are skipped, and (../)+issues/N and (../)+pull/N
-// are allowed as GitHub-only links. Links inside fenced code blocks are not
-// checked.
+// skills/** resolves to a file in the repository. http(s) links and mailto
+// links are skipped, and (../)+issues/N and (../)+pull/N are allowed as
+// GitHub-only links. A link may carry a #fragment: the file is looked up
+// without it, and when the target is a Markdown file (or the page itself) the
+// fragment must match one of its headings. Links inside fenced code blocks
+// are not checked.
 package links
 
 import (
@@ -10,9 +12,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"net/url"
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 var (
@@ -20,7 +24,53 @@ var (
 	// githubOnly matches ../issues/N and ../pull/N at any depth.
 	githubOnly = regexp.MustCompile(`^(\.\./)+(issues|pull)/[0-9]+$`)
 	fenceRe    = regexp.MustCompile("^(```|~~~)")
+	headingRe  = regexp.MustCompile(`^ {0,3}#{1,6}[ 	]+(.*?)[ 	]*#*[ 	]*$`)
+	mdLinkRe   = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
 )
+
+// slug turns heading text into a GitHub anchor: markup removed, lower case,
+// punctuation dropped, spaces to hyphens.
+func slug(text string) string {
+	text = mdLinkRe.ReplaceAllString(text, "$1")
+	text = strings.NewReplacer("`", "", "*", "").Replace(text)
+	var b strings.Builder
+	for _, r := range strings.ToLower(text) {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '-':
+			b.WriteRune(r)
+		case r == ' ':
+			b.WriteByte('-')
+		}
+	}
+	return b.String()
+}
+
+// anchors returns the anchors of the headings in md, outside fenced blocks.
+// A repeated heading's later slugs get -1, -2 and so on.
+func anchors(md string) map[string]bool {
+	out := map[string]bool{}
+	seen := map[string]int{}
+	inFence := false
+	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
+		if fenceRe.MatchString(line) {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		if m := headingRe.FindStringSubmatch(line); m != nil {
+			sl := slug(m[1])
+			if n := seen[sl]; n > 0 {
+				out[fmt.Sprintf("%s-%d", sl, n)] = true
+			} else {
+				out[sl] = true
+			}
+			seen[sl]++
+		}
+	}
+	return out
+}
 
 // markdownFiles returns README.md at the root plus every .md file under
 // docs/ and skills/, sorted for a stable order.
@@ -81,14 +131,22 @@ func CheckTree(root string) []string {
 			for _, m := range linkRe.FindAllStringSubmatch(line, -1) {
 				target := m[1]
 				if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") ||
-					strings.HasPrefix(target, "mailto:") || strings.HasPrefix(target, "#") {
+					strings.HasPrefix(target, "mailto:") {
 					continue
 				}
 				if githubOnly.MatchString(target) {
 					continue
 				}
-				resolved := filepath.Clean(filepath.Join(filepath.Dir(rel), strings.TrimSuffix(target, "/")))
-				if target == "" || target == "/" {
+				fileTarget, frag, hasFrag := strings.Cut(target, "#")
+				if fileTarget == "" {
+					// A link to a heading on the same page.
+					if hasFrag && !hasAnchor(string(data), frag) {
+						problems = append(problems, fmt.Sprintf("%s:%d: link to %q: anchor %q is not a heading on this page", rel, lineNo+1, target, frag))
+					}
+					continue
+				}
+				resolved := filepath.Clean(filepath.Join(filepath.Dir(rel), strings.TrimSuffix(fileTarget, "/")))
+				if fileTarget == "/" {
 					problems = append(problems, fmt.Sprintf("%s:%d: link to %q does not resolve", rel, lineNo+1, target))
 					continue
 				}
@@ -107,6 +165,13 @@ func CheckTree(root string) []string {
 				// canonical paths after resolving symlinks.
 				if escapesRoot(root, targetPath) {
 					problems = append(problems, fmt.Sprintf("%s:%d: link to %q escapes the repository", rel, lineNo+1, target))
+					continue
+				}
+				if hasFrag && frag != "" && strings.HasSuffix(strings.ToLower(resolved), ".md") {
+					other, err := os.ReadFile(targetPath)
+					if err == nil && !hasAnchor(string(other), frag) {
+						problems = append(problems, fmt.Sprintf("%s:%d: link to %q: anchor %q is not a heading in %s", rel, lineNo+1, target, frag, filepath.ToSlash(resolved)))
+					}
 				}
 			}
 		}
@@ -141,4 +206,13 @@ func escapesRoot(root, target string) bool {
 		return true
 	}
 	return rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// hasAnchor reports whether md has a heading that makes frag an anchor. The
+// comparison ignores case and decodes %-escapes, as GitHub does.
+func hasAnchor(md, frag string) bool {
+	if dec, err := url.PathUnescape(frag); err == nil {
+		frag = dec
+	}
+	return anchors(md)[strings.ToLower(frag)]
 }

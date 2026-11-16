@@ -281,10 +281,14 @@ to a file inside the repository: a link whose target escapes the repository
 root (such as `../../outside`) is reported even when the outside file exists
 on the machine running the check, and so is a link through a symlink inside
 the tree that points outside it (the target is compared canonically, after
-resolving symlinks). `http(s)` links, `mailto:` links and
-in-page anchors are skipped, and `(../)+issues/N` and `(../)+pull/N` are
-allowed as GitHub-only links. Links inside fenced code blocks are not
-checked.
+resolving symlinks). `http(s)` links and `mailto:` links are skipped, and
+`(../)+issues/N` and `(../)+pull/N` are allowed as GitHub-only links. A link
+may carry a `#fragment`: the file is looked up without it, and when the target
+is a Markdown file (or the page itself, for `#fragment` alone) the fragment
+must match a heading there, by GitHub's rules (lower case, punctuation
+dropped, spaces to hyphens, `-1` for a repeated heading, headings inside
+fenced blocks ignored). A fragment on a file that is not Markdown is not
+checked. Links inside fenced code blocks are not checked.
 Findings are sorted by file, then line number.
 
 ### Data scan
