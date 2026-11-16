@@ -141,7 +141,9 @@ stays with the canary):
   which speaks for every assertion of the single OUTCOME the CHECK cites),
   the same trust boundary as the carry-forward logic, so a Note cannot
   inject a verdict. A Verdict in none of these forms, and not `carried
-  forward:`, is itself a finding. Without `of <entry ID>`, the assertion is attributed to
+  forward:`, is itself a finding, and so is a Verdict with a clause that is
+  not in these forms next to a valid one: every mention of an assertion must
+  belong to a recognised clause. Without `of <entry ID>`, the assertion is attributed to
   the single OUTCOME among the CHECK's Cites; a verdict that cannot be
   attributed, or that names an assertion the OUTCOME does not have, is
   itself a finding. A `carried forward:` verdict is not restated here —

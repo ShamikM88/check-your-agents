@@ -111,6 +111,8 @@ var (
 	// bareVerdictRe matches a Verdict that is only the word the protocol's
 	// template gives, "supported" or "contradicted".
 	bareVerdictRe = regexp.MustCompile(`^\s*(supported|contradicted)\b`)
+	// assertionWordRe finds every mention of an assertion in a Verdict.
+	assertionWordRe = regexp.MustCompile(`(?i)\bassertions?\b`)
 )
 
 func field(e entry.Entry, name string) string { return e.Fields[name] }
@@ -221,6 +223,13 @@ func computeCheckVerdicts(kept []indexed) (map[string]map[string]string, []strin
 				verdicts[id][fmt.Sprintf("%s#%d", cited[0], a.N)] = bare[1]
 			}
 			continue
+		}
+		// One recognised clause must not vouch for the rest of the field:
+		// every mention of an assertion in the Verdict must belong to a
+		// recognised clause, so a malformed clause next to a valid one is
+		// reported and cannot be silently ignored.
+		if len(assertionWordRe.FindAllString(v, -1)) > len(matches) {
+			problems = append(problems, fmt.Sprintf("check %s: part of its verdict is not in a recognised form (every mention of an assertion must read assertion N [of <entry ID>] supported|contradicted)", id))
 		}
 		for _, m := range matches {
 			n, _ := strconv.Atoi(m[1])
