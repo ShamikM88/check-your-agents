@@ -62,6 +62,10 @@ var (
 	// ("### TYPE · <task ID> · <actor>") carries "<" markers and is excluded.
 	candidateHeadingRe = regexp.MustCompile(`^### ([A-Z][A-Za-z0-9_-]{1,30}) · (.+) · (.+)$`)
 	anyHeading = regexp.MustCompile(`^#{1,6} `)
+	// commitIDRe matches a value that starts with a commit ID: 7 to 40
+	// hexadecimal characters, followed by the end of the value or anything
+	// that is not a further hexadecimal character or letter or digit.
+	commitIDRe = regexp.MustCompile(`^[0-9a-fA-F]{7,40}(?:[^0-9A-Za-z]|$)`)
 	fieldRe    = regexp.MustCompile(`^- \*\*([^*]+):\*\* ?(.*)$`)
 	entryIDRe  = regexp.MustCompile(`[A-Z]{2}-[0-9]{8}T[0-9]{6}Z`)
 	entryIDFullRe = regexp.MustCompile(`^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$`)
@@ -432,11 +436,19 @@ func Check(md string, opt Options) []string {
 				}
 			}
 		}
+		// A commit field must start with a commit ID; free text may follow.
+		requireCommitID := func(f string) {
+			if v, ok := e.Fields[f]; ok && strings.TrimSpace(v) != "" && !commitIDRe.MatchString(strings.TrimSpace(v)) {
+				at("E6: %s %q does not start with a commit ID (7 to 40 hexadecimal characters)", f, strings.TrimSpace(v))
+			}
+		}
 		switch e.Type {
 		case "CLAIM":
 			requireNonEmpty("Scope", "Base commit")
+			requireCommitID("Base commit")
 		case "OUTCOME":
 			requireNonEmpty("Head commit", "Result")
+			requireCommitID("Head commit")
 			if v, ok := e.Fields["Result"]; ok && !exactEnumValue(v, resultValues) {
 				at("E6: Result %q is not completed, abandoned or handed off", v)
 			}
