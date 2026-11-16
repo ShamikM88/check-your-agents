@@ -22,6 +22,7 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/results"
 	"github.com/ShamikM88/check-your-agents/internal/unchanged"
 	"github.com/ShamikM88/check-your-agents/internal/scan"
+	"github.com/ShamikM88/check-your-agents/internal/skilldocs"
 	"github.com/ShamikM88/check-your-agents/internal/skillfmt"
 	"github.com/ShamikM88/check-your-agents/internal/words"
 )
@@ -58,6 +59,8 @@ func main() {
 		problems, err = runUnchanged(os.Args[2:])
 	case "canary":
 		problems, err = runCanary(os.Args[2:])
+	case "skilldocs":
+		problems, err = runSkillDocs(os.Args[2:])
 	case "results":
 		problems, err = runResults(os.Args[2:])
 	case "outside-links":
@@ -85,7 +88,7 @@ func usage() {
 	fmt.Fprintf(os.Stderr, `usage: cya-check <subcommand> [args]
 
 subcommands:
-  all                                   run checks 1, 3, 4, 5, 8 and 11 over the repository
+  all                                   run checks 1, 3, 4, 5, 8, 11 and 12 over the repository
   entries <file> [--exported] [--allow-external-cites]
   lifecycle <ledger.md> <expected.json>
   frozen [protocol.md] [prd.md]
@@ -99,6 +102,7 @@ subcommands:
   unchanged check <ledger.md> <comments.json>
   canary <report-file> <expected.json> --diff <diff.json>
   outside-links <out.md>
+  skilldocs [root]
   results [file...]
 `)
 }
@@ -154,6 +158,21 @@ func runAll() ([]string, error) {
 		problems = append(problems, msg)
 	} else {
 		fmt.Println("== words:", msg)
+	}
+
+	// 4b. Each skill's docs page lists the same commands and permission.
+	if p, err := skilldocs.CheckRepo("."); err != nil {
+		return nil, err
+	} else if p == nil {
+		fmt.Println("== skilldocs: skipped: no skills/ directory")
+	} else if len(p) > 0 {
+		fmt.Println("== skilldocs ==")
+		for _, x := range p {
+			fmt.Println(x)
+		}
+		problems = append(problems, p...)
+	} else {
+		fmt.Println("== skilldocs: OK")
 	}
 
 	// 5b. Results files for the agent-run items, if any.
@@ -568,6 +587,23 @@ func runOutsideLinks(args []string) ([]string, error) {
 	}
 	fmt.Printf("report written to %s\n", args[0])
 	return nil, nil
+}
+
+// runSkillDocs checks that each skill's docs page under docs/skills/ lists
+// the same commands and permission as its SKILL.md.
+func runSkillDocs(args []string) ([]string, error) {
+	root := "."
+	if len(args) > 1 {
+		return nil, fmt.Errorf("usage: cya-check skilldocs [root]")
+	}
+	if len(args) == 1 {
+		root = args[0]
+	}
+	p, err := skilldocs.CheckRepo(root)
+	if p == nil && err == nil {
+		fmt.Println("skilldocs: skipped: no skills/ directory")
+	}
+	return p, err
 }
 
 // runResults checks each results file named, or every results/*.json when
