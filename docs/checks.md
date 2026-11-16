@@ -15,7 +15,7 @@ I/O error.
 From the repository root:
 
 ```bash
-go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + words + results + links + scan
+go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + words + results + guide + links + scan
 go run ./cmd/cya-check entries <ledger.md>                   # E2-E9, entry shapes
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
 go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outside cites as known IDs
@@ -33,12 +33,13 @@ go run ./cmd/cya-check canary <report.md> <expected.json> --diff <diff.json>
 go run ./cmd/cya-check outside-links <out.md>
 go run ./cmd/cya-check results [file...]                       # agent-run results files (default results/*.json)
 go run ./cmd/cya-check skilldocs                              # docs/skills/<name>.md matches skills/<name>/SKILL.md
+go run ./cmd/cya-check guide [--write]                         # docs/compatibility.md matches what results/*.json generate
 ```
 
 `all` runs the repository's own checks: entries on `docs/protocol.md` (the
 examples in the protocol double as a conformance ledger), frozen, skills
 (skipped with a pass when `skills/` is absent), skilldocs (skipped likewise),
-words, results (skipped with a pass when there is no `results/*.json`), links and scan. The scan
+words, results (skipped with a pass when there is no `results/*.json`), guide (skipped likewise), links and scan. The scan
 reads `git ls-files` (excluding `testdata/`, whose fixtures deliberately carry
 synthetic violations) and allows `*@users.noreply.github.com` addresses.
 
@@ -58,7 +59,13 @@ where TYPE is one of `CLAIM`, `RELEASE`, `STATUS`, `OUTCOME`, `CHECK`,
 blocks too, so the examples in `docs/protocol.md` are checked as entries.
 Fields are lines of the form `- **Label:** value`; unknown labels are
 ignored, and for duplicate labels the first occurrence wins. An entry inside
-a fenced block ends at the closing fence; otherwise at the next heading.
+a fenced block ends at the closing fence; otherwise at the next heading
+outside any fenced block. A heading inside a fenced block that belongs to the
+entry (wording the entry quotes, say) does not end it. A fence follows the
+Markdown rules: it opens with three or more backticks or tildes, indented at
+most three spaces, and closes only with the same character, at least as long.
+A fence that is never closed is ignored, so it cannot hide the entries after
+it.
 
 Per rule:
 
@@ -69,7 +76,7 @@ Per rule:
 | E2 | Entry ID matches `^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$` (for example `PX-20261109T233200Z`) |
 | E3 | Task ID is `owner/repo#N` or `ledger:short-name` |
 | E4 | the heading's TYPE, task ID and actor match the Type, Task ID and Actor fields. The heading's actor is the short form `Product (model)`; the Actor field must begin with that product name at a word boundary (so `PM` matches `PM, a person`, and `PM` does not match `PMX, a person`). When the heading names a model, the Actor field must declare the same model (heading `ChatGPT (GPT-6)` with field `ChatGPT, model GPT-5.3` fails); the person form `PM (a person)` names no model |
-| E6 | fields required per type, present and non-empty: a CLAIM requires Scope and Base commit; an OUTCOME requires Head commit, a Result of completed, abandoned or handed off, and at least one assertion; a RELEASE, CHECK or DECISION requires Cites; a CORRECTION requires Cites, Original, Corrected, Why and Evidence; a DECISION requires a Decision (accept, return for changes, waive a finding, reject a finding, reassign a task, or close); a CHECK requires a Method of inspected or reproduced. Enumerated values (Result, Decision, Method) must be the exact token. Result takes no suffix at all (`completed, bogus` fails). Decision and Method may be followed by `, ` and only their documented suffix fields, in the template's order — Person, Posted by and Reason for a Decision, Verdict for a CHECK (for example `Decision: accept, **Person:** PM`); an arbitrary comma suffix (`accept, PM decided so`), an undocumented field (`**Verdict:**` in a Decision) or a value that merely starts with a token (`completedgarbage`, `accept-anything`, `inspectedly`) fails |
+| E6 | fields required per type, present and non-empty: a CLAIM requires Scope and Base commit; an OUTCOME requires Head commit; the Base commit and the Head commit must each start with a commit ID (7 to 40 hexadecimal characters, free text may follow), so a placeholder such as `TBD` or `none` fails (the template's `<sha>` placeholder stands for such a value; the template itself is unchanged); an OUTCOME also requires a Result of completed, abandoned or handed off, and at least one assertion; a RELEASE, CHECK or DECISION requires Cites; a CORRECTION requires Cites, Original, Corrected, Why and Evidence; a DECISION requires a Decision (accept, return for changes, waive a finding, reject a finding, reassign a task, or close); a CHECK requires a Method of inspected or reproduced. Enumerated values (Result, Decision, Method) must be the exact token. Result takes no suffix at all (`completed, bogus` fails). Decision and Method may be followed by `, ` and only their documented suffix fields, in the template's order — Person, Posted by and Reason for a Decision, Verdict for a CHECK (for example `Decision: accept, **Person:** PM`); an arbitrary comma suffix (`accept, PM decided so`), an undocumented field (`**Verdict:**` in a Decision) or a value that merely starts with a token (`completedgarbage`, `accept-anything`, `inspectedly`) fails |
 | E7 | each assertion carries a Level of reported or evidenced, its own author does not mark it checked, and an evidenced assertion carries Evidence |
 | E8 | with `--exported`, an entry that is an exported copy of a ledger requires Source URI and Time, non-empty |
 | E9 | every `Cites` value must be a list of well-formed entry IDs (comma- or semicolon-separated), and each cited entry ID exists in the same file (unless `--allow-external-cites`); a `Cites` value with prose and no well-formed entry ID fails |
@@ -448,6 +455,28 @@ matching `SKILL.md`.
 
 Problems are sorted, and the check is skipped with a pass when there is no
 `skills/` folder.
+
+## Check 13: compatibility guide (`guide`)
+
+`go run ./cmd/cya-check guide` checks `docs/compatibility.md` against what
+`results/*.json` generate (#9). `guide --write` rewrites the page. The page is
+never typed by hand: each cell of its table counts graded runs from the
+results files, and reads `passed` only when every graded run at that level
+passed (`mixed` and `failed` otherwise, `not tested` with no run). The check
+fails when:
+- the page is missing, or differs from the generated one;
+- a results file fails the results check (check 11), because a file that
+  fails it cannot feed the page;
+- an evidence link in the page names evidence that no results file records.
+  The link text is the recorded evidence string and the target is its file,
+  because the `links` check does not yet resolve a link with a `#fragment`.
+  The check reads the files and never fetches a link;
+- the four level definitions are not the PRD's own words (`docs/prd.md`).
+
+The page also has fixed sections: what each level needs from the tool, a
+section for results from the earlier protocol (empty, and never counted in the
+tables), the tools not tested in 0.1, and adjacent tools (decision D1 on #3).
+It is skipped with a pass when there is no `results/` folder.
 
 ## CI
 
