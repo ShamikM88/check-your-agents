@@ -120,8 +120,18 @@ func Parse(md string) []Entry {
 			}
 		} else {
 			// The entry ends at the next entry heading, the next heading of
-			// any level, or the end of the file.
+			// any level, or the end of the file. A heading inside a fenced
+			// code block that belongs to the entry (wording it quotes, say)
+			// does not end it: only a heading outside any fence does.
+			inEntryFence := false
 			for j := i + 1; j < len(lines); j++ {
+				if fenceRe.MatchString(lines[j]) {
+					inEntryFence = !inEntryFence
+					continue
+				}
+				if inEntryFence {
+					continue
+				}
 				if headingRe.MatchString(lines[j]) || anyHeading.MatchString(lines[j]) {
 					end = j
 					break

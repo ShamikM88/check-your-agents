@@ -55,7 +55,9 @@ where TYPE is one of `CLAIM`, `RELEASE`, `STATUS`, `OUTCOME`, `CHECK`,
 blocks too, so the examples in `docs/protocol.md` are checked as entries.
 Fields are lines of the form `- **Label:** value`; unknown labels are
 ignored, and for duplicate labels the first occurrence wins. An entry inside
-a fenced block ends at the closing fence; otherwise at the next heading.
+a fenced block ends at the closing fence; otherwise at the next heading
+outside any fenced block. A heading inside a fenced block that belongs to the
+entry (wording the entry quotes, say) does not end it.
 
 Per rule:
 
