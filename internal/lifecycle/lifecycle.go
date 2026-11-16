@@ -209,6 +209,13 @@ func computeCheckVerdicts(kept []indexed) (map[string]map[string]string, []strin
 				problems = append(problems, fmt.Sprintf("check %s: its verdict is not in a recognised form (assertion N [of <entry ID>] supported|contradicted, a bare supported|contradicted, or carried forward: <reason>)", id))
 				continue
 			}
+			// A bare verdict is the whole verdict, not a prefix: a mention of
+			// an assertion after it is a clause that is not in a recognised
+			// form, and must not be accepted behind the bare word.
+			if assertionWordRe.MatchString(v) {
+				problems = append(problems, fmt.Sprintf("check %s: part of its verdict is not in a recognised form (a bare verdict cannot be followed by a clause about an assertion)", id))
+				continue
+			}
 			// A bare verdict speaks for every assertion of the one OUTCOME
 			// the CHECK cites, as a carry-forward does.
 			cited := citedOutcomes()
