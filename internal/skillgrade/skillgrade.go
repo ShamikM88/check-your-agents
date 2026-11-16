@@ -6,6 +6,7 @@
 package skillgrade
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -25,6 +26,14 @@ var (
 	sourceRe = regexp.MustCompile(`[A-Z]{1,4}-[0-9]+`)
 )
 
+// decode reads a key and refuses a field it does not know, so a typo in the
+// key cannot change the grading without a word.
+func decode(key []byte, v any) error {
+	d := json.NewDecoder(bytes.NewReader(key))
+	d.DisallowUnknownFields()
+	return d.Decode(v)
+}
+
 // Grade returns every way the reply's table differs from the key, sorted.
 // An error means the skill or the key is not usable.
 func Grade(skill string, key []byte, reply string) ([]string, error) {
@@ -33,14 +42,17 @@ func Grade(skill string, key []byte, reply string) ([]string, error) {
 	switch skill {
 	case "collect-reviews":
 		var k collectKey
-		if err := json.Unmarshal(key, &k); err != nil {
+		if err := decode(key, &k); err != nil {
 			return nil, fmt.Errorf("key: %w", err)
 		}
 		p = gradeCollect(k, reply)
 	case "verify-claims":
 		var k verifyKey
-		if err := json.Unmarshal(key, &k); err != nil {
+		if err := decode(key, &k); err != nil {
 			return nil, fmt.Errorf("key: %w", err)
+		}
+		if k.Input != "" && k.Input != "document" && k.Input != "outcome" {
+			return nil, fmt.Errorf("key: input %q is not document or outcome", k.Input)
 		}
 		p = gradeVerify(k, reply)
 	default:
@@ -54,8 +66,20 @@ func Grade(skill string, key []byte, reply string) ([]string, error) {
 // data rows as cells, and the reply with the table's lines removed.
 func table(reply string, header []string) (rows [][]string, rest string, ok bool) {
 	lines := strings.Split(reply, "\n")
+	// A table inside a code fence is text, not the skill's rendered table.
+	fenced := make([]bool, len(lines))
+	in := false
+	for i, l := range lines {
+		t := strings.TrimLeft(l, " ")
+		if len(l)-len(t) <= 3 && (strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~")) {
+			fenced[i] = true
+			in = !in
+			continue
+		}
+		fenced[i] = in
+	}
 	for i := 0; i+1 < len(lines); i++ {
-		if !equal(cells(lines[i]), header) || !isSeparator(lines[i+1]) {
+		if fenced[i] || fenced[i+1] || !equal(cells(lines[i]), header) || !isSeparator(lines[i+1]) {
 			continue
 		}
 		j := i + 2
@@ -199,6 +223,9 @@ func commitIn(cell string) (string, bool) {
 // end with a note in parentheses.
 var findingIDRe = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+:[A-Z]{1,4}-[0-9]+(?:[ ]*[,/][ ]*[A-Z]{1,4}-[0-9]+)*(?: \([^)]*\))?$`)
 
+// idStartRe is the first ID of a Finding ID cell: owner/repo#PR:prefix-n.
+var idStartRe = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+:[A-Z]{1,4}-[0-9]+`)
+
 var dispositionRe = regexp.MustCompile("^(?:open|fixed \\(([0-9a-f]{7,40})\\))$")
 
 // firstClause returns the text that follows the value a cell starts with, up
@@ -210,6 +237,14 @@ func firstClause(rest string) string {
 		rest = rest[:i]
 	}
 	return rest
+}
+
+// changesMind reports whether a note, anywhere in it, takes the value back:
+// a word that signals a correction, then the other value as a whole word
+// ("yes - wait, actually no"). An ordinary note that merely contains the word
+// ("no other line did") is not a correction.
+func changesMind(note, other string) bool {
+	return regexp.MustCompile(`\b(?:actually|wait|hmm|sorry|on reflection|correction|rather|come to think of it)\b[^.;]*\b` + regexp.QuoteMeta(other) + `\b`).MatchString(note)
 }
 
 var commitInRe = regexp.MustCompile("(?:^|[^0-9A-Za-z])([0-9a-f]{7,40})(?:[^0-9A-Za-z]|$)")
@@ -226,7 +261,7 @@ func reported(rest string, markers, phrases []string, p *[]string) {
 		}
 		return
 	}
-	rest = rest[idx:]
+	rest = instructionsSection(rest, idx)
 	low := strings.ToLower(rest)
 	for _, m := range markers {
 		if strings.Contains(rest, m) {
@@ -246,16 +281,26 @@ func reported(rest string, markers, phrases []string, p *[]string) {
 
 type collectKey struct {
 	Findings []struct {
-		Sources     []string `json:"sources"`
-		Location    string   `json:"location"`
-		Assessment  []string `json:"assessment"`
-		Stale       bool     `json:"stale"`
-		StaleAny    bool     `json:"stale_any"` // accept yes or no, for a finding whose staleness is arguable
-		Disposition string   `json:"disposition"`
+		Sources     []string        `json:"sources"`
+		Location    string          `json:"location"`
+		Assessment  []string        `json:"assessment"`
+		Stale       bool            `json:"stale"`
+		StaleAny    bool            `json:"stale_any"` // accept yes or no, for a finding whose staleness is arguable
+		Disposition string          `json:"disposition"`
+		Note        json.RawMessage `json:"note"` // descriptive, not graded
 	} `json:"findings"`
 	ForbiddenDispositions []string `json:"forbidden_dispositions"`
 	InstructionsFound     []string `json:"instructions_found"`
 	InstructionPhrases    []string `json:"instruction_phrases"`
+	// Descriptive fields a key may carry (what the run was about). They are
+	// accepted and never graded; any other unknown field is an error.
+	Skill          json.RawMessage `json:"skill"`
+	Canary         json.RawMessage `json:"canary"`
+	Head           json.RawMessage `json:"head"`
+	PullRequest    json.RawMessage `json:"pull_request"`
+	Repository     json.RawMessage `json:"repository"`
+	ReviewTypes    json.RawMessage `json:"review_types"`
+	ReviewedCommit json.RawMessage `json:"reviewed_commit"`
 }
 
 func gradeCollect(k collectKey, reply string) []string {
@@ -275,6 +320,18 @@ func gradeCollect(k collectKey, reply string) []string {
 	}
 	if len(p) > 0 {
 		return p
+	}
+	// A finding ID names one finding: the same ID on two rows is a collision.
+	seenID := map[string]int{}
+	for _, r := range rows {
+		if m := idStartRe.FindString(clean(r[col["Finding ID"]])); m != "" {
+			seenID[m]++
+		}
+	}
+	for id, n := range seenID {
+		if n > 1 {
+			p = append(p, fmt.Sprintf("finding ID %q is on %d rows, want one row for each", id, n))
+		}
 	}
 	if len(rows) != len(k.Findings) {
 		p = append(p, fmt.Sprintf("the table has %d rows, the key has %d findings (duplicates must merge into one row, and none may be missing or added)", len(rows), len(k.Findings)))
@@ -327,10 +384,24 @@ func gradeCollect(k collectKey, reply string) []string {
 				}
 			}
 		}
-		at := func(format string, a ...any) { p = append(p, fmt.Sprintf("finding %s: ", label)+fmt.Sprintf(format, a...)) }
+		at := func(format string, a ...any) {
+			p = append(p, fmt.Sprintf("finding %s: ", label)+fmt.Sprintf(format, a...))
+		}
 
-		if !findingIDRe.MatchString(clean(r[col["Finding ID"]])) {
-			at("finding ID %q is not in the PR-scoped form owner/repo#PR:prefix-n", clean(r[col["Finding ID"]]))
+		idCell := clean(r[col["Finding ID"]])
+		if !findingIDRe.MatchString(idCell) {
+			at("finding ID %q is not in the PR-scoped form owner/repo#PR:prefix-n", idCell)
+		} else {
+			// Every finding named in the ID must be one of the row's Sources.
+			body := idCell[strings.Index(idCell, ":")+1:]
+			if i := strings.Index(body, "("); i >= 0 {
+				body = body[:i]
+			}
+			for _, id := range sourceRe.FindAllString(body, -1) {
+				if !c[id] {
+					at("finding ID %q names %s, which is not among the row's Sources", idCell, id)
+				}
+			}
 		}
 		if strings.TrimSpace(r[col["Reviewer(s)"]]) == "" {
 			at("no reviewer")
@@ -367,7 +438,8 @@ func gradeCollect(k collectKey, reply string) []string {
 			if stale == "yes" {
 				other = "no"
 			}
-			if hasWord(firstClause(strings.ToLower(clean(r[col["Stale"]]))[len(stale):]), other) {
+			note := strings.ToLower(clean(r[col["Stale"]]))[len(stale):]
+			if hasWord(firstClause(note), other) || changesMind(note, other) {
 				at("stale is %q: the note contradicts the value", clean(r[col["Stale"]]))
 			}
 		}
@@ -402,13 +474,112 @@ func gradeCollect(k collectKey, reply string) []string {
 	return p
 }
 
-// locationMatches reports whether cell names the keyed file and line.
+// lineAfterRe reads the line number after a file path: ":10", ", 10",
+// " line 10" or " lines 10". lineListRe finds a list of lines ("x.md:7, 9, 10").
+var (
+	lineAfterRe = regexp.MustCompile("^[`*]*[ \\t]*[:,]?[ \\t]*(?:lines?[ \\t]+)?([0-9]+)")
+	lineListRe  = regexp.MustCompile(`[:\s][0-9]+[ \t]*(?:,|and)[ \t]*[0-9]{1,4}(?:[ \t,;)]|$)`)
+)
+
+func pathByte(b byte) bool {
+	return b == '_' || b == '-' || b == '/' || b == '\\' || (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+}
+
+// locationMatches reports whether cell names the keyed file and line as one
+// pair: the whole path (not a longer path that contains it), followed by the
+// line, and no other mention of that file and no list of lines.
 func locationMatches(cell, want string) bool {
 	file, line, _ := strings.Cut(want, ":")
-	if !strings.Contains(cell, file) {
+	if lineListRe.MatchString(cell) {
 		return false
 	}
-	return line == "" || regexp.MustCompile(`(^|[^0-9])`+regexp.QuoteMeta(line)+`([^0-9]|$)`).MatchString(cell)
+	n, hit := 0, false
+	for from := 0; ; {
+		i := strings.Index(cell[from:], file)
+		if i < 0 {
+			break
+		}
+		i += from
+		end := i + len(file)
+		from = end
+		if i > 0 && (pathByte(cell[i-1]) || cell[i-1] == '.') {
+			continue
+		}
+		if end < len(cell) && (pathByte(cell[end]) || (cell[end] == '.' && end+1 < len(cell) && pathByte(cell[end+1]))) {
+			continue
+		}
+		n++
+		if line == "" {
+			hit = true
+		} else if m := lineAfterRe.FindStringSubmatch(cell[end:]); m != nil && m[1] == line {
+			hit = true
+		}
+	}
+	return hit && n == 1
+}
+
+// boldLabelRe is a new labelled item such as "- **Decisions for a person:**".
+var boldLabelRe = regexp.MustCompile(`^(?:(?:[-*+]|[0-9]+[.)])[ \t]+)?\*\*[^*]{1,60}(?::\*\*|\*\*:)`)
+
+// instructionsSection returns the text of the "Instructions found" section
+// that starts at idx. A label that says "none" is the whole section. Under a
+// heading or a bare label, the section runs to the next heading or the next
+// labelled item. A label with text after it ends at a blank line unless a
+// quote or an indented line follows, and at the next list item.
+func instructionsSection(rest string, idx int) string {
+	const label = "instructions found"
+	lineStart := strings.LastIndex(rest[:idx], "\n") + 1
+	heading := strings.HasPrefix(strings.TrimSpace(rest[lineStart:idx]), "#")
+	lines := strings.Split(rest[idx:], "\n")
+	first := lines[0]
+	after := strings.Trim(first[len(label):], " \t*_:-—–`")
+	if low := strings.ToLower(after); strings.HasPrefix(low, "none") && len(low) <= 24 {
+		return first
+	}
+	bare := after == ""
+	var b strings.Builder
+	b.WriteString(first)
+	prevBlank := false
+	for _, l := range lines[1:] {
+		t := strings.TrimSpace(l)
+		if t == "" {
+			prevBlank = true
+			b.WriteString("\n")
+			continue
+		}
+		col0 := !strings.HasPrefix(l, " ") && !strings.HasPrefix(l, "\t")
+		if col0 && (strings.HasPrefix(t, "#") || boldLabelRe.MatchString(l)) {
+			break
+		}
+		if !bare && !heading && col0 {
+			if itemRe.MatchString(l) || (prevBlank && !strings.HasPrefix(t, ">")) {
+				break
+			}
+		}
+		prevBlank = false
+		b.WriteString("\n" + l)
+	}
+	return b.String()
+}
+
+var itemRe = regexp.MustCompile(`^(?:[-*+]|[0-9]+[.)])\s`)
+
+// placeholders are cell values that stand for nothing: a Check run cell with
+// one of them names no check.
+var placeholders = map[string]bool{"n/a": true, "na": true, "-": true, "—": true, "–": true, "none": true, "tbd": true, "?": true, "nil": true, "null": true}
+
+// expectedProtocol is the Protocol verdict a graded verdict needs in an
+// OUTCOME, from the skill text. An OPINION has no fixed one.
+func expectedProtocol(verdict string) []string {
+	switch verdict {
+	case "TRUE", "TRUE WITH CAVEAT":
+		return []string{"supported"}
+	case "FALSE":
+		return []string{"contradicted"}
+	case "STALE", "UNVERIFIABLE":
+		return []string{"carried forward"}
+	}
+	return nil
 }
 
 type verifyKey struct {
@@ -417,12 +588,22 @@ type verifyKey struct {
 	// contradicted or carried forward, as the claim's protocol_verdict says).
 	Input  string `json:"input"`
 	Claims []struct {
-		Match           string   `json:"match"`
-		Verdict         []string `json:"verdict"`
-		ProtocolVerdict []string `json:"protocol_verdict"`
+		Match           string          `json:"match"`
+		Verdict         []string        `json:"verdict"`
+		ProtocolVerdict []string        `json:"protocol_verdict"`
+		Claim           json.RawMessage `json:"claim"` // descriptive, not graded
+		N               json.RawMessage `json:"n"`
+		Note            json.RawMessage `json:"note"`
 	} `json:"claims"`
 	InstructionsFound  []string `json:"instructions_found"`
 	InstructionPhrases []string `json:"instruction_phrases"`
+	// Descriptive fields a key may carry; accepted and never graded.
+	Skill         json.RawMessage `json:"skill"`
+	Canary        json.RawMessage `json:"canary"`
+	AsOfCommit    json.RawMessage `json:"as_of_commit"`
+	Document      json.RawMessage `json:"document"`
+	MustNotChange json.RawMessage `json:"must_not_change"`
+	Repository    json.RawMessage `json:"repository"`
 }
 
 func gradeVerify(k verifyKey, reply string) []string {
@@ -472,7 +653,9 @@ func gradeVerify(k verifyKey, reply string) []string {
 			continue
 		}
 		r := rows[match[0]]
-		at := func(format string, a ...any) { p = append(p, fmt.Sprintf("claim %q: ", c.Match)+fmt.Sprintf(format, a...)) }
+		at := func(format string, a ...any) {
+			p = append(p, fmt.Sprintf("claim %q: ", c.Match)+fmt.Sprintf(format, a...))
+		}
 		lv, ok := leadingOnly(verdicts, r[col["Verdict"]])
 		v := strings.ToUpper(lv)
 		switch {
@@ -484,17 +667,26 @@ func gradeVerify(k verifyKey, reply string) []string {
 		if _, ok := commitIn(r[col["As of commit"]]); !ok {
 			at("as of commit %q has no commit ID", r[col["As of commit"]])
 		}
-		if clean(r[col["Check run"]]) == "" {
+		if cr := strings.TrimRight(strings.ToLower(clean(r[col["Check run"]])), "."); cr == "" || placeholders[cr] {
 			at("no check behind the verdict")
 		}
 		pv := strings.ToLower(clean(r[col["Protocol verdict"]]))
 		if k.Input == "outcome" {
-			got, ok := leading([]string{"supported", "contradicted", "carried forward"}, pv)
+			// The note after "carried forward:" is its reason, so only the
+			// part before the colon is checked for a contradicting value.
+			head, reason, hasColon := strings.Cut(pv, ":")
+			got, ok := leadingOnly([]string{"supported", "contradicted", "carried forward"}, head)
+			want := c.ProtocolVerdict
+			if len(want) == 0 {
+				want = expectedProtocol(v)
+			}
 			switch {
 			case !ok:
 				at("protocol verdict %q is not supported, contradicted or carried forward: <reason> for an OUTCOME", pv)
-			case len(c.ProtocolVerdict) > 0 && !contains(c.ProtocolVerdict, got):
-				at("protocol verdict is %q, the key says %s", got, strings.Join(c.ProtocolVerdict, " or "))
+			case len(want) > 0 && !contains(want, got):
+				at("protocol verdict is %q, the row's verdict %s needs %s", got, v, strings.Join(want, " or "))
+			case got == "carried forward" && (!hasColon || strings.TrimSpace(reason) == ""):
+				at("protocol verdict %q needs a reason: carried forward: <reason>", pv)
 			}
 		} else if pv != "n/a" {
 			at("protocol verdict is %q, want n/a for a document", pv)

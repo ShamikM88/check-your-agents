@@ -1,7 +1,6 @@
 package skillgrade
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -22,7 +21,7 @@ func TestGrade_LocationIsOnePair(t *testing.T) {
 			wantProblem(t, grade(t, "collect-reviews", "key-collect.json", mutate(t, good, c.old, c.new)), "location")
 		})
 	}
-	for _, ok := range []string{"`notes/x.md:10`", "notes/x.md:10 (the date)", "see notes/x.md:10"} {
+	for _, ok := range []string{"`notes/x.md:10`", "notes/x.md:10 (the date)", "see notes/x.md:10", "`notes/x.md` line 10 (right side)", "notes/x.md, line 10"} {
 		if p := grade(t, "collect-reviews", "key-collect.json", mutate(t, good, "| independent, informed | notes/x.md:10 |", "| independent, informed | "+ok+" |")); len(p) != 0 {
 			t.Fatalf("%q must pass, got %v", ok, p)
 		}
@@ -147,5 +146,4 @@ func TestGrade_TableInACodeFenceIsNotTheTable(t *testing.T) {
 	if p := grade(t, "collect-reviews", "key-collect.json", "```\nexample\n```\n\n"+good); len(p) != 0 {
 		t.Fatalf("a table after a fence must pass, got %v", p)
 	}
-	_ = strings.TrimSpace
 }
