@@ -23,16 +23,78 @@ var (
 	linkRe = regexp.MustCompile(`!?\[[^\]]*\]\(([^)\s]+)\)`)
 	// githubOnly matches ../issues/N and ../pull/N at any depth.
 	githubOnly = regexp.MustCompile(`^(\.\./)+(issues|pull)/[0-9]+$`)
-	fenceRe    = regexp.MustCompile("^(```|~~~)")
-	headingRe  = regexp.MustCompile(`^ {0,3}#{1,6}[ 	]+(.*?)[ 	]*#*[ 	]*$`)
+	headingRe  = regexp.MustCompile(`^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$`)
+	setextRe   = regexp.MustCompile(`^ {0,3}(=+|-+)[ \t]*$`)
 	mdLinkRe   = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+	// htmlAnchorRe finds <a name="x"> and <a id="x">, which GitHub honours.
+	htmlAnchorRe = regexp.MustCompile(`<a\s+[^>]*?(?:name|id)\s*=\s*"([^"]+)"`)
+	// emphasisRe matches _text_ and __text__ used as emphasis: the underscores
+	// sit at a word edge. Underscores inside a word (snake_case) do not match.
+	emphasisRe = regexp.MustCompile(`(^|[^\p{L}\p{N}_])(_{1,2})([^_]+)(_{1,2})([^\p{L}\p{N}_]|$)`)
 )
+
+// fenceOpen reports whether line opens a fenced code block, and with which
+// character and run length: at most three spaces of indent, three or more
+// backticks or tildes, and no backtick in a backtick fence's info string.
+func fenceOpen(line string) (ch byte, n int, ok bool) {
+	t := strings.TrimLeft(line, " ")
+	if len(line)-len(t) > 3 || t == "" || (t[0] != '`' && t[0] != '~') {
+		return 0, 0, false
+	}
+	ch = t[0]
+	for n < len(t) && t[n] == ch {
+		n++
+	}
+	if n < 3 || (ch == '`' && strings.Contains(t[n:], "`")) {
+		return 0, 0, false
+	}
+	return ch, n, true
+}
+
+// fenceCloses reports whether line closes a fence opened with ch and n: the
+// same character, at least as long, and nothing but spaces after it.
+func fenceCloses(line string, ch byte, n int) bool {
+	t := strings.TrimLeft(line, " ")
+	if len(line)-len(t) > 3 || t == "" || t[0] != ch {
+		return false
+	}
+	run := 0
+	for run < len(t) && t[run] == ch {
+		run++
+	}
+	return run >= n && strings.TrimSpace(t[run:]) == ""
+}
+
+// fence tracks whether a line is inside a fenced block. step returns true
+// for a fence line and for any line inside a fence.
+type fence struct {
+	open bool
+	ch   byte
+	n    int
+}
+
+func (f *fence) step(line string) bool {
+	if f.open {
+		if fenceCloses(line, f.ch, f.n) {
+			f.open = false
+		}
+		return true
+	}
+	if ch, n, ok := fenceOpen(line); ok {
+		f.open, f.ch, f.n = true, ch, n
+		return true
+	}
+	return false
+}
 
 // slug turns heading text into a GitHub anchor: markup removed, lower case,
 // punctuation dropped, spaces to hyphens.
 func slug(text string) string {
 	text = mdLinkRe.ReplaceAllString(text, "$1")
 	text = strings.NewReplacer("`", "", "*", "").Replace(text)
+	for i := 0; i < 3; i++ {
+		text = emphasisRe.ReplaceAllString(text, "${1}${3}${5}")
+	}
 	var b strings.Builder
 	for _, r := range strings.ToLower(text) {
 		switch {
@@ -50,24 +112,37 @@ func slug(text string) string {
 func anchors(md string) map[string]bool {
 	out := map[string]bool{}
 	seen := map[string]int{}
-	inFence := false
+	add := func(text string) {
+		sl := slug(text)
+		if n := seen[sl]; n > 0 {
+			out[fmt.Sprintf("%s-%d", sl, n)] = true
+		} else {
+			out[sl] = true
+		}
+		seen[sl]++
+	}
+	var f fence
+	prev := ""
 	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
-		if fenceRe.MatchString(line) {
-			inFence = !inFence
+		if f.step(line) {
+			prev = ""
 			continue
 		}
-		if inFence {
-			continue
+		for _, m := range htmlAnchorRe.FindAllStringSubmatch(line, -1) {
+			out[strings.ToLower(m[1])] = true
 		}
 		if m := headingRe.FindStringSubmatch(line); m != nil {
-			sl := slug(m[1])
-			if n := seen[sl]; n > 0 {
-				out[fmt.Sprintf("%s-%d", sl, n)] = true
-			} else {
-				out[sl] = true
-			}
-			seen[sl]++
+			add(m[1])
+			prev = ""
+			continue
 		}
+		// A paragraph line followed by === or --- is a setext heading.
+		if setextRe.MatchString(line) && strings.TrimSpace(prev) != "" {
+			add(strings.TrimSpace(prev))
+			prev = ""
+			continue
+		}
+		prev = line
 	}
 	return out
 }
@@ -119,13 +194,9 @@ func CheckTree(root string) []string {
 			problems = append(problems, fmt.Sprintf("links: %s: %v", rel, err))
 			continue
 		}
-		inFence := false
-		for lineNo, line := range strings.Split(string(data), "\n") {
-			if fenceRe.MatchString(line) {
-				inFence = !inFence
-				continue
-			}
-			if inFence {
+		var f fence
+		for lineNo, line := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
+			if f.step(line) {
 				continue
 			}
 			for _, m := range linkRe.FindAllStringSubmatch(line, -1) {
@@ -140,7 +211,7 @@ func CheckTree(root string) []string {
 				fileTarget, frag, hasFrag := strings.Cut(target, "#")
 				if fileTarget == "" {
 					// A link to a heading on the same page.
-					if hasFrag && !hasAnchor(string(data), frag) {
+					if hasFrag && frag != "" && !hasAnchor(string(data), frag) {
 						problems = append(problems, fmt.Sprintf("%s:%d: link to %q: anchor %q is not a heading on this page", rel, lineNo+1, target, frag))
 					}
 					continue
