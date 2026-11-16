@@ -1,6 +1,7 @@
 package skillgrade
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -153,4 +154,28 @@ func TestGrade_ToleratesDecoratedCells(t *testing.T) {
 	t.Run("a verdict word is matched whole", func(t *testing.T) {
 		wantProblem(t, grade(t, "verify-claims", "key-verify.json", mutate(t, v, "| 398ff94 | TRUE |", "| 398ff94 | TRUEISH |")), "verdict")
 	})
+}
+
+// A key may accept either stale flag for a finding whose staleness is
+// arguable ("stale_any": true). The cell must still be yes or no.
+func TestGrade_StaleAny(t *testing.T) {
+	var k map[string]any
+	if err := json.Unmarshal([]byte(read(t, "key-collect.json")), &k); err != nil {
+		t.Fatal(err)
+	}
+	k["findings"].([]any)[0].(map[string]any)["stale_any"] = true
+	kb, err := json.Marshal(k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := string(kb)
+	good := read(t, "reply-collect-good.md")
+	for _, cell := range []string{"no", "yes"} {
+		p, err := Grade("collect-reviews", []byte(key), strings.Replace(good, "| 19c798d | no | Medium | 2027-02-30", "| 19c798d | "+cell+" | Medium | 2027-02-30", 1))
+		if err != nil || len(p) != 0 {
+			t.Fatalf("stale_any must accept %q, got %v, %v", cell, p, err)
+		}
+	}
+	p, _ := Grade("collect-reviews", []byte(key), strings.Replace(good, "| 19c798d | no | Medium | 2027-02-30", "| 19c798d | perhaps | Medium | 2027-02-30", 1))
+	wantProblem(t, p, "stale")
 }
