@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
 )
@@ -30,7 +31,9 @@ const (
 )
 
 var (
-	dateRe   = regexp.MustCompile(`(?m)^Date: [0-9]{4}-[0-9]{2}-[0-9]{2}\s*$`)
+	dateRe   = regexp.MustCompile(`(?m)^Date: ([0-9]{4}-[0-9]{2}-[0-9]{2})\s*$`)
+	// codeSpanRe finds an inline code span.
+	codeSpanRe = regexp.MustCompile("`[^`]*`")
 	rowRe    = regexp.MustCompile(`(?m)^\| (https?://\S+) \| ([^|]*?) \|`)
 	statusOK = regexp.MustCompile(`^[23][0-9]{2}$`)
 )
@@ -116,7 +119,12 @@ func outsideFences(text string) string {
 				continue
 			}
 		}
-		out = append(out, line)
+		// An indented code block (four spaces or a tab) is not a rendered
+		// link, and neither is an inline code span.
+		if strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t") {
+			continue
+		}
+		out = append(out, codeSpanRe.ReplaceAllString(line, ""))
 	}
 	return strings.Join(out, "\n")
 }
@@ -164,8 +172,10 @@ func linkReport(root string) []string {
 		return []string{ReportPath + ": the committed outside-link report is missing or empty; run `go run ./cmd/cya-check outside-links " + ReportPath + "`"}
 	}
 	var p []string
-	if !dateRe.MatchString(text) {
+	if m := dateRe.FindStringSubmatch(text); m == nil {
 		p = append(p, ReportPath+": the report is not dated (a line `Date: YYYY-MM-DD`)")
+	} else if _, err := time.Parse("2006-01-02", m[1]); err != nil {
+		p = append(p, ReportPath+": the report is not dated with a real calendar date (`Date: "+m[1]+"`)")
 	}
 	// Every row counts, so a duplicate or an old row cannot hide a dead link.
 	status := map[string]string{}

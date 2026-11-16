@@ -426,14 +426,15 @@ repository (R6, #10). It never uses the network. It fails when:
 - the first paragraph of `README.md` is not exactly the definition sentence
   (it may wrap over lines), the next non-blank line is not the tagline, or the
   page has no link to `docs/security.md` in its text (a link shown only inside
-  a fenced code block does not count);
+  a fenced code block, an indented code block or an inline code span does not
+  count);
 - `LICENSE` is not the scaffold commit's MIT text. It is compared by SHA-256
   with line endings converted to LF, so the text must be identical and a
   Windows checkout, which Git converts to CRLF, passes. This is text identity,
   not a byte comparison of the working copy;
 - `docs/link-report.md`, the committed report that
   `cya-check outside-links docs/link-report.md` writes, is missing, is not
-  dated, lacks a row for an outside link found in `README.md`, `docs/` or
+  dated with a real calendar date (`Date: YYYY-MM-DD`), lacks a row for an outside link found in `README.md`, `docs/` or
   `skills/`, lists a URL twice, or has any row, even one for a link no longer in
   the pages, with a status other than 2xx or 3xx. The one exception is a short
   list of pages that refuse automated fetches (a Perplexity help-centre page),
