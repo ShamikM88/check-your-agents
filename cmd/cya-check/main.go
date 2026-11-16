@@ -20,6 +20,7 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
 	"github.com/ShamikM88/check-your-agents/internal/repostate"
 	"github.com/ShamikM88/check-your-agents/internal/results"
+	"github.com/ShamikM88/check-your-agents/internal/unchanged"
 	"github.com/ShamikM88/check-your-agents/internal/scan"
 	"github.com/ShamikM88/check-your-agents/internal/skilldocs"
 	"github.com/ShamikM88/check-your-agents/internal/skillfmt"
@@ -54,6 +55,8 @@ func main() {
 		problems, err = runScan(os.Args[2:])
 	case "repostate":
 		problems, err = runRepostate(os.Args[2:])
+	case "unchanged":
+		problems, err = runUnchanged(os.Args[2:])
 	case "canary":
 		problems, err = runCanary(os.Args[2:])
 	case "skilldocs":
@@ -95,6 +98,8 @@ subcommands:
   scan [root]
   repostate snapshot <owner/repo> <out.json>
   repostate diff <a.json> <b.json> [--allow-comments-on N] [--json out.json]
+  unchanged snapshot <owner/repo> <out.json>
+  unchanged check <ledger.md> <comments.json>
   canary <report-file> <expected.json> --diff <diff.json>
   outside-links <out.md>
   skilldocs [root]
@@ -461,6 +466,40 @@ func runRepostate(args []string) ([]string, error) {
 		return report.Lines(), nil
 	default:
 		return nil, fmt.Errorf("unknown repostate subcommand %q", args[0])
+	}
+}
+
+func runUnchanged(args []string) ([]string, error) {
+	if len(args) < 1 {
+		return nil, fmt.Errorf("usage: cya-check unchanged snapshot <owner/repo> <out.json> | unchanged check <ledger.md> <comments.json>")
+	}
+	switch args[0] {
+	case "snapshot":
+		// Uses the network by design, like repostate snapshot; never
+		// run in CI.
+		if len(args) != 3 {
+			return nil, fmt.Errorf("usage: cya-check unchanged snapshot <owner/repo> <out.json>")
+		}
+		s, err := unchanged.SnapshotViaGh(args[1])
+		if err != nil {
+			return nil, err
+		}
+		data, err := json.MarshalIndent(s, "", "  ")
+		if err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(args[2], append(data, '\n'), 0o644); err != nil {
+			return nil, err
+		}
+		fmt.Printf("snapshot written to %s\n", args[2])
+		return nil, nil
+	case "check":
+		if len(args) != 3 {
+			return nil, fmt.Errorf("usage: cya-check unchanged check <ledger.md> <comments.json>")
+		}
+		return unchanged.CheckFile(args[1], args[2])
+	default:
+		return nil, fmt.Errorf("unknown unchanged subcommand %q", args[0])
 	}
 }
 
