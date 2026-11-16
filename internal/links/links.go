@@ -31,8 +31,11 @@ var (
 	// emphasisRe matches _text_ and __text__ used as emphasis: the underscores
 	// sit at a word edge. Underscores inside a word (snake_case) do not match.
 	emphasisRe = regexp.MustCompile(`(^|[^\p{L}\p{N}_])(_{1,3})([^_]+)(_{1,3})([^\p{L}\p{N}_]|$)`)
-	// codeSpanRe finds an inline code span.
-	codeSpanRe = regexp.MustCompile("`[^`]*`")
+	// htmlCommentRe finds an HTML comment on one line.
+	htmlCommentRe = regexp.MustCompile(`<!--.*?-->`)
+	// containerRe matches the prefix a block quote or a list item puts before
+	// a heading: any number of > markers, then at most one list marker.
+	containerRe = regexp.MustCompile(`^(?: {0,3}>[ ]?)*[ ]*(?:(?:[-*+]|[0-9]{1,9}[.)])[ ]+)?`)
 )
 
 // fenceOpen reports whether line opens a fenced code block, and with which
@@ -89,6 +92,49 @@ func (f *fence) step(line string) bool {
 	return false
 }
 
+// stripCodeSpans removes inline code spans from a line. A span opens with a
+// run of backticks and closes at the next run of the same length, so a
+// double-backtick span can hold a single backtick. An unclosed run stays.
+func stripCodeSpans(line string) string {
+	var b strings.Builder
+	for i := 0; i < len(line); {
+		if line[i] != '`' {
+			b.WriteByte(line[i])
+			i++
+			continue
+		}
+		j := i
+		for j < len(line) && line[j] == '`' {
+			j++
+		}
+		n := j - i
+		k := j
+		closed := -1
+		for k < len(line) {
+			if line[k] != '`' {
+				k++
+				continue
+			}
+			m := k
+			for m < len(line) && line[m] == '`' {
+				m++
+			}
+			if m-k == n {
+				closed = m
+				break
+			}
+			k = m
+		}
+		if closed < 0 {
+			b.WriteString(line[i:j])
+			i = j
+			continue
+		}
+		i = closed
+	}
+	return b.String()
+}
+
 // slug turns heading text into a GitHub anchor: markup removed, lower case,
 // punctuation dropped, spaces to hyphens.
 func slug(text string) string {
@@ -133,7 +179,7 @@ func anchors(md string) map[string]bool {
 		// An explicit anchor counts only as HTML: not inside an inline code
 		// span, and not in an indented code block.
 		if !strings.HasPrefix(line, "    ") && !strings.HasPrefix(line, "\t") {
-			for _, m := range htmlAnchorRe.FindAllStringSubmatch(codeSpanRe.ReplaceAllString(line, ""), -1) {
+			for _, m := range htmlAnchorRe.FindAllStringSubmatch(htmlCommentRe.ReplaceAllString(stripCodeSpans(line), ""), -1) {
 				out[strings.ToLower(m[1])] = true
 			}
 		}
@@ -141,7 +187,7 @@ func anchors(md string) map[string]bool {
 			para = nil
 			continue
 		}
-		if m := headingRe.FindStringSubmatch(line); m != nil {
+		if m := headingRe.FindStringSubmatch(containerRe.ReplaceAllString(line, "")); m != nil {
 			add(m[1])
 			para = nil
 			continue
