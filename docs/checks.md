@@ -57,7 +57,11 @@ Fields are lines of the form `- **Label:** value`; unknown labels are
 ignored, and for duplicate labels the first occurrence wins. An entry inside
 a fenced block ends at the closing fence; otherwise at the next heading
 outside any fenced block. A heading inside a fenced block that belongs to the
-entry (wording the entry quotes, say) does not end it.
+entry (wording the entry quotes, say) does not end it. A fence follows the
+Markdown rules: it opens with three or more backticks or tildes, indented at
+most three spaces, and closes only with the same character, at least as long.
+A fence that is never closed is ignored, so it cannot hide the entries after
+it.
 
 Per rule:
 
