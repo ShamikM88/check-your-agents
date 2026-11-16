@@ -18,6 +18,7 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/links"
 	"github.com/ShamikM88/check-your-agents/internal/lifecycle"
 	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
+	"github.com/ShamikM88/check-your-agents/internal/release"
 	"github.com/ShamikM88/check-your-agents/internal/repostate"
 	"github.com/ShamikM88/check-your-agents/internal/results"
 	"github.com/ShamikM88/check-your-agents/internal/unchanged"
@@ -63,6 +64,8 @@ func main() {
 		problems, err = runSkillDocs(os.Args[2:])
 	case "results":
 		problems, err = runResults(os.Args[2:])
+	case "release":
+		problems, err = runRelease(os.Args[2:])
 	case "outside-links":
 		problems, err = runOutsideLinks(os.Args[2:])
 	default:
@@ -104,6 +107,7 @@ subcommands:
   outside-links <out.md>
   skilldocs [root]
   results [file...]
+  release [root]
 `)
 }
 
@@ -188,6 +192,17 @@ func runAll() ([]string, error) {
 		problems = append(problems, p...)
 	} else {
 		fmt.Println("== results: OK")
+	}
+
+	// 5c. Release checks: README opening, LICENSE, the outside-link report.
+	if p := release.Check("."); len(p) > 0 {
+		fmt.Println("== release ==")
+		for _, x := range p {
+			fmt.Println(x)
+		}
+		problems = append(problems, p...)
+	} else {
+		fmt.Println("== release: OK")
 	}
 
 	// 8a. Links.
@@ -650,4 +665,18 @@ func checkResults(files []string, root string) ([]string, error) {
 		}
 	}
 	return problems, nil
+}
+
+// runRelease checks the README opening, the LICENSE and the committed
+// outside-link report for the repository at root (default: the current
+// directory). It never uses the network.
+func runRelease(args []string) ([]string, error) {
+	root := "."
+	if len(args) > 1 {
+		return nil, fmt.Errorf("usage: cya-check release [root]")
+	}
+	if len(args) == 1 {
+		root = args[0]
+	}
+	return release.Check(root), nil
 }

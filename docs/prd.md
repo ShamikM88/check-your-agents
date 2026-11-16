@@ -95,7 +95,7 @@ No outside developer interviews are planned before 0.1. The release tests show t
 |---|---|---|
 | Claude Code | Followed the protocol and posted to the OpenCAM ledger; skills run there | All four |
 | ChatGPT and Codex | Followed the protocol and posted to the OpenCAM ledger. Skills use the same format ([OpenAI docs](https://learn.chatgpt.com/docs/build-skills)); plan limits unconfirmed | Protocol and ledger; skill in Codex |
-| Perplexity | Followed the protocol on OpenCAM. Computer supports skills in the same format ([Perplexity help](https://www.perplexity.ai/help-center/en/articles/2026102602-what-is-a-skill)) | Protocol; skill |
+| Perplexity | Followed the protocol on OpenCAM. Computer supports skills in the same format (Perplexity help center, "What is a skill") | Protocol; skill |
 | Grok | Four entries on OpenCAM. Skill support known only from third-party reports | Protocol |
 | Gemini, Cursor, GitHub Copilot | Read `AGENTS.md` ([agents.md](https://agents.md/)); `SKILL.md` support reported | Not tested in 0.1 |
 

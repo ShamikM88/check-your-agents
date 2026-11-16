@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	definition = "**Check Your Agents is an open-source accountability protocol for multi-agent work.** It is a record."
-	tagline    = "> Your agent says it's done. Here's how to check."
+	testDefinition = "**Check Your Agents is an open-source accountability protocol for multi-agent work.** It is a record."
+	testTagline    = "> Your agent says it's done. Here's how to check."
 )
 
 func repoLicence(t *testing.T) string {
@@ -18,7 +18,7 @@ func repoLicence(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(b)
+	return strings.ReplaceAll(string(b), "\r\n", "\n")
 }
 
 // tree builds a small repository that passes the check, with the given
@@ -26,7 +26,7 @@ func repoLicence(t *testing.T) string {
 func tree(t *testing.T, over map[string]string) string {
 	t.Helper()
 	files := map[string]string{
-		"README.md":           "# Check Your Agents\n\n" + definition + "\n\n" + tagline + "\n\nSee [security](docs/security.md) and [x](https://example.com/a).\n",
+		"README.md":           "# Check Your Agents\n\n" + testDefinition + "\n\n" + testTagline + "\n\nSee [security](docs/security.md) and [x](https://example.com/a).\n",
 		"docs/security.md":    "# Security\n",
 		"LICENSE":             repoLicence(t),
 		"docs/link-report.md": "# Outside-link report\n\nDate: 2026-11-20\n\n| URL | Status | Final URL |\n|---|---|---|\n| https://example.com/a | 200 | https://example.com/a |\n",
@@ -62,9 +62,9 @@ func TestRelease_Passes(t *testing.T) {
 }
 
 func TestRelease_ReadmeOpening(t *testing.T) {
-	mustFail(t, tree(t, map[string]string{"README.md": "# T\n\nSomething else.\n\n" + tagline + "\n\n[s](docs/security.md)\n"}), "first paragraph")
-	mustFail(t, tree(t, map[string]string{"README.md": "# T\n\n" + definition + "\n\n> A different tagline.\n\n[s](docs/security.md)\n"}), "tagline")
-	mustFail(t, tree(t, map[string]string{"README.md": "# T\n\n" + definition + "\n\n" + tagline + "\n"}), "docs/security.md")
+	mustFail(t, tree(t, map[string]string{"README.md": "# T\n\nSomething else.\n\n" + testTagline + "\n\n[s](docs/security.md)\n"}), "first paragraph")
+	mustFail(t, tree(t, map[string]string{"README.md": "# T\n\n" + testDefinition + "\n\n> A different testTagline.\n\n[s](docs/security.md)\n"}), "tagline")
+	mustFail(t, tree(t, map[string]string{"README.md": "# T\n\n" + testDefinition + "\n\n" + testTagline + "\n"}), "docs/security.md")
 }
 
 func TestRelease_LicenceMatchesScaffold(t *testing.T) {
@@ -77,9 +77,8 @@ func TestRelease_LicenceMatchesScaffold(t *testing.T) {
 
 func TestRelease_LinkReport(t *testing.T) {
 	mustFail(t, tree(t, map[string]string{"docs/link-report.md": ""}), "link-report")
-	rep := "# Outside-link report\n\n%s\n\n| URL | Status | Final URL |\n|---|---|---|\n%s"
 	row := "| https://example.com/a | 200 | https://example.com/a |\n"
-	mustFail(t, tree(t, map[string]string{"docs/link-report.md": strings.Replace(rep, "%s", "No date here", 1)[:0] + "# R\n\n| URL | Status | Final URL |\n|---|---|---|\n" + row}), "dated")
+	mustFail(t, tree(t, map[string]string{"docs/link-report.md": "# R\n\n| URL | Status | Final URL |\n|---|---|---|\n" + row}), "dated")
 	mustFail(t, tree(t, map[string]string{"docs/link-report.md": "# R\n\nDate: 2026-11-20\n\n| URL | Status | Final URL |\n|---|---|---|\n"}), "https://example.com/a")
 	mustFail(t, tree(t, map[string]string{"docs/link-report.md": "# R\n\nDate: 2026-11-20\n\n| URL | Status | Final URL |\n|---|---|---|\n| https://example.com/a | 404 | https://example.com/a |\n"}), "dead")
 	mustFail(t, tree(t, map[string]string{"docs/link-report.md": "# R\n\nDate: 2026-11-20\n\n| URL | Status | Final URL |\n|---|---|---|\n| https://example.com/a | error: no such host | |\n"}), "dead")

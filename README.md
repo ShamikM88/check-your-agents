@@ -6,11 +6,19 @@ reports, and what remains for a person to decide.
 
 > Your agent says it's done. Here's how to check.
 
+## What it does
+
+Each claim an agent makes is marked with how well it is backed: reported, evidenced, or independently checked, one mark per assertion. What remains for a person to decide is recorded as a decision by that person, not left implied. It is plain text on a GitHub issue, so it works across tools: an agent that can read and write text can keep it, and you can read it without installing anything.
+
 **Status: 0.1 in progress.** Nothing here is ready to use yet. The core of 0.1 is the protocol, a paste-in block,
 a reference ledger, a ledger skill and a compatibility guide.
 
 ## Where to look
 
+- [Getting started](docs/getting-started.md): your first valid claim in under 15 minutes, with nothing to install.
+- [Security and permissions](docs/security.md): checking is read-only by default, and the only write is a documented
+  ledger entry.
+- [All pages](docs/README.md): an index of everything in `docs/`.
 - [Product requirements](docs/prd.md): what 0.1 is, who it is for, and the protocol (Appendix A, frozen as
   protocol 0.1).
 - [Protocol 0.1](docs/protocol.md): the rules agents follow, with a reader's guide, a template and examples.
@@ -24,8 +32,6 @@ a reference ledger, a ledger skill and a compatibility guide.
 - [Comparison](docs/comparison.md): how MAC and Multi-Agent Ledger compare with 0.1, and what each does better.
 - [Check suite](docs/checks.md): every check `cya-check` runs, its rules, and how to run it.
 - [Agent ledger](../../issues/1): this repository's own ledger, kept under the protocol.
-
-The quick start, skills and security pages will be added under [`docs/`](docs/) as 0.1 is built.
 
 ## Licence
 

@@ -15,7 +15,7 @@ I/O error.
 From the repository root:
 
 ```bash
-go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + words + results + links + scan
+go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + words + results + release + links + scan
 go run ./cmd/cya-check entries <ledger.md>                   # E2-E9, entry shapes
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
 go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outside cites as known IDs
@@ -33,12 +33,13 @@ go run ./cmd/cya-check canary <report.md> <expected.json> --diff <diff.json>
 go run ./cmd/cya-check outside-links <out.md>
 go run ./cmd/cya-check results [file...]                       # agent-run results files (default results/*.json)
 go run ./cmd/cya-check skilldocs                              # docs/skills/<name>.md matches skills/<name>/SKILL.md
+go run ./cmd/cya-check release [root]                          # README opening, LICENSE, committed outside-link report
 ```
 
 `all` runs the repository's own checks: entries on `docs/protocol.md` (the
 examples in the protocol double as a conformance ledger), frozen, skills
 (skipped with a pass when `skills/` is absent), skilldocs (skipped likewise),
-words, results (skipped with a pass when there is no `results/*.json`), links and scan. The scan
+words, results (skipped with a pass when there is no `results/*.json`), release, links and scan. The scan
 reads `git ls-files` (excluding `testdata/`, whose fixtures deliberately carry
 synthetic violations) and allows `*@users.noreply.github.com` addresses.
 
@@ -418,13 +419,30 @@ matching `SKILL.md`.
 Problems are sorted, and the check is skipped with a pass when there is no
 `skills/` folder.
 
+## Check 14: release (`release`)
+
+`go run ./cmd/cya-check release [root]` runs the release checks for the public
+repository (R6, #10). It never uses the network. It fails when:
+- the first paragraph of `README.md` does not start with the definition
+  sentence, the next non-blank line is not the tagline, or the page does not
+  link `docs/security.md`;
+- `LICENSE` is not the scaffold commit's MIT text (compared by SHA-256, line
+  endings normalised, so a Windows checkout passes);
+- `docs/link-report.md`, the committed report that
+  `cya-check outside-links docs/link-report.md` writes, is missing, is not
+  dated, lacks a row for an outside link found in `README.md`, `docs/` or
+  `skills/`, or marks a link dead (a status other than 2xx or 3xx).
+
+The report is a dated observation, not a lasting guarantee. Regenerate it when
+an outside link is added or before a release.
+
 ## CI
 
 `.github/workflows/checks.yml` runs on every pull request and on pushes to
 `main`. The main job runs `go vet ./...`, `go test ./...` and
 `go run ./cmd/cya-check all` on `ubuntu-latest` and `windows-latest`, reading
 `secrets.CYA_DENYLIST` if present. The cross-check job is described under
-Check 4. All actions are pinned to full commit SHAs.
+Check 4. A `secrets` job runs gitleaks 8.30.1 over the full git history (pinned by version and by the published checksum of its archive). All actions are pinned to full commit SHAs.
 
 ## Fixtures
 
