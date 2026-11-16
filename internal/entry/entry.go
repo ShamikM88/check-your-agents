@@ -90,6 +90,75 @@ var knownLabels = map[string]bool{
 	"Source URI": true, "Time": true,
 }
 
+// fenceOpen reports whether line opens a fenced code block, and with which
+// character and run length. A fence is indented at most three spaces, is
+// three or more backticks or tildes, and a backtick fence's info string has
+// no backtick.
+func fenceOpen(line string) (ch byte, n int, ok bool) {
+	t := strings.TrimLeft(line, " ")
+	if len(line)-len(t) > 3 || t == "" || (t[0] != '`' && t[0] != '~') {
+		return 0, 0, false
+	}
+	ch = t[0]
+	for n < len(t) && t[n] == ch {
+		n++
+	}
+	if n < 3 || (ch == '`' && strings.Contains(t[n:], "`")) {
+		return 0, 0, false
+	}
+	return ch, n, true
+}
+
+// fenceCloses reports whether line closes a fence opened with ch and n: the
+// same character, at least as long, indented at most three spaces, and
+// nothing but spaces after it.
+func fenceCloses(line string, ch byte, n int) bool {
+	t := strings.TrimLeft(line, " ")
+	if len(line)-len(t) > 3 || t == "" || t[0] != ch {
+		return false
+	}
+	run := 0
+	for run < len(t) && t[run] == ch {
+		run++
+	}
+	return run >= n && strings.TrimSpace(t[run:]) == ""
+}
+
+// entryEnd returns the line index where the entry that starts at lines[i]
+// ends: the next entry heading or heading of any level, or the end of the
+// file. A heading inside a fenced code block that belongs to the entry
+// (wording it quotes, say) does not end it. A fence that is never closed
+// cannot hide the entries after it, so the search then starts again
+// ignoring fences, as it did before fences were tracked.
+func entryEnd(lines []string, i int) int {
+	var open bool
+	var ch byte
+	var n int
+	for j := i + 1; j < len(lines); j++ {
+		if open {
+			if fenceCloses(lines[j], ch, n) {
+				open = false
+			}
+			continue
+		}
+		if c, k, ok := fenceOpen(lines[j]); ok {
+			open, ch, n = true, c, k
+			continue
+		}
+		if headingRe.MatchString(lines[j]) || anyHeading.MatchString(lines[j]) {
+			return j
+		}
+	}
+	if open {
+		for j := i + 1; j < len(lines); j++ {
+			if headingRe.MatchString(lines[j]) || anyHeading.MatchString(lines[j]) {
+				return j
+			}
+		}
+	}
+	return len(lines)
+}
+
 // Parse returns every entry found in md, in file order.
 func Parse(md string) []Entry {
 	lines := strings.Split(md, "\n")
@@ -124,13 +193,10 @@ func Parse(md string) []Entry {
 			}
 		} else {
 			// The entry ends at the next entry heading, the next heading of
-			// any level, or the end of the file.
-			for j := i + 1; j < len(lines); j++ {
-				if headingRe.MatchString(lines[j]) || anyHeading.MatchString(lines[j]) {
-					end = j
-					break
-				}
-			}
+			// any level, or the end of the file. A heading inside a fenced
+			// code block that belongs to the entry (wording it quotes, say)
+			// does not end it: only a heading outside any fence does.
+			end = entryEnd(lines, i)
 		}
 		entries = append(entries, parseEntry(lines[start:end], start+1))
 		i = end - 1
