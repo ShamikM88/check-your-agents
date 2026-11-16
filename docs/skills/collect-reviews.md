@@ -26,11 +26,13 @@ The `gh api` pattern allows any request method, so that the skill stays read-onl
 
 ## What you get
 
-The reply ends with one table, with a fixed header and column order, so that a script can read it:
+The reply has one findings table, in its final message, with a fixed header and column order so that a script can read it. The table is followed only by two short lists (decisions for a person, and instructions found):
 
 `Finding ID | Reviewer(s) | Sources | Review type | Location | Commit reviewed | Stale | Severity | Finding | Evidence assessment | Reason | Disposition`
 
 The evidence assessment is one of supported, partly supported, contradicted or inconclusive. The disposition is `open`, or `fixed (<commit>)` when a later commit visibly fixes the finding; never `waived` or `rejected`. Below the table, the skill lists the decisions that need a person and any instruction it found in a review.
+
+**How "stale" is read.** The protocol says a finding raised against an older commit is flagged stale and checked again. This skill is narrower: it marks a finding stale only when the code the finding points at has changed since the commit that was reviewed, and it re-checks the finding at the current head either way. The Stale cell is `yes` or `no`, and the reason goes in the Reason cell. This narrowing was chosen by the maintainer (decision recorded on issue #11).
 
 ## Install
 
