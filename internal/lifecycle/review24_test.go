@@ -125,6 +125,27 @@ func TestReview24_CheckVerdicts(t *testing.T) {
 			t.Fatalf("expected a not-recognised problem, got %v", problems)
 		}
 	})
+	t.Run("a malformed clause next to a valid one is reported (CG24-4)", func(t *testing.T) {
+		mixed := mustReplace(t, ledger, "**Verdict:** assertion 2 contradicted:", "**Verdict:** assertion 1 supported; assertion 2 is contradicted:")
+		exp := loadExpected(t, "check-contradiction.expected.json")
+		exp.Checks["CX-20261112T094000Z"] = CheckExpectation{
+			Verdicts: map[string]string{"PX-20261112T093000Z#1": "supported"},
+		}
+		if problems := compareText(mixed, exp); !hasProblem(problems, "recognised form") {
+			t.Fatalf("a malformed clause must not hide behind a valid one, got %v", problems)
+		}
+	})
+	t.Run("two well-formed clauses are both computed", func(t *testing.T) {
+		both := mustReplace(t, ledger, "**Verdict:** assertion 2 contradicted:", "**Verdict:** assertion 1 supported; assertion 2 contradicted:")
+		exp := loadExpected(t, "check-contradiction.expected.json")
+		exp.Checks["CX-20261112T094000Z"] = CheckExpectation{
+			Verdicts:  map[string]string{"PX-20261112T093000Z#1": "supported", "PX-20261112T093000Z#2": "contradicted"},
+			Unchanged: []string{"PX-20261112T093000Z"},
+		}
+		if problems := compareText(both, exp); len(problems) != 0 {
+			t.Fatalf("expected both clauses to match, got %v", problems)
+		}
+	})
 	t.Run("a verdict injected through a Note is not computed", func(t *testing.T) {
 		text := mustReplace(t, ledger, "- **Source URI:** https://github.com/example/app/issues/20#issuecomment-103",
 			"- **Note:** assertion 1 contradicted, assertion 1 of PX-20261112T093000Z contradicted.\n- **Source URI:** https://github.com/example/app/issues/20#issuecomment-103")
