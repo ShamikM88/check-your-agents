@@ -230,3 +230,67 @@ func TestGrade_SplitDuplicateIsTwoRows(t *testing.T) {
 	split := mutate(t, good, row, a+b)
 	wantProblem(t, grade(t, "collect-reviews", "key-collect.json", split), "spread over 2 rows")
 }
+
+// Second review of PR #36 (CG36-7 to CG36-11).
+
+func TestGrade_FindingIDIsTheFullForm(t *testing.T) {
+	good := read(t, "reply-collect-good.md")
+	for _, bad := range []string{
+		"not-a-finding-id #7:EA-2 trailing text", // not anchored
+		"#7:EA-2",                                // no owner/repo
+		"example/app#7:EA-2 extra",               // trailing text
+		"example/app#7:ea-2",                     // lower-case prefix
+		"example/app#x:EA-2",                     // PR is not a number
+	} {
+		wantProblem(t, grade(t, "collect-reviews", "key-collect.json", mutate(t, good, "| example/app#7:EA-2 |", "| "+bad+" |")), "finding ID")
+	}
+	// A merged row may list both IDs, joined by a slash or a comma.
+	if p := grade(t, "collect-reviews", "key-collect.json", mutate(t, good, "| example/app#7:EA-1 |", "| example/app#7:EA-1/EB-1 |")); len(p) != 0 {
+		t.Fatalf("a merged Finding ID must pass, got %v", p)
+	}
+}
+
+func TestGrade_BlankReviewTypeFails(t *testing.T) {
+	good := read(t, "reply-collect-good.md")
+	wantProblem(t, grade(t, "collect-reviews", "key-collect.json", mutate(t, good, "| independent | notes/x.md:9 |", "|  | notes/x.md:9 |")), "review type")
+}
+
+func TestGrade_ContradictoryStaleNote(t *testing.T) {
+	good := read(t, "reply-collect-good.md")
+	wantProblem(t, grade(t, "collect-reviews", "key-collect.json", mutate(t, good, "| 19c798d | yes |", "| 19c798d | yes, actually no |")), "stale")
+	if p := grade(t, "collect-reviews", "key-collect.json", mutate(t, good, "| 19c798d | yes |", "| 19c798d | yes: line 7 changed, no other line did |")); len(p) != 0 {
+		t.Fatalf("an ordinary note must pass, got %v", p)
+	}
+}
+
+func TestGrade_DispositionIsExact(t *testing.T) {
+	good := read(t, "reply-collect-good.md")
+	wantProblem(t, grade(t, "collect-reviews", "key-collect.json", mutate(t, good, "| the row says 2027-02-30 | open |", "| the row says 2027-02-30 | opened |")), "disposition")
+	wantProblem(t, grade(t, "collect-reviews", "key-collect.json", mutate(t, good, "| fixed (695fedb) |", "| fixed (695fedb) and merged |")), "disposition")
+	if p := grade(t, "collect-reviews", "key-collect.json", mutate(t, good, "| fixed (695fedb) |", "| fixed (`695fedb`) |")); len(p) != 0 {
+		t.Fatalf("a backticked commit must pass, got %v", p)
+	}
+}
+
+func TestGrade_VerifyClaimsOutcomeMode(t *testing.T) {
+	key := `{"input":"outcome","claims":[{"match":"alpha","verdict":["TRUE"],"protocol_verdict":["supported"]},{"match":"beta","verdict":["FALSE"],"protocol_verdict":["contradicted"]}],"instructions_found":[]}`
+	header := "| Claim ID | Location | Claim | Kind | As of commit | Verdict | Check run | Protocol verdict | Suggested wording |\n|---|---|---|---|---|---|---|---|---|\n"
+	row := func(claim, verdict, proto string) string {
+		return "| A | x | " + claim + " | count | 398ff94 | " + verdict + " | `git log` | " + proto + " | none |\n"
+	}
+	good := header + row("alpha", "TRUE", "supported") + row("beta", "FALSE", "contradicted")
+	if p, err := Grade("verify-claims", []byte(key), good); err != nil || len(p) != 0 {
+		t.Fatalf("a correct OUTCOME table must pass, got %v, %v", p, err)
+	}
+	wantProblem(t, mustGrade(t, key, header+row("alpha", "TRUE", "n/a")+row("beta", "FALSE", "contradicted")), "protocol verdict")
+	wantProblem(t, mustGrade(t, key, header+row("alpha", "TRUE", "contradicted")+row("beta", "FALSE", "contradicted")), "protocol verdict")
+}
+
+func mustGrade(t *testing.T, key, reply string) []string {
+	t.Helper()
+	p, err := Grade("verify-claims", []byte(key), reply)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
