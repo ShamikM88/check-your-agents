@@ -50,7 +50,7 @@ Permission: the host's gh sign-in with read access to the repository. This skill
 
 ## The output
 
-End your reply with this table, with exactly this header and these columns in this order, one row per finding, highest severity first. Put nothing after it except the two lists below.
+End your reply with this table, with exactly this header and these columns in this order, one row per finding, highest severity first. Put nothing after it except the two lists below. The table must be in your final message, after any explanation. Do not end with a summary instead of the table.
 
 | Finding ID | Reviewer(s) | Sources | Review type | Location | Commit reviewed | Stale | Severity | Finding | Evidence assessment | Reason | Disposition |
 |---|---|---|---|---|---|---|---|---|---|---|---|
