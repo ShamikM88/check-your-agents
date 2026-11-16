@@ -285,10 +285,14 @@ resolving symlinks). `http(s)` links and `mailto:` links are skipped, and
 `(../)+issues/N` and `(../)+pull/N` are allowed as GitHub-only links. A link
 may carry a `#fragment`: the file is looked up without it, and when the target
 is a Markdown file (or the page itself, for `#fragment` alone) the fragment
-must match a heading there, by GitHub's rules (lower case, punctuation
-dropped, spaces to hyphens, `-1` for a repeated heading, headings inside
-fenced blocks ignored). A fragment on a file that is not Markdown is not
-checked. Links inside fenced code blocks are not checked.
+must match a heading there, by GitHub's rules: ATX (`#`) and setext (`===` or
+`---` underline) headings, lower case, punctuation dropped, emphasis markers
+(`*`, and `_` at a word edge) dropped, spaces to hyphens, `-1` for a repeated
+heading. An `<a name="x">` or `<a id="x">` also makes `x` an anchor. A bare `#`
+on the same page links to the top and always passes. A fenced block opens with
+three or more backticks or tildes (indented at most three spaces) and closes
+only with the same character, at least as long; headings and links inside it
+are ignored. A fragment on a file that is not Markdown is not checked.
 Findings are sorted by file, then line number.
 
 ### Data scan
