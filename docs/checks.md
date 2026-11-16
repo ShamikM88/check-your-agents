@@ -442,7 +442,7 @@ an outside link is added or before a release.
 `main`. The main job runs `go vet ./...`, `go test ./...` and
 `go run ./cmd/cya-check all` on `ubuntu-latest` and `windows-latest`, reading
 `secrets.CYA_DENYLIST` if present. The cross-check job is described under
-Check 4. A `secrets` job runs gitleaks 8.30.1 over the full git history (pinned by version and by the published checksum of its archive). All actions are pinned to full commit SHAs.
+Check 4. A `secrets` job runs gitleaks 8.30.1 over the full git history (pinned by version and by the published checksum of its archive). `.gitleaks.toml` keeps the default rules and excludes only `testdata/scan/`, whose fixtures hold deliberately fake tokens for the `scan` check's own tests. All actions are pinned to full commit SHAs.
 
 ## Fixtures
 

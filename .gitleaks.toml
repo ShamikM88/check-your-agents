@@ -1,0 +1,11 @@
+# gitleaks configuration for the full-history scan in CI (see docs/checks.md).
+# The default rules apply. The one exception is the fixtures of the `scan`
+# check: they hold deliberately fake tokens so the check's own tests have
+# something to find. Nothing else is excluded.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Deliberately fake tokens in the scan check's test fixtures"
+paths = ['''^testdata/scan/''']
