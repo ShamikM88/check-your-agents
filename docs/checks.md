@@ -436,7 +436,8 @@ skill's exact header, and fails with one problem per mistake:
   ID and no other finding's, and no row may be missing or added); a row with no
   reviewer, a location that does not name the keyed file and line, a commit
   reviewed that is not a commit ID, a review type other than independent,
-  informed, re-review or not stated, a stale flag different from the key, an
+  informed, re-review or not stated, a stale flag different from the key (a
+  key may mark one finding `stale_any` to accept yes or no), an
   evidence assessment that is not one of the four or not one the key accepts
   (a stale row's assessment is as the key allows), or a disposition that is not
   `open` or `fixed (<commit>)`, that is waived or rejected, or that differs
