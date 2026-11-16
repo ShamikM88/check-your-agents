@@ -62,6 +62,12 @@ var (
 	// ("### TYPE · <task ID> · <actor>") carries "<" markers and is excluded.
 	candidateHeadingRe = regexp.MustCompile(`^### ([A-Z][A-Za-z0-9_-]{1,30}) · (.+) · (.+)$`)
 	anyHeading = regexp.MustCompile(`^#{1,6} `)
+	// commitIDRe matches a value that starts with a commit ID: 7 to 40
+	// hexadecimal characters, followed by the end of the value or anything
+	// that is not a further hexadecimal character or letter or digit. The ID
+	// may be wrapped in one pair of backticks, so a commit ID written as code
+	// passes; an unclosed backtick does not.
+	commitIDRe = regexp.MustCompile("^(?:`[0-9a-fA-F]{7,40}`|[0-9a-fA-F]{7,40})(?:[^0-9A-Za-z]|$)")
 	fieldRe    = regexp.MustCompile(`^- \*\*([^*]+):\*\* ?(.*)$`)
 	entryIDRe  = regexp.MustCompile(`[A-Z]{2}-[0-9]{8}T[0-9]{6}Z`)
 	entryIDFullRe = regexp.MustCompile(`^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$`)
@@ -84,6 +90,75 @@ var knownLabels = map[string]bool{
 	"Original": true, "Corrected": true, "Why": true, "Evidence": true,
 	"Decision": true, "Person": true, "Posted by": true, "Reason": true,
 	"Source URI": true, "Time": true,
+}
+
+// fenceOpen reports whether line opens a fenced code block, and with which
+// character and run length. A fence is indented at most three spaces, is
+// three or more backticks or tildes, and a backtick fence's info string has
+// no backtick.
+func fenceOpen(line string) (ch byte, n int, ok bool) {
+	t := strings.TrimLeft(line, " ")
+	if len(line)-len(t) > 3 || t == "" || (t[0] != '`' && t[0] != '~') {
+		return 0, 0, false
+	}
+	ch = t[0]
+	for n < len(t) && t[n] == ch {
+		n++
+	}
+	if n < 3 || (ch == '`' && strings.Contains(t[n:], "`")) {
+		return 0, 0, false
+	}
+	return ch, n, true
+}
+
+// fenceCloses reports whether line closes a fence opened with ch and n: the
+// same character, at least as long, indented at most three spaces, and
+// nothing but spaces after it.
+func fenceCloses(line string, ch byte, n int) bool {
+	t := strings.TrimLeft(line, " ")
+	if len(line)-len(t) > 3 || t == "" || t[0] != ch {
+		return false
+	}
+	run := 0
+	for run < len(t) && t[run] == ch {
+		run++
+	}
+	return run >= n && strings.TrimSpace(t[run:]) == ""
+}
+
+// entryEnd returns the line index where the entry that starts at lines[i]
+// ends: the next entry heading or heading of any level, or the end of the
+// file. A heading inside a fenced code block that belongs to the entry
+// (wording it quotes, say) does not end it. A fence that is never closed
+// cannot hide the entries after it, so the search then starts again
+// ignoring fences, as it did before fences were tracked.
+func entryEnd(lines []string, i int) int {
+	var open bool
+	var ch byte
+	var n int
+	for j := i + 1; j < len(lines); j++ {
+		if open {
+			if fenceCloses(lines[j], ch, n) {
+				open = false
+			}
+			continue
+		}
+		if c, k, ok := fenceOpen(lines[j]); ok {
+			open, ch, n = true, c, k
+			continue
+		}
+		if headingRe.MatchString(lines[j]) || anyHeading.MatchString(lines[j]) {
+			return j
+		}
+	}
+	if open {
+		for j := i + 1; j < len(lines); j++ {
+			if headingRe.MatchString(lines[j]) || anyHeading.MatchString(lines[j]) {
+				return j
+			}
+		}
+	}
+	return len(lines)
 }
 
 // Parse returns every entry found in md, in file order.
@@ -120,13 +195,10 @@ func Parse(md string) []Entry {
 			}
 		} else {
 			// The entry ends at the next entry heading, the next heading of
-			// any level, or the end of the file.
-			for j := i + 1; j < len(lines); j++ {
-				if headingRe.MatchString(lines[j]) || anyHeading.MatchString(lines[j]) {
-					end = j
-					break
-				}
-			}
+			// any level, or the end of the file. A heading inside a fenced
+			// code block that belongs to the entry (wording it quotes, say)
+			// does not end it: only a heading outside any fence does.
+			end = entryEnd(lines, i)
 		}
 		entries = append(entries, parseEntry(lines[start:end], start+1))
 		i = end - 1
@@ -432,11 +504,19 @@ func Check(md string, opt Options) []string {
 				}
 			}
 		}
+		// A commit field must start with a commit ID; free text may follow.
+		requireCommitID := func(f string) {
+			if v, ok := e.Fields[f]; ok && strings.TrimSpace(v) != "" && !commitIDRe.MatchString(strings.TrimSpace(v)) {
+				at("E6: %s %q does not start with a commit ID (7 to 40 hexadecimal characters)", f, strings.TrimSpace(v))
+			}
+		}
 		switch e.Type {
 		case "CLAIM":
 			requireNonEmpty("Scope", "Base commit")
+			requireCommitID("Base commit")
 		case "OUTCOME":
 			requireNonEmpty("Head commit", "Result")
+			requireCommitID("Head commit")
 			if v, ok := e.Fields["Result"]; ok && !exactEnumValue(v, resultValues) {
 				at("E6: Result %q is not completed, abandoned or handed off", v)
 			}
