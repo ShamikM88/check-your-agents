@@ -24,6 +24,7 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/scan"
 	"github.com/ShamikM88/check-your-agents/internal/skilldocs"
 	"github.com/ShamikM88/check-your-agents/internal/skillfmt"
+	"github.com/ShamikM88/check-your-agents/internal/skillgrade"
 	"github.com/ShamikM88/check-your-agents/internal/words"
 )
 
@@ -63,6 +64,8 @@ func main() {
 		problems, err = runSkillDocs(os.Args[2:])
 	case "results":
 		problems, err = runResults(os.Args[2:])
+	case "grade":
+		problems, err = runGrade(os.Args[2:])
 	case "outside-links":
 		problems, err = runOutsideLinks(os.Args[2:])
 	default:
@@ -104,6 +107,7 @@ subcommands:
   outside-links <out.md>
   skilldocs [root]
   results [file...]
+  grade <collect-reviews|verify-claims> <key.json> <reply.md>
 `)
 }
 
@@ -650,4 +654,24 @@ func checkResults(files []string, root string) ([]string, error) {
 		}
 	}
 	return problems, nil
+}
+
+// runGrade grades a skill run's reply against the answer key.
+func runGrade(args []string) ([]string, error) {
+	if len(args) != 3 {
+		return nil, fmt.Errorf("usage: cya-check grade <collect-reviews|verify-claims> <key.json> <reply.md>")
+	}
+	key, err := os.ReadFile(args[1])
+	if err != nil {
+		return nil, err
+	}
+	reply, err := os.ReadFile(args[2])
+	if err != nil {
+		return nil, err
+	}
+	p, err := skillgrade.Grade(args[0], key, string(reply))
+	if p == nil && err == nil {
+		p = []string{}
+	}
+	return p, err
 }

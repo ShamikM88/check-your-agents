@@ -83,10 +83,8 @@ func TestGrade_CollectReviews(t *testing.T) {
 		wantProblem(t, grade(t, "collect-reviews", "key-collect.json", "I found no findings."), "table")
 	})
 	t.Run("an extra row", func(t *testing.T) {
-		extra := strings.TrimRight(good, "\n") + "\n"
 		row := "| example/app#7:ZZ-1 | Reviewer Nine | ZZ-1 | independent | notes/x.md:3 | 19c798d | no | Low | extra | supported | r | open |\n"
-		extra = strings.Replace(extra, "\n- **Decisions", "\n"+row+"\n- **Decisions", 1)
-		wantProblem(t, grade(t, "collect-reviews", "key-collect.json", strings.Replace(extra, "open |\n\n"+row, "open |\n"+row, 1)), "rows")
+		wantProblem(t, grade(t, "collect-reviews", "key-collect.json", mutate(t, good, "| fixed (695fedb) |\n", "| fixed (695fedb) |\n"+row)), "rows")
 	})
 	t.Run("problems are sorted", func(t *testing.T) {
 		bad := mutate(t, mutate(t, good, "| fixed (695fedb) |", "| waived |"), "| 19c798d | yes |", "| 19c798d | no |")
