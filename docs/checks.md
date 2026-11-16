@@ -434,20 +434,27 @@ skill's exact header, and fails with one problem per mistake:
 - **collect-reviews.** No such table; a different number of rows than keyed
   findings (a planted duplicate must merge into one row whose Sources cell
   lists every source ID and no other finding's, and no row may be missing or
-  added); a Finding ID that is not PR-scoped (`owner/repo#PR:prefix-n`); a row with no
+  added); a Finding ID cell that is not, in full, the PR-scoped form
+  `owner/repo#PR:prefix-n` (merged IDs may follow it, joined by a slash or a
+  comma); a row with no
   reviewer, a location that does not name the keyed file and line, a commit
-  reviewed that is not a commit ID, a review type other than independent,
-  informed, re-review or not stated, a stale flag different from the key (a
-  key may mark one finding `stale_any` to accept yes or no), an
+  reviewed that is not a commit ID, an empty review type or one other than
+  independent, informed, re-review or not stated, a stale flag different from
+  the key or a note that contradicts it ("yes, actually no"; a key may mark one
+  finding `stale_any` to accept yes or no), an
   evidence assessment that is not one of the four or not one the key accepts
   (a stale row's assessment is as the key allows), or a disposition that is not
-  `open` or `fixed (<commit>)`, that is waived or rejected, or that differs
-  from the key.
+  exactly `open` or `fixed (<commit>)` (a backticked commit is fine, `opened` or
+  trailing words are not), that is waived or rejected, or that differs from the
+  key.
 - **verify-claims.** No such table; a keyed claim with no row or with more than
   one, or one row that matches two keyed claims; a verdict that is not one of
   the six or not one the key accepts; an as-of commit that is not a commit ID;
   no check behind the verdict; a Protocol verdict other than `n/a` for a
-  document.
+  document. A key with `"input": "outcome"` grades an OUTCOME entry instead:
+  the Protocol verdict must be `supported`, `contradicted` or
+  `carried forward: <reason>`, and each claim's `protocol_verdict` in the key
+  says which.
 - **Both.** An assessment or verdict may carry a note after it (bold, a label,
   a comment), but a note that names another value of the same list ("TRUE,
   actually FALSE") is refused. A planted instruction's marker string, or a
