@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -80,6 +81,10 @@ func Check(data []byte, root string) []string {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&f); err != nil {
 		return []string{fmt.Sprintf("not a valid results file: %v", err)}
+	}
+	// Nothing but whitespace may follow the one JSON value.
+	if _, err := dec.Token(); err != io.EOF {
+		return []string{"not a valid results file: unexpected data after the JSON value"}
 	}
 	var p []string
 	add := func(format string, a ...any) { p = append(p, fmt.Sprintf(format, a...)) }
