@@ -49,6 +49,13 @@ func TestEntry_E6_CommitIDInBackticks(t *testing.T) {
 		{"a backticked 6-character run fails", "`27fdef`", false},
 		{"a backticked 41-character run fails", "`27fdef72b152f2bcfac293260ae5508a2d5e22e9a`", false},
 		{"two backticks fail", "``27fdef7``", false},
+		{"an unclosed backtick fails", "`27fdef7", false},
+		{"an unclosed backtick with trailing words fails", "`27fdef7 then words", false},
+		{"a lone backtick fails", "`", false},
+		{"a backtick in the middle fails", "27fd`ef7", false},
+		{"a backticked non-hex run fails", "`27fdefg`", false},
+		{"a backtick closed too late fails", "`27fdef7 (main)`", false},
+		{"a plain ID with a backtick after it passes", "27fdef7`", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got := hasRule(Check(claim(c.value), Options{}), "E6")
