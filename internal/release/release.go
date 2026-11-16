@@ -32,9 +32,7 @@ const (
 
 var (
 	dateRe   = regexp.MustCompile(`(?m)^Date: ([0-9]{4}-[0-9]{2}-[0-9]{2})\s*$`)
-	// codeSpanRe finds an inline code span.
-	codeSpanRe = regexp.MustCompile("`[^`]*`")
-	rowRe    = regexp.MustCompile(`(?m)^\| (https?://\S+) \| ([^|]*?) \|`)
+	rowRe    =regexp.MustCompile(`(?m)^\| (https?://\S+) \| ([^|]*?) \|`)
 	statusOK = regexp.MustCompile(`^[23][0-9]{2}$`)
 )
 
@@ -124,9 +122,52 @@ func outsideFences(text string) string {
 		if strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t") {
 			continue
 		}
-		out = append(out, codeSpanRe.ReplaceAllString(line, ""))
+		out = append(out, stripCodeSpans(line))
 	}
 	return strings.Join(out, "\n")
+}
+
+// stripCodeSpans removes inline code spans from a line. A span opens with a
+// run of backticks and closes at the next run of the same length. An unclosed
+// run stays.
+func stripCodeSpans(line string) string {
+	var b strings.Builder
+	for i := 0; i < len(line); {
+		if line[i] != '`' {
+			b.WriteByte(line[i])
+			i++
+			continue
+		}
+		j := i
+		for j < len(line) && line[j] == '`' {
+			j++
+		}
+		n := j - i
+		k := j
+		closed := -1
+		for k < len(line) {
+			if line[k] != '`' {
+				k++
+				continue
+			}
+			m := k
+			for m < len(line) && line[m] == '`' {
+				m++
+			}
+			if m-k == n {
+				closed = m
+				break
+			}
+			k = m
+		}
+		if closed < 0 {
+			b.WriteString(line[i:j])
+			i = j
+			continue
+		}
+		i = closed
+	}
+	return b.String()
 }
 
 // licence checks that LICENSE is the scaffold commit's MIT text.
@@ -179,7 +220,9 @@ func linkReport(root string) []string {
 	}
 	// Every row counts, so a duplicate or an old row cannot hide a dead link.
 	status := map[string]string{}
-	for _, m := range rowRe.FindAllStringSubmatch(text, -1) {
+	// Only the report's own table rows count: a row inside a fenced example
+	// is an example, not a record.
+	for _, m := range rowRe.FindAllStringSubmatch(outsideFences(text), -1) {
 		u, s := m[1], strings.TrimSpace(m[2])
 		if _, dup := status[u]; dup {
 			p = append(p, ReportPath+": "+u+" is listed twice in the report")
