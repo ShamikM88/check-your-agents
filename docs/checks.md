@@ -292,9 +292,11 @@ markers (`*`, and one to three `_` at a word edge) dropped, spaces to hyphens,
 `-1` for a repeated heading. An `<a name="x">` or `<a id="x">` also makes `x` an
 anchor, unless it is inside an inline code span (a run of backticks closes at the
 next run of the same length), an HTML comment or an indented code block. A heading
-inside a block quote or a list item counts (`> ## Title`, `- ## Title`). The
-supported set is exactly these forms; any other way of making an anchor is not
-recognised, and a link to it is reported. A bare `#`
+inside a block quote or a list item counts (`> ## Title`, `- ## Title`), but a
+line indented four spaces or more is code, not a heading, with or without such a
+prefix. The supported set is exactly these forms; any other way of making an
+anchor is not recognised, and a link to it is reported. Known limits: a code span
+or an HTML comment that runs over several lines is not recognised. A bare `#`
 on the same page links to the top and always passes. A fenced block opens with
 three or more backticks or tildes (indented at most three spaces) and closes
 only with the same character, at least as long; headings and links inside it

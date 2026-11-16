@@ -34,8 +34,11 @@ var (
 	// htmlCommentRe finds an HTML comment on one line.
 	htmlCommentRe = regexp.MustCompile(`<!--.*?-->`)
 	// containerRe matches the prefix a block quote or a list item puts before
-	// a heading: any number of > markers, then at most one list marker.
-	containerRe = regexp.MustCompile(`^(?: {0,3}>[ ]?)*[ ]*(?:(?:[-*+]|[0-9]{1,9}[.)])[ ]+)?`)
+	// a heading: one or more block quote markers (> with at most three spaces
+	// before it and one after) or list markers (a bullet or a number, at most
+	// three spaces before it, one to four after). A line with no such prefix
+	// keeps its own indentation, so four spaces still make a code block.
+	containerRe = regexp.MustCompile(`^(?:(?: {0,3}>[ ]?)|(?: {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ ]{1,4}))+`)
 )
 
 // fenceOpen reports whether line opens a fenced code block, and with which
@@ -187,7 +190,11 @@ func anchors(md string) map[string]bool {
 			para = nil
 			continue
 		}
-		if m := headingRe.FindStringSubmatch(containerRe.ReplaceAllString(line, "")); m != nil {
+		content := line
+		if loc := containerRe.FindStringIndex(line); loc != nil {
+			content = line[loc[1]:]
+		}
+		if m := headingRe.FindStringSubmatch(content); m != nil {
 			add(m[1])
 			para = nil
 			continue
