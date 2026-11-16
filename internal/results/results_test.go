@@ -161,3 +161,34 @@ func TestResults_EvidenceSymlinkEscapes(t *testing.T) {
 		t.Fatalf("expected a file inside the repository to pass, got %q", msg)
 	}
 }
+
+// Issue #27: nothing but whitespace may follow the one JSON value.
+func TestResults_TrailingData(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(dir, "valid.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := strings.TrimSpace(string(b))
+	cases := []struct {
+		name  string
+		tail  string
+		valid bool
+	}{
+		{"a final newline", "\n", true},
+		{"trailing blank lines and spaces", "\n\n  \t\n", true},
+		{"a second JSON object", `{"format": 1}`, false},
+		{"trailing text", "garbage", false},
+		{"a stray closing brace", "}", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := Check([]byte(base+c.tail), root)
+			if c.valid && len(p) != 0 {
+				t.Fatalf("expected the file to pass, got %v", p)
+			}
+			if !c.valid && (len(p) != 1 || !strings.Contains(p[0], "after the JSON value")) {
+				t.Fatalf("expected one trailing-data problem, got %v", p)
+			}
+		})
+	}
+}
