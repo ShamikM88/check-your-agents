@@ -1,12 +1,12 @@
 # Security and permissions
 
-**Checking is read-only by default, and the only write is a documented ledger entry.**
+**Checking is read-only by default, and the only write to GitHub is a documented ledger entry.**
 
 This page says what Check Your Agents reads, what it writes and what it never touches. The commands each skill runs are listed on its own page and checked against the skill by `cya-check skilldocs`.
 
 ## The rules
 
-- **Read-only by default.** The companion skills and the checker change nothing on GitHub or in the repository.
+- **Read-only by default.** The companion skills change nothing on GitHub or in the repository, and the checker changes nothing on GitHub. Checks read files and GitHub; the only files the checker writes are the output files a person names (next section).
 - **One explicit write.** The ledger skill posts comments to the configured ledger issue and does nothing else.
 - **No credentials handled.** Skills rely on the host's authenticated GitHub access. They never request, expose, log or store credential values.
 - **Commands are named.** Each skill lists every command it runs.
@@ -21,6 +21,16 @@ This page says what Check Your Agents reads, what it writes and what it never to
 | [`agent-ledger`](skills/agent-ledger.md) | `gh issue view`, `gh issue comment`, `git rev-parse HEAD`, `date -u` | The host's gh sign-in with read and comment access to the ledger issue. It never handles credential values. |
 
 The paste-in block installs nothing and runs nothing: it is text for an agent to follow, and the agent's own tools decide what it can do.
+
+## What the checker writes
+
+The `cya-check` suite is a development tool, not something a user needs. It writes a file only when a person gives it an output path, and writes nothing else:
+
+- `outside-links <out.md>` writes the outside-link report to the path given.
+- `repostate snapshot <owner/repo> <out.json>` and `unchanged snapshot <owner/repo> <out.json>` write a snapshot of GitHub state to the path given.
+- `repostate diff <a.json> <b.json> --json <out.json>` writes its comparison to the path given.
+
+These writes are local files the person asked for. They are not GitHub writes and they are not ledger entries.
 
 ## Reporting a problem
 

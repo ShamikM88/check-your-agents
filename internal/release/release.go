@@ -63,11 +63,13 @@ func readme(root string) []string {
 	for i < len(lines) && (strings.TrimSpace(lines[i]) == "" || strings.HasPrefix(lines[i], "#")) {
 		i++ // skip the title
 	}
-	if i >= len(lines) || !strings.HasPrefix(lines[i], definition) {
-		p = append(p, "README.md: the first paragraph must start with the definition sentence "+definition)
-	}
+	var first []string
 	for i < len(lines) && strings.TrimSpace(lines[i]) != "" {
-		i++ // the rest of the first paragraph
+		first = append(first, strings.TrimSpace(lines[i]))
+		i++
+	}
+	if strings.Join(first, " ") != definition {
+		p = append(p, "README.md: the first paragraph must be exactly the definition sentence "+definition+", with the rest of the introduction in a later paragraph")
 	}
 	for i < len(lines) && strings.TrimSpace(lines[i]) == "" {
 		i++
@@ -75,10 +77,48 @@ func readme(root string) []string {
 	if i >= len(lines) || strings.TrimSpace(lines[i]) != tagline {
 		p = append(p, "README.md: the line after the first paragraph must be the tagline "+tagline)
 	}
-	if !strings.Contains(text, "](docs/security.md)") {
-		p = append(p, "README.md: must link docs/security.md")
+	if !strings.Contains(outsideFences(text), "](docs/security.md)") {
+		p = append(p, "README.md: must link docs/security.md in the text, not only inside a fenced code block")
 	}
 	return p
+}
+
+// outsideFences returns text with every fenced code block removed. A fence
+// opens with three or more backticks or tildes, indented at most three
+// spaces, and closes only with the same character, at least as long.
+func outsideFences(text string) string {
+	var out []string
+	var open bool
+	var ch byte
+	var n int
+	for _, line := range strings.Split(text, "\n") {
+		t := strings.TrimLeft(line, " ")
+		indentOK := len(line)-len(t) <= 3 && t != ""
+		if open {
+			if indentOK && t[0] == ch {
+				run := 0
+				for run < len(t) && t[run] == ch {
+					run++
+				}
+				if run >= n && strings.TrimSpace(t[run:]) == "" {
+					open = false
+				}
+			}
+			continue
+		}
+		if indentOK && (t[0] == '`' || t[0] == '~') {
+			run := 0
+			for run < len(t) && t[run] == t[0] {
+				run++
+			}
+			if run >= 3 && !(t[0] == '`' && strings.Contains(t[run:], "`")) {
+				open, ch, n = true, t[0], run
+				continue
+			}
+		}
+		out = append(out, line)
+	}
+	return strings.Join(out, "\n")
 }
 
 // licence checks that LICENSE is the scaffold commit's MIT text.
@@ -127,18 +167,35 @@ func linkReport(root string) []string {
 	if !dateRe.MatchString(text) {
 		p = append(p, ReportPath+": the report is not dated (a line `Date: YYYY-MM-DD`)")
 	}
+	// Every row counts, so a duplicate or an old row cannot hide a dead link.
 	status := map[string]string{}
 	for _, m := range rowRe.FindAllStringSubmatch(text, -1) {
-		status[m[1]] = strings.TrimSpace(m[2])
-	}
-	for _, u := range outsidelinks.Collect(markdown(root)) {
-		s, ok := status[u]
-		switch {
-		case !ok:
-			p = append(p, ReportPath+": "+u+" is linked from the pages but is not in the report")
-		case !statusOK.MatchString(s):
+		u, s := m[1], strings.TrimSpace(m[2])
+		if _, dup := status[u]; dup {
+			p = append(p, ReportPath+": "+u+" is listed twice in the report")
+		}
+		status[u] = s
+		if !statusOK.MatchString(s) && !blockedToAutomation(u, s) {
 			p = append(p, ReportPath+": "+u+" is dead in the report (status "+s+")")
 		}
 	}
+	for _, u := range outsidelinks.Collect(markdown(root)) {
+		if _, ok := status[u]; !ok {
+			p = append(p, ReportPath+": "+u+" is linked from the pages but is not in the report")
+		}
+	}
 	return p
+}
+
+// blocked lists outside pages that answer an automated fetch with 403 while
+// they open in a browser. Each is accepted at 403 only, never at another
+// failing status. Keep this list short and give each entry its reason.
+var blocked = map[string]string{
+	// The Perplexity help centre refuses automated requests.
+	"https://www.perplexity.ai/help-center/en/articles/2026102602-what-is-a-skill": "403",
+}
+
+func blockedToAutomation(url, status string) bool {
+	want, ok := blocked[url]
+	return ok && status == want
 }

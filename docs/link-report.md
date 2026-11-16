@@ -26,3 +26,4 @@ Date: 2026-11-16
 | https://raw.githubusercontent.com/Blackstonehealth/multi-agent-ledger/a4d3601e1f5bccb8313264b91d1a65dfd3145a04/tools/ledger_check.py | 200 | https://raw.githubusercontent.com/Blackstonehealth/multi-agent-ledger/a4d3601e1f5bccb8313264b91d1a65dfd3145a04/tools/ledger_check.py |
 | https://redreamality.com/blog/coding-agent-done-claims-verification-survey/ | 200 | https://redreamality.com/blog/coding-agent-done-claims-verification-survey/ |
 | https://survey.stackoverflow.co/2026/ai/data | 200 | https://survey.stackoverflow.co/2026/ai/data |
+| https://www.perplexity.ai/help-center/en/articles/2026102602-what-is-a-skill | 403 | https://www.perplexity.ai/help-center/en/articles/2026102602-what-is-a-skill |

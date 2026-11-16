@@ -1,10 +1,11 @@
 # Check Your Agents
 
-**Check Your Agents is an open-source accountability protocol for multi-agent work.** It is a lightweight,
-tool-independent record of what AI agents were asked to do, what they report doing, the evidence behind those
-reports, and what remains for a person to decide.
+**Check Your Agents is an open-source accountability protocol for multi-agent work.**
 
 > Your agent says it's done. Here's how to check.
+
+It is a lightweight, tool-independent record of what AI agents were asked to do, what they report doing, the evidence
+behind those reports, and what remains for a person to decide.
 
 ## What it does
 
