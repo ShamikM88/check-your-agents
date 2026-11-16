@@ -38,7 +38,7 @@ Permission: the host's gh sign-in with read access to the repository. This skill
 2. **Extract findings.** One finding per distinct claim. Keep the reviewer's own ID where there is one; otherwise give `<prefix>-<n>` using the reviewer's prefix (two letters of the product's name if it declared none). The finding ID in your table is scoped to the pull request: `owner/repo#PR:prefix-n`. For each finding record the reviewer, the location (file and line, or the part of the pull request), the commit reviewed, the severity as given (map another scale to High, Medium or Low, and say so), the claim and the suggested fix.
 3. **Review type.** Record each review as independent (written before reading other reviews), informed (after reading them) or re-review (after changes), as the reviewer states. If it does not say, write "not stated". Do not guess.
 4. **Merge duplicates.** Findings that make the same claim about the same place become one row that lists every source ID and reviewer. Agreement between independent reviewers is worth noting; it is not proof.
-5. **Stale.** A finding made against an older commit than the current head is stale if the code it points at has since changed. Check it again at the head instead of dropping it, and say what changed.
+5. **Stale.** A finding made against an older commit than the current head is stale if the code it points at has since changed. Check it again at the head instead of dropping it, and say what changed. In the table, the Stale cell is `yes` or `no` and nothing else. Put the explanation in the Reason cell.
 6. **Assess each finding at the current head:**
    - **supported:** the code or the evidence shows it is true.
    - **partly supported:** true in part; say which part.
