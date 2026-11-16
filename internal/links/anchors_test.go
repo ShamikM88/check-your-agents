@@ -129,3 +129,40 @@ func TestLinks_AnchorsSecondReview(t *testing.T) {
 		})
 	}
 }
+
+// Third round on PR #31 (CG31-10, CG31-11, CG31-12).
+func TestLinks_AnchorsThirdReview(t *testing.T) {
+	other := "# Other\n\nText ``<a name=\"fake2\"></a>`` and ````<a id=\"fake4\"></a>```` in code.\n\n" +
+		"<!-- <a id=\"ghost\"></a> -->\n\n" +
+		"> ## Quoted heading\n\n" +
+		"- ## List heading\n\n" +
+		"> > ## Deep heading\n\n" +
+		"1. ## Numbered heading\n\n" +
+		"Text with a real <a name=\"real2\"></a> anchor.\n"
+	cases := []struct {
+		name    string
+		readme  string
+		wantErr string
+	}{
+		{"an a name in a double-backtick span is not an anchor", "[x](docs/other.md#fake2)\n", `anchor "fake2"`},
+		{"an a id in a four-backtick span is not an anchor", "[x](docs/other.md#fake4)\n", `anchor "fake4"`},
+		{"an anchor inside an HTML comment is not an anchor", "[x](docs/other.md#ghost)\n", `anchor "ghost"`},
+		{"a heading in a blockquote", "[x](docs/other.md#quoted-heading)\n", ""},
+		{"a heading in a list item", "[x](docs/other.md#list-heading)\n", ""},
+		{"a heading in a nested blockquote", "[x](docs/other.md#deep-heading)\n", ""},
+		{"a heading in a numbered list item", "[x](docs/other.md#numbered-heading)\n", ""},
+		{"a real anchor beside the fakes still counts", "[x](docs/other.md#real2)\n", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := tree(t, map[string]string{"README.md": c.readme, "docs/other.md": other})
+			p := strings.Join(CheckTree(root), "\n")
+			if c.wantErr == "" && p != "" {
+				t.Fatalf("expected no problem, got %s", p)
+			}
+			if c.wantErr != "" && !strings.Contains(p, c.wantErr) {
+				t.Fatalf("expected a problem containing %q, got %q", c.wantErr, p)
+			}
+		})
+	}
+}
