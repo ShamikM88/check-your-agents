@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	testDefinition = "**Check Your Agents is an open-source accountability protocol for multi-agent work.** It is a record."
+	testDefinition = "**Check Your Agents is an open-source accountability protocol for multi-agent work.**"
 	testTagline    = "> Your agent says it's done. Here's how to check."
 )
 
@@ -87,4 +87,48 @@ func TestRelease_LinkReport(t *testing.T) {
 func TestRelease_NewOutsideLinkNeedsAReportRow(t *testing.T) {
 	root := tree(t, map[string]string{"docs/extra.md": "[y](https://example.org/new)\n"})
 	mustFail(t, root, "https://example.org/new")
+}
+
+// Review of PR #32 (CG32-1, CG32-2, CG32-5, PX32-1).
+
+func TestRelease_FirstParagraphIsExactlyTheDefinition(t *testing.T) {
+	longer := "# T\n\n" + testDefinition + " It is a lightweight record.\n\n" + testTagline + "\n\n[s](docs/security.md)\n"
+	mustFail(t, tree(t, map[string]string{"README.md": longer}), "first paragraph")
+	// The definition may be wrapped over lines, as long as the text is the same.
+	wrapped := "# T\n\n**Check Your Agents is an open-source accountability\nprotocol for multi-agent work.**\n\n" + testTagline + "\n\n[s](docs/security.md)\n"
+	if p := Check(tree(t, map[string]string{"README.md": wrapped})); len(p) != 0 {
+		t.Fatalf("a wrapped definition must pass, got %v", p)
+	}
+}
+
+func TestRelease_SecurityLinkMustBeRendered(t *testing.T) {
+	fenced := "# T\n\n" + testDefinition + "\n\n" + testTagline + "\n\n```markdown\n[Security](docs/security.md)\n```\n"
+	mustFail(t, tree(t, map[string]string{"README.md": fenced}), "docs/security.md")
+	// A longer fence is closed only by an equal or longer one of the same character.
+	mixed := "# T\n\n" + testDefinition + "\n\n" + testTagline + "\n\n~~~\n```\n[Security](docs/security.md)\n~~~\n"
+	mustFail(t, tree(t, map[string]string{"README.md": mixed}), "docs/security.md")
+}
+
+func TestRelease_EveryReportRowCounts(t *testing.T) {
+	head := "# R\n\nDate: 2026-11-20\n\n| URL | Status | Final URL |\n|---|---|---|\n"
+	live := "| https://example.com/a | 200 | https://example.com/a |\n"
+	dead := "| https://example.com/a | 404 | https://example.com/a |\n"
+	mustFail(t, tree(t, map[string]string{"docs/link-report.md": head + dead + live}), "twice")
+	mustFail(t, tree(t, map[string]string{"docs/link-report.md": head + live + "| https://example.com/old | 404 | |\n"}), "dead")
+}
+
+func TestRelease_BlockedToAutomationAllowList(t *testing.T) {
+	const blocked = "https://www.perplexity.ai/help-center/en/articles/2026102602-what-is-a-skill"
+	head := "# R\n\nDate: 2026-11-20\n\n| URL | Status | Final URL |\n|---|---|---|\n| https://example.com/a | 200 | https://example.com/a |\n"
+	page := map[string]string{"docs/extra.md": "[h](" + blocked + ")\n"}
+	// The listed URL may read 403, because the site refuses automated fetches.
+	ok := map[string]string{"docs/extra.md": page["docs/extra.md"], "docs/link-report.md": head + "| " + blocked + " | 403 | " + blocked + " |\n"}
+	if p := Check(tree(t, ok)); len(p) != 0 {
+		t.Fatalf("the listed URL at 403 must pass, got %v", p)
+	}
+	// It is not a general pass for 403, and it does not excuse a real 404.
+	other := map[string]string{"docs/extra.md": "[h](https://example.net/x)\n", "docs/link-report.md": head + "| https://example.net/x | 403 | |\n"}
+	mustFail(t, tree(t, other), "dead")
+	gone := map[string]string{"docs/extra.md": page["docs/extra.md"], "docs/link-report.md": head + "| " + blocked + " | 404 | |\n"}
+	mustFail(t, tree(t, gone), "dead")
 }
