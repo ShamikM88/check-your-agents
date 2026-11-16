@@ -15,7 +15,7 @@ I/O error.
 From the repository root:
 
 ```bash
-go run ./cmd/cya-check all                                   # entries + frozen + skills + words + results + links + scan
+go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + words + results + links + scan
 go run ./cmd/cya-check entries <ledger.md>                   # E2-E9, entry shapes
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
 go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outside cites as known IDs
@@ -32,12 +32,13 @@ go run ./cmd/cya-check unchanged check <ledger.md> <comments.json>
 go run ./cmd/cya-check canary <report.md> <expected.json> --diff <diff.json>
 go run ./cmd/cya-check outside-links <out.md>
 go run ./cmd/cya-check results [file...]                       # agent-run results files (default results/*.json)
+go run ./cmd/cya-check skilldocs                              # docs/skills/<name>.md matches skills/<name>/SKILL.md
 ```
 
 `all` runs the repository's own checks: entries on `docs/protocol.md` (the
 examples in the protocol double as a conformance ledger), frozen, skills
-(skipped with a pass when `skills/` is absent), words, results (skipped with a
-pass when there is no `results/*.json`), links and scan. The scan
+(skipped with a pass when `skills/` is absent), skilldocs (skipped likewise),
+words, results (skipped with a pass when there is no `results/*.json`), links and scan. The scan
 reads `git ls-files` (excluding `testdata/`, whose fixtures deliberately carry
 synthetic violations) and allows `*@users.noreply.github.com` addresses.
 
@@ -390,6 +391,30 @@ read 1, 2, 3 ... with none missing or repeated. A run deleted from the middle
 therefore shows as a gap. A deleted last run does not: how many runs each test
 needs is set by the run sheet, and the compatibility guide (#9) checks the
 counts.
+
+## Check 12: skill docs match (`skilldocs`)
+
+Every `skills/<name>/SKILL.md` needs a docs page at `docs/skills/<name>.md`,
+and the page must list the same commands and permission as the skill. This
+is #8's criterion: the docs page lists every command and the permission,
+matching `SKILL.md`.
+
+- **A command** is a table row whose first cell is a code span, such as
+  ``| `git rev-parse HEAD` | ... |``. Inline code in prose is not a command.
+  The two pages must list the same set of commands: one missing from the docs
+  page fails, and so does one the skill does not list.
+- **The permission** is the line that starts with `Permission:`. It must be
+  identical on both pages.
+- Rows and lines inside fenced code blocks are examples, not the page's own,
+  and are ignored. As in Markdown, a fence line is indented by at most three
+  spaces; a line indented further, or by a tab, is content and neither opens
+  nor closes a fence. A line such as ```` ``` `x` ``` ```` is inline code, not a
+  fence, because a backtick fence's info string cannot contain a backtick.
+- Every page in `docs/skills/` needs its skill: a page whose
+  `skills/<name>/SKILL.md` is gone fails.
+
+Problems are sorted, and the check is skipped with a pass when there is no
+`skills/` folder.
 
 ## CI
 

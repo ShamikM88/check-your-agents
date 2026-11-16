@@ -17,6 +17,8 @@ a reference ledger, a ledger skill and a compatibility guide.
 - [Build plan](docs/build-plan.md): what 0.1 delivers, in what order, and how each piece is checked.
 - [Reference ledger](docs/reference-ledger.md): a worked, synthetic ledger on real GitHub comments. It shows every protocol
   test case except the planted instruction, which the ledger skill's agent runs test.
+- [The agent-ledger skill](docs/skills/agent-ledger.md): a skill that keeps the ledger for tools that load skills, such
+  as Claude Code and Codex.
 - [Paste-in block](docs/paste-in-block.md): instructions you paste into any agent so that it keeps the ledger, with
   nothing installed.
 - [Comparison](docs/comparison.md): how MAC and Multi-Agent Ledger compare with 0.1, and what each does better.
