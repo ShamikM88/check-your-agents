@@ -1,0 +1,60 @@
+{
+  "format": 2,
+  "as_of": "2026-11-10T03:50:00Z",
+  "stale_interval": "10m",
+  "claims": {
+    "CL-20261109T233004Z": "superseded",
+    "CX-20261109T233007Z": "superseded",
+    "CX-20261109T233011Z": "closed",
+    "CG-20261109T233014Z": "released",
+    "CG-20261109T233019Z": "open",
+    "PX-20261110T034308Z": "closed"
+  },
+  "stale_results": [
+    "PX-20261110T034316Z#2"
+  ],
+  "decisions": {
+    "PM-20261110T034334Z": [
+      "example/app#14:CG-1"
+    ],
+    "PM-20261110T034337Z": []
+  },
+  "assertion_levels": {
+    "CX-20261110T034314Z": {
+      "1": "evidenced"
+    },
+    "PX-20261110T034316Z": {
+      "1": "evidenced",
+      "2": "reported"
+    },
+    "PX-20261110T034328Z": {
+      "1": "reported"
+    }
+  },
+  "checks": {
+    "CG-20261110T034320Z": {
+      "verdicts": {
+        "PX-20261110T034316Z#1": "supported"
+      },
+      "unchanged": []
+    },
+    "CX-20261110T034322Z": {
+      "verdicts": {
+        "PX-20261110T034316Z#2": "contradicted"
+      },
+      "unchanged": [
+        "PX-20261110T034316Z"
+      ]
+    }
+  },
+  "rotation": {
+    "marker": "PM-20261110T034345Z",
+    "carried": [
+      {
+        "claim": "CG-20261109T233019Z",
+        "task": "example/app#15",
+        "by": "CG-20261110T034348Z"
+      }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "format": 2,
+  "as_of": "2026-11-12T10:00:00Z",
+  "stale_interval": "10m",
+  "claims": {
+    "CL-20261112T090000Z": "closed",
+    "CX-20261112T090100Z": "released",
+    "PX-20261112T080000Z": "superseded",
+    "CG-20261112T083500Z": "open",
+    "GK-20261112T081000Z": "stale"
+  },
+  "stale_results": [
+    "CL-20261112T095000Z#1",
+    "CL-20261112T095000Z#2"
+  ],
+  "decisions": {
+    "PM-20261112T095900Z": [
+      "example/app#12:CG-1"
+    ]
+  },
+  "assertion_levels": {
+    "CL-20261112T095000Z": {
+      "1": "evidenced",
+      "2": "reported"
+    }
+  },
+  "checks": {
+    "CG-20261112T095500Z": {
+      "verdicts": {
+        "CL-20261112T095000Z#1": "supported"
+      },
+      "unchanged": []
+    }
+  }
+}
