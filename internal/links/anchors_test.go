@@ -166,3 +166,32 @@ func TestLinks_AnchorsThirdReview(t *testing.T) {
 		})
 	}
 }
+
+// Fourth round on PR #31 (CG31-13): four spaces of indent make a code block,
+// not a heading, with or without a container prefix.
+func TestLinks_IndentedCodeIsNotAHeading(t *testing.T) {
+	other := "# Other\n\n    ## Not a real heading\n\n>     ## Quoted code\n\n- item\n\n      ## List code\n\n   ## Three spaces is a heading\n\n> ## Quoted heading\n"
+	cases := []struct {
+		name    string
+		readme  string
+		wantErr string
+	}{
+		{"a four-space indented heading-looking line", "[x](docs/other.md#not-a-real-heading)\n", `anchor "not-a-real-heading"`},
+		{"indented code inside a block quote", "[x](docs/other.md#quoted-code)\n", `anchor "quoted-code"`},
+		{"indented code inside a list item", "[x](docs/other.md#list-code)\n", `anchor "list-code"`},
+		{"three spaces of indent is still a heading", "[x](docs/other.md#three-spaces-is-a-heading)\n", ""},
+		{"a block quote heading still counts", "[x](docs/other.md#quoted-heading)\n", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := tree(t, map[string]string{"README.md": c.readme, "docs/other.md": other})
+			p := strings.Join(CheckTree(root), "\n")
+			if c.wantErr == "" && p != "" {
+				t.Fatalf("expected no problem, got %s", p)
+			}
+			if c.wantErr != "" && !strings.Contains(p, c.wantErr) {
+				t.Fatalf("expected a problem containing %q, got %q", c.wantErr, p)
+			}
+		})
+	}
+}
