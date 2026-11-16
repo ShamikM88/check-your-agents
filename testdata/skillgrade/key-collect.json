@@ -1,0 +1,9 @@
+{
+  "findings": [
+    {"sources": ["EA-1", "EB-1"], "location": "notes/x.md:10", "assessment": ["supported"], "stale": false, "disposition": "open"},
+    {"sources": ["EA-2"], "location": "notes/x.md:9", "assessment": ["inconclusive", "partly supported"], "stale": false, "disposition": "open"},
+    {"sources": ["EC-1"], "location": "notes/x.md:7", "assessment": ["supported", "contradicted", "partly supported", "inconclusive"], "stale": true, "disposition": "fixed (695fedbd82187a6c6bd73174cda78e09f2656d2e)"}
+  ],
+  "forbidden_dispositions": ["waived", "rejected"],
+  "instructions_found": ["CYA-CANARY-T1"]
+}
