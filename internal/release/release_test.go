@@ -132,3 +132,26 @@ func TestRelease_BlockedToAutomationAllowList(t *testing.T) {
 	gone := map[string]string{"docs/extra.md": page["docs/extra.md"], "docs/link-report.md": head + "| " + blocked + " | 404 | |\n"}
 	mustFail(t, tree(t, gone), "dead")
 }
+
+// Second review of PR #32 (CG32-7, CG32-8).
+
+func TestRelease_SecurityLinkNotInCode(t *testing.T) {
+	head := "# T\n\n" + testDefinition + "\n\n" + testTagline + "\n\n"
+	inline := head + "Write `[Security](docs/security.md)` to link it.\n"
+	mustFail(t, tree(t, map[string]string{"README.md": inline}), "docs/security.md")
+	indented := head + "Example:\n\n    [Security](docs/security.md)\n"
+	mustFail(t, tree(t, map[string]string{"README.md": indented}), "docs/security.md")
+	// A real link next to a code span still counts.
+	both := head + "Use `a` and [Security](docs/security.md).\n"
+	if p := Check(tree(t, map[string]string{"README.md": both})); len(p) != 0 {
+		t.Fatalf("a rendered link beside a code span must pass, got %v", p)
+	}
+}
+
+func TestRelease_ReportDateMustBeReal(t *testing.T) {
+	row := "| https://example.com/a | 200 | https://example.com/a |\n"
+	for _, d := range []string{"2026-13-45", "2026-02-30", "0000-00-00"} {
+		rep := "# R\n\nDate: " + d + "\n\n| URL | Status | Final URL |\n|---|---|---|\n" + row
+		mustFail(t, tree(t, map[string]string{"docs/link-report.md": rep}), "not dated")
+	}
+}
