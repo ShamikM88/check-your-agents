@@ -9,6 +9,7 @@ package links
 
 import (
 	"fmt"
+	"html"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -27,7 +28,9 @@ var (
 	setextRe   = regexp.MustCompile(`^ {0,3}(=+|-+)[ \t]*$`)
 	mdLinkRe   = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
 	// htmlAnchorRe finds <a name="x"> and <a id="x">, which GitHub honours.
-	htmlAnchorRe = regexp.MustCompile(`<a\s+[^>]*?(?:name|id)\s*=\s*"([^"]+)"`)
+	htmlAnchorRe = regexp.MustCompile(`<a\s+(?:[^>]*?\s)?(?:name|id)\s*=\s*"([^"]+)"`)
+	// htmlTagRe finds an inline HTML tag in heading text.
+	htmlTagRe = regexp.MustCompile(`</?[A-Za-z][^>]*>`)
 	// emphasisRe matches _text_ and __text__ used as emphasis: the underscores
 	// sit at a word edge. Underscores inside a word (snake_case) do not match.
 	emphasisRe = regexp.MustCompile(`(^|[^\p{L}\p{N}_])(_{1,3})([^_]+)(_{1,3})([^\p{L}\p{N}_]|$)`)
@@ -76,21 +79,44 @@ func fenceCloses(line string, ch byte, n int) bool {
 // fence tracks whether a line is inside a fenced block. step returns true
 // for a fence line and for any line inside a fence.
 type fence struct {
-	open bool
-	ch   byte
-	n    int
+	open      bool
+	ch        byte
+	n         int
+	container bool // the opening line had a block quote or list prefix
+}
+
+// stripContainer removes a block quote or list prefix from line. A list
+// marker followed by five or more spaces starts an indented code block, so
+// padded reports that the rest of the line is code, not text.
+func stripContainer(line string) (content string, padded bool) {
+	loc := containerRe.FindStringIndex(line)
+	if loc == nil {
+		return line, false
+	}
+	prefix, rest := line[:loc[1]], line[loc[1]:]
+	return rest, strings.HasSuffix(prefix, "    ") && strings.HasPrefix(rest, " ")
 }
 
 func (f *fence) step(line string) bool {
+	content, padded := stripContainer(line)
 	if f.open {
+		if f.container {
+			line = content
+		}
 		if fenceCloses(line, f.ch, f.n) {
 			f.open = false
 		}
 		return true
 	}
 	if ch, n, ok := fenceOpen(line); ok {
-		f.open, f.ch, f.n = true, ch, n
+		f.open, f.ch, f.n, f.container = true, ch, n, false
 		return true
+	}
+	if content != line && !padded {
+		if ch, n, ok := fenceOpen(content); ok {
+			f.open, f.ch, f.n, f.container = true, ch, n, true
+			return true
+		}
 	}
 	return false
 }
@@ -142,20 +168,69 @@ func stripCodeSpans(line string) string {
 // punctuation dropped, spaces to hyphens.
 func slug(text string) string {
 	text = mdLinkRe.ReplaceAllString(text, "$1")
-	text = strings.NewReplacer("`", "", "*", "").Replace(text)
+	// Code spans are lifted out first: markup inside them is literal.
+	var spans []string
+	var out strings.Builder
+	for i := 0; i < len(text); {
+		if text[i] != '`' {
+			out.WriteByte(text[i])
+			i++
+			continue
+		}
+		j := i
+		for j < len(text) && text[j] == '`' {
+			j++
+		}
+		n := j - i
+		end := -1
+		for k := j; k < len(text); {
+			if text[k] != '`' {
+				k++
+				continue
+			}
+			m := k
+			for m < len(text) && text[m] == '`' {
+				m++
+			}
+			if m-k == n {
+				end = k
+				break
+			}
+			k = m
+		}
+		if end < 0 {
+			i = j // an unclosed run of backticks is dropped
+			continue
+		}
+		spans = append(spans, text[j:end])
+		out.WriteRune(rune(0xE000 + len(spans) - 1))
+		i = end + n
+	}
+	text = out.String()
+	text = htmlTagRe.ReplaceAllString(text, "")
+	text = html.UnescapeString(text)
+	text = strings.ReplaceAll(text, "*", "")
 	for i := 0; i < 3; i++ {
 		text = emphasisRe.ReplaceAllString(text, "${1}${3}${5}")
 	}
 	var b strings.Builder
-	for _, r := range strings.ToLower(text) {
+	for _, r := range text {
+		if r >= 0xE000 && int(r-0xE000) < len(spans) {
+			b.WriteString(spans[r-0xE000])
+			continue
+		}
+		b.WriteRune(r)
+	}
+	var s strings.Builder
+	for _, r := range strings.ToLower(b.String()) {
 		switch {
-		case unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '-':
-			b.WriteRune(r)
+		case unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) || r == '_' || r == '-':
+			s.WriteRune(r)
 		case r == ' ':
-			b.WriteByte('-')
+			s.WriteByte('-')
 		}
 	}
-	return b.String()
+	return s.String()
 }
 
 // anchors returns the anchors of the headings in md, outside fenced blocks.
@@ -165,12 +240,21 @@ func anchors(md string) map[string]bool {
 	seen := map[string]int{}
 	add := func(text string) {
 		sl := slug(text)
-		if n := seen[sl]; n > 0 {
-			out[fmt.Sprintf("%s-%d", sl, n)] = true
-		} else {
+		if !out[sl] {
 			out[sl] = true
+			return
 		}
-		seen[sl]++
+		// The slug is taken: count up until a free one is found, as GitHub
+		// does, so a heading "Foo 1" after two "Foo" becomes foo-1-1.
+		n := seen[sl]
+		for {
+			n++
+			if cand := fmt.Sprintf("%s-%d", sl, n); !out[cand] {
+				out[cand] = true
+				seen[sl] = n
+				return
+			}
+		}
 	}
 	var f fence
 	var para []string // the lines of the paragraph being read
@@ -190,13 +274,26 @@ func anchors(md string) map[string]bool {
 			para = nil
 			continue
 		}
-		content := line
-		if loc := containerRe.FindStringIndex(line); loc != nil {
-			content = line[loc[1]:]
+		content, padded := stripContainer(line)
+		inContainer := content != line
+		if padded {
+			// A list marker followed by five or more spaces: indented code.
+			para = nil
+			continue
 		}
 		if m := headingRe.FindStringSubmatch(content); m != nil {
 			add(m[1])
 			para = nil
+			continue
+		}
+		// A list item or a block quote line is not part of a setext paragraph.
+		if inContainer {
+			para = nil
+			continue
+		}
+		// An indented line cannot start a paragraph, so it is code; inside a
+		// paragraph it is a continuation line.
+		if (strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t")) && len(para) == 0 {
 			continue
 		}
 		// A paragraph followed by === or --- is a setext heading, and the
@@ -263,7 +360,8 @@ func CheckTree(root string) []string {
 			if f.step(line) {
 				continue
 			}
-			for _, m := range linkRe.FindAllStringSubmatch(line, -1) {
+			// A link inside a code span or an HTML comment is not a link.
+			for _, m := range linkRe.FindAllStringSubmatch(htmlCommentRe.ReplaceAllString(stripCodeSpans(line), ""), -1) {
 				target := m[1]
 				if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") ||
 					strings.HasPrefix(target, "mailto:") {

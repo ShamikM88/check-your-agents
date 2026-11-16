@@ -283,24 +283,39 @@ on the machine running the check, and so is a link through a symlink inside
 the tree that points outside it (the target is compared canonically, after
 resolving symlinks). `http(s)` links and `mailto:` links are skipped, and
 `(../)+issues/N` and `(../)+pull/N` are allowed as GitHub-only links. A link
-may carry a `#fragment`: the file is looked up without it, and when the target
-is a Markdown file (or the page itself, for `#fragment` alone) the fragment
-must match a heading there, by GitHub's rules: ATX (`#`) and setext (`===` or
-`---` underline) headings (a setext heading is the whole paragraph above its
-underline, however many lines), lower case, punctuation dropped, emphasis
-markers (`*`, and one to three `_` at a word edge) dropped, spaces to hyphens,
-`-1` for a repeated heading. An `<a name="x">` or `<a id="x">` also makes `x` an
-anchor, unless it is inside an inline code span (a run of backticks closes at the
-next run of the same length), an HTML comment or an indented code block. A heading
-inside a block quote or a list item counts (`> ## Title`, `- ## Title`), but a
-line indented four spaces or more is code, not a heading, with or without such a
-prefix. The supported set is exactly these forms; any other way of making an
-anchor is not recognised, and a link to it is reported. Known limits: a code span
-or an HTML comment that runs over several lines is not recognised. A bare `#`
-on the same page links to the top and always passes. A fenced block opens with
-three or more backticks or tildes (indented at most three spaces) and closes
-only with the same character, at least as long; headings and links inside it
-are ignored. A fragment on a file that is not Markdown is not checked.
+may carry a `#fragment`. The file is looked up without it. When the target is
+a Markdown file (or the page itself, for `#fragment` alone) the fragment must
+match a heading there, by GitHub's rules. The fragment is compared in lower
+case with `%`-escapes decoded; a fragment on a file that is not Markdown is not
+checked, and a bare `#` always passes.
+
+- **Slug.** Lower case; punctuation dropped; letters, digits, combining marks,
+  `_` and `-` kept; spaces to hyphens. Link markup, inline HTML tags and
+  emphasis markers (`*`, and one to three `_` at a word edge) are removed, and
+  HTML entities are decoded. Text inside a code span is kept as written, so
+  `__init__` keeps its underscores. A repeated heading takes `-1`, `-2` and so
+  on, skipping a slug that is already taken (`Foo`, `Foo`, `Foo 1` give `foo`,
+  `foo-1`, `foo-1-1`).
+- **Headings.** ATX (`#`) and setext (`===` or `---` underline; the heading is
+  the whole paragraph above the underline, however many lines). A heading in a
+  block quote or a list item counts (`> ## Title`, `- ## Title`). A line
+  indented four spaces or more is code, and so is text after a list marker and
+  five or more spaces. A list item, a block quote line or an indented code
+  line is never part of a setext paragraph.
+- **Explicit anchors.** `<a name="x">` and `<a id="x">` make `x` an anchor,
+  unless inside an inline code span (a run of backticks closes at the next run
+  of the same length), an HTML comment or an indented code block.
+- **Fences and code.** A fenced block opens with three or more backticks or
+  tildes (indented at most three spaces, after any block quote or list prefix)
+  and closes only with the same character, at least as long. Headings and links
+  inside it are ignored. A link inside an inline code span or an HTML comment
+  is not checked.
+- **Known limits.** The supported set is exactly the forms above; any other way
+  of making an anchor is not recognised, and a link to it is reported. A code
+  span or an HTML comment that runs over several lines is not recognised. A
+  heading indented four spaces inside an ordered-list item's continuation, which
+  GitHub treats as a heading, is read as code and reported.
+
 Findings are sorted by file, then line number.
 
 ### Data scan
