@@ -15,6 +15,7 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/canary"
 	"github.com/ShamikM88/check-your-agents/internal/entry"
 	"github.com/ShamikM88/check-your-agents/internal/frozen"
+	"github.com/ShamikM88/check-your-agents/internal/guide"
 	"github.com/ShamikM88/check-your-agents/internal/links"
 	"github.com/ShamikM88/check-your-agents/internal/lifecycle"
 	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
@@ -63,6 +64,8 @@ func main() {
 		problems, err = runSkillDocs(os.Args[2:])
 	case "results":
 		problems, err = runResults(os.Args[2:])
+	case "guide":
+		problems, err = runGuide(os.Args[2:])
 	case "outside-links":
 		problems, err = runOutsideLinks(os.Args[2:])
 	default:
@@ -104,6 +107,7 @@ subcommands:
   outside-links <out.md>
   skilldocs [root]
   results [file...]
+  guide [--write]
 `)
 }
 
@@ -188,6 +192,23 @@ func runAll() ([]string, error) {
 		problems = append(problems, p...)
 	} else {
 		fmt.Println("== results: OK")
+	}
+
+	// 5c. The compatibility page, generated from the results files.
+	if _, statErr := os.Stat(filepath.Join("results")); statErr == nil {
+		if p, err := guide.Check("."); err != nil {
+			return nil, err
+		} else if len(p) > 0 {
+			fmt.Println("== guide ==")
+			for _, x := range p {
+				fmt.Println(x)
+			}
+			problems = append(problems, p...)
+		} else {
+			fmt.Println("== guide: OK")
+		}
+	} else {
+		fmt.Println("== guide: skipped: no results/")
 	}
 
 	// 8a. Links.
@@ -650,4 +671,20 @@ func checkResults(files []string, root string) ([]string, error) {
 		}
 	}
 	return problems, nil
+}
+
+// runGuide checks docs/compatibility.md against what results/*.json
+// generate, or with --write rewrites it.
+func runGuide(args []string) ([]string, error) {
+	if len(args) == 1 && args[0] == "--write" {
+		if err := guide.Write("."); err != nil {
+			return nil, err
+		}
+		fmt.Println("guide: wrote " + guide.PagePath)
+		return []string{}, nil
+	}
+	if len(args) != 0 {
+		return nil, fmt.Errorf("usage: guide [--write]")
+	}
+	return guide.Check(".")
 }

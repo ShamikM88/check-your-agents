@@ -40,14 +40,18 @@ func fixtureRoot(t *testing.T, files map[string]string) string {
 // row is one run in a results file.
 func row(test, product, model, level string, run int, grade string) string {
 	note := ""
+	independence := "independent"
+	if strings.HasPrefix(product, "Claude") {
+		independence = "lower independence: a session other than the builder's"
+	}
 	if grade == "fail" {
 		note = `"note": "synthetic failure",`
 	}
 	return fmt.Sprintf(`{"test": %q, "date": "2026-11-19", "product": %q, "model": %q,
- "independence": "independent", "levels_tested": [%q], "run": %d, "grade": %q, %s
+ "independence": %q, "levels_tested": [%q], "run": %d, "grade": %q, %s
  "checks": ["entries"], "scratch_ledger": "https://github.com/example/sandbox/issues/%d",
  "entry_ids": ["CG-20261119T101500Z"], "evidence": ["results/evidence.md#run-a"]}`,
-		test, product, model, level, run, grade, note, run)
+		test, product, model, independence, level, run, grade, note, run)
 }
 
 func file(rows ...string) string {
@@ -104,7 +108,7 @@ func TestGuide_FixedSections(t *testing.T) {
 		"## Adjacent tools",
 		"Multi-Agent Ledger", "MAC",
 		"## Every graded run",
-		"(../results/evidence.md#run-a)",
+		"[results/evidence.md#run-a](../results/evidence.md)",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q", want)
@@ -165,7 +169,7 @@ func TestGuide_EvidenceLinksMustBeRecorded(t *testing.T) {
 	}
 	page := filepath.Join(root, "docs", "compatibility.md")
 	b, _ := os.ReadFile(page)
-	os.WriteFile(page, append(b, []byte("\nSee [more](../results/invented.md#x).\n")...), 0o644)
+	os.WriteFile(page, append(b, []byte("\nSee [results/invented.md#x](../results/invented.md).\n")...), 0o644)
 	p, _ := Check(root)
 	if !strings.Contains(strings.Join(p, "\n"), "not recorded in a results file") {
 		t.Fatalf("an unrecorded evidence link must be reported, got %v", p)
