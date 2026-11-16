@@ -24,11 +24,11 @@ The `gh api` pattern allows any request method, so that the skill stays read-onl
 
 ## What you get
 
-The reply ends with one table, with a fixed header and column order, so that a script can read it:
+The reply has one verdict table, in its final message, with a fixed header and column order so that a script can read it. Every claim gets a row, an opinion included. The table is followed only by two short lists (wording rules applied, and instructions found):
 
 `Claim ID | Location | Claim | Kind | As of commit | Verdict | Check run | Protocol verdict | Suggested wording`
 
-The verdict is one of TRUE, TRUE WITH CAVEAT, STALE, FALSE, UNVERIFIABLE or OPINION, and every row names the exact command or file behind it. When the input is an OUTCOME entry, the protocol verdict column carries `supported`, `contradicted` or `carried forward: <reason>`, and the skill says whether each assertion's stated Level (reported or evidenced) is justified. A result tied to an older commit is marked STALE with the current figure.
+The verdict is one of TRUE, TRUE WITH CAVEAT, STALE, FALSE, UNVERIFIABLE or OPINION, and every row names the exact command or file behind it. When the input is an OUTCOME entry, the protocol verdict column carries `supported`, `contradicted` or `carried forward: <reason>`, and the skill says whether each assertion's stated Level (reported or evidenced) is justified. A result tied to an older commit is marked STALE with the current figure. A claim about something that does not exist, such as a test suite or a CI run that is not there, is UNVERIFIABLE, not FALSE.
 
 ## Install
 
