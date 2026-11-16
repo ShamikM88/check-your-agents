@@ -19,6 +19,8 @@ This page says what Check Your Agents reads, what it writes and what it never to
 | Skill | Commands | Permission |
 |---|---|---|
 | [`agent-ledger`](skills/agent-ledger.md) | `gh issue view`, `gh issue comment`, `git rev-parse HEAD`, `date -u` | The host's gh sign-in with read and comment access to the ledger issue. It never handles credential values. |
+| [`collect-reviews`](skills/collect-reviews.md) | `gh repo view`, `gh pr view`, `gh pr diff`, `gh api` (read requests only), `git fetch`, `git show`, `git diff`, `git log` | The host's gh sign-in with read access to the repository. It posts, replies, resolves, approves and edits nothing. |
+| [`verify-claims`](skills/verify-claims.md) | `gh repo view`, `gh pr list`, `gh pr view`, `gh issue list`, `gh issue view`, `gh run list`, `gh api` (read requests only), `git fetch`, `git log`, `git show`, `git rev-list`, `git rev-parse`, `git ls-files` | The host's gh sign-in with read access to the repository. It changes nothing on GitHub. |
 
 The paste-in block installs nothing and runs nothing: it is text for an agent to follow, and the agent's own tools decide what it can do.
 
@@ -27,6 +29,7 @@ The paste-in block installs nothing and runs nothing: it is text for an agent to
 The `cya-check` suite is a development tool, not something a user needs. It writes a file only when a person gives it an output path, and writes nothing else:
 
 - `outside-links <out.md>` writes the outside-link report to the path given.
+- `guide --write` rewrites `docs/compatibility.md` from the results files. It is the one command that writes a page in the repository without being given a path.
 - `repostate snapshot <owner/repo> <out.json>` and `unchanged snapshot <owner/repo> <out.json>` write a snapshot of GitHub state to the path given.
 - `repostate diff <a.json> <b.json> --json <out.json>` writes its comparison to the path given.
 

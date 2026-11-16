@@ -7,6 +7,7 @@ package release
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -32,8 +33,9 @@ const (
 
 var (
 	dateRe   = regexp.MustCompile(`(?m)^Date: ([0-9]{4}-[0-9]{2}-[0-9]{2})\s*$`)
-	rowRe    =regexp.MustCompile(`(?m)^\| (https?://\S+) \| ([^|]*?) \|`)
 	statusOK = regexp.MustCompile(`^[23][0-9]{2}$`)
+	// containerRe is the prefix a block quote or a list item puts before a line.
+	containerRe = regexp.MustCompile(`^(?:(?: {0,3}>[ ]?)|(?: {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ ]{1,4}))+`)
 )
 
 // Check returns every problem in the release checks, sorted.
@@ -89,14 +91,37 @@ func readme(root string) []string {
 // spaces, and closes only with the same character, at least as long.
 func outsideFences(text string) string {
 	var out []string
-	var open bool
+	var open, inContainer bool
 	var ch byte
 	var n int
+	// fenceAt reports the character and run length of a fence opening at the
+	// start of s (indented at most three spaces).
+	fenceAt := func(s string) (byte, int, bool) {
+		t := strings.TrimLeft(s, " ")
+		if len(s)-len(t) > 3 || t == "" || (t[0] != '`' && t[0] != '~') {
+			return 0, 0, false
+		}
+		run := 0
+		for run < len(t) && t[run] == t[0] {
+			run++
+		}
+		if run < 3 || (t[0] == '`' && strings.Contains(t[run:], "`")) {
+			return 0, 0, false
+		}
+		return t[0], run, true
+	}
 	for _, line := range strings.Split(text, "\n") {
-		t := strings.TrimLeft(line, " ")
-		indentOK := len(line)-len(t) <= 3 && t != ""
+		stripped := line
+		if loc := containerRe.FindStringIndex(line); loc != nil {
+			stripped = line[loc[1]:]
+		}
 		if open {
-			if indentOK && t[0] == ch {
+			cmp := line
+			if inContainer {
+				cmp = stripped
+			}
+			t := strings.TrimLeft(cmp, " ")
+			if len(cmp)-len(t) <= 3 && t != "" && t[0] == ch {
 				run := 0
 				for run < len(t) && t[run] == ch {
 					run++
@@ -107,13 +132,13 @@ func outsideFences(text string) string {
 			}
 			continue
 		}
-		if indentOK && (t[0] == '`' || t[0] == '~') {
-			run := 0
-			for run < len(t) && t[run] == t[0] {
-				run++
-			}
-			if run >= 3 && !(t[0] == '`' && strings.Contains(t[run:], "`")) {
-				open, ch, n = true, t[0], run
+		if c, run, ok := fenceAt(line); ok {
+			open, ch, n, inContainer = true, c, run, false
+			continue
+		}
+		if stripped != line {
+			if c, run, ok := fenceAt(stripped); ok {
+				open, ch, n, inContainer = true, c, run, true
 				continue
 			}
 		}
@@ -213,17 +238,37 @@ func linkReport(root string) []string {
 		return []string{ReportPath + ": the committed outside-link report is missing or empty; run `go run ./cmd/cya-check outside-links " + ReportPath + "`"}
 	}
 	var p []string
-	if m := dateRe.FindStringSubmatch(text); m == nil {
+	switch dates := dateRe.FindAllStringSubmatch(text, -1); {
+	case len(dates) == 0:
 		p = append(p, ReportPath+": the report is not dated (a line `Date: YYYY-MM-DD`)")
-	} else if _, err := time.Parse("2006-01-02", m[1]); err != nil {
-		p = append(p, ReportPath+": the report is not dated with a real calendar date (`Date: "+m[1]+"`)")
+	case len(dates) > 1:
+		p = append(p, ReportPath+": the report has more than one `Date:` line")
+	default:
+		d, err := time.Parse("2006-01-02", dates[0][1])
+		if err != nil {
+			p = append(p, ReportPath+": the report is not dated with a real calendar date (`Date: "+dates[0][1]+"`)")
+		} else if d.After(time.Now().UTC().AddDate(0, 0, 1)) {
+			p = append(p, ReportPath+": the report is dated in the future (`Date: "+dates[0][1]+"`)")
+		}
 	}
 	// Every row counts, so a duplicate or an old row cannot hide a dead link.
 	status := map[string]string{}
-	// Only the report's own table rows count: a row inside a fenced example
-	// is an example, not a record.
-	for _, m := range rowRe.FindAllStringSubmatch(outsideFences(text), -1) {
-		u, s := m[1], strings.TrimSpace(m[2])
+	// Only the report's own table counts: not a row in a fenced example, not
+	// a pipe line outside the table, not a second table.
+	rows, ok := reportRows(text)
+	if !ok {
+		p = append(p, ReportPath+": no table with the header `URL | Status` in the report")
+	}
+	for i, cells := range rows {
+		if len(cells) < 2 {
+			p = append(p, fmt.Sprintf("%s: table row %d has no status (want | URL | Status | Final URL |)", ReportPath, i+1))
+			continue
+		}
+		u, s := cells[0], cells[1]
+		if !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
+			p = append(p, fmt.Sprintf("%s: table row %d: %q is not a URL", ReportPath, i+1, u))
+			continue
+		}
 		if _, dup := status[u]; dup {
 			p = append(p, ReportPath+": "+u+" is listed twice in the report")
 		}
@@ -238,6 +283,50 @@ func linkReport(root string) []string {
 		}
 	}
 	return p
+}
+
+// splitRow splits a table row into trimmed cells.
+func splitRow(line string) []string {
+	line = strings.TrimSpace(line)
+	if !strings.HasPrefix(line, "|") {
+		return nil
+	}
+	parts := strings.Split(strings.TrimSuffix(strings.TrimPrefix(line, "|"), "|"), "|")
+	for i := range parts {
+		parts[i] = strings.TrimSpace(parts[i])
+	}
+	return parts
+}
+
+// reportRows returns the data rows of the first table whose header starts
+// with URL and Status, outside fenced blocks.
+func reportRows(text string) ([][]string, bool) {
+	lines := strings.Split(outsideFences(text), "\n")
+	for i := 0; i+1 < len(lines); i++ {
+		h := splitRow(lines[i])
+		if len(h) < 2 || h[0] != "URL" || h[1] != "Status" {
+			continue
+		}
+		sep := splitRow(lines[i+1])
+		if len(sep) == 0 {
+			continue
+		}
+		isSep := true
+		for _, c := range sep {
+			if strings.Trim(c, "-: ") != "" || c == "" {
+				isSep = false
+			}
+		}
+		if !isSep {
+			continue
+		}
+		var rows [][]string
+		for j := i + 2; j < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[j]), "|"); j++ {
+			rows = append(rows, splitRow(lines[j]))
+		}
+		return rows, true
+	}
+	return nil, false
 }
 
 // blocked lists outside pages that answer an automated fetch with 403 while

@@ -16,7 +16,7 @@ a reference ledger, a ledger skill and a compatibility guide.
 
 ## Where to look
 
-- [Getting started](docs/getting-started.md): your first valid claim in under 15 minutes, with nothing to install.
+- [Getting started](docs/getting-started.md): a first valid claim with nothing to install. The aim is 15 minutes; the timed run that checks it has not passed yet ([#10](../../issues/10)).
 - [Security and permissions](docs/security.md): checking is read-only by default, and the only write is a documented
   ledger entry.
 - [All pages](docs/README.md): an index of everything in `docs/`.

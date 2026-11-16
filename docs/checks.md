@@ -487,7 +487,8 @@ repository (R6, #10). It never uses the network. It fails when:
   (it may wrap over lines), the next non-blank line is not the tagline, or the
   page has no link to `docs/security.md` in its text (a link shown only inside
   a fenced code block, an indented code block or an inline code span does not
-  count; an inline code span closes at the next run of backticks of the same
+  count; a fenced block inside a block quote or a list item is a fenced
+  block; an inline code span closes at the next run of backticks of the same
   length);
 - `LICENSE` is not the scaffold commit's MIT text. It is compared by SHA-256
   with line endings converted to LF, so the text must be identical and a
@@ -499,8 +500,19 @@ repository (R6, #10). It never uses the network. It fails when:
   `skills/`, lists a URL twice, or has any row, even one for a link no longer in
   the pages, with a status other than 2xx or 3xx. The one exception is a short
   list of pages that refuse automated fetches (a Perplexity help-centre page),
-  accepted at 403 and never at another failing status. Only rows of the
-  report's own table count; a row inside a fenced example is ignored.
+  accepted at 403 and never at another failing status. Only the rows of the
+  report's own table count (the first table headed `URL | Status`): a row
+  inside a fenced example, a pipe line outside the table and a second table
+  are ignored. A row is read cell by cell, so spacing around the pipes does
+  not matter, and a row with no status or with no URL is a problem. The
+  report must have exactly one `Date:` line, and the date may not be in the
+  future.
+
+Known limits: an inline code span that runs over several lines is not
+recognised by the security-link check, and an HTML comment around the
+security link or around a report row is not removed before the checks read
+the text, so a link or a row that is only commented out would still count.
+A fenced block inside a block quote or a list item is recognised.
 
 The report is a dated observation, not a lasting guarantee. Regenerate it when
 an outside link is added or before a release.

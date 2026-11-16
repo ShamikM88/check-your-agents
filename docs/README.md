@@ -4,9 +4,10 @@ Every page in `docs/` and `docs/skills/`, in the order a new reader needs them.
 
 ## Start here
 
-- [Getting started](getting-started.md): your first valid claim in under 15 minutes, with nothing to install.
+- [Getting started](getting-started.md): a first valid claim with nothing to install. The aim is 15 minutes; the timed run that checks it has not passed yet ([#10](../../issues/10)).
 - [Paste-in block](paste-in-block.md): instructions you paste into any agent so that it keeps the ledger.
 - [Reference ledger](reference-ledger.md): a worked, synthetic ledger on real GitHub comments.
+- [Compatibility](compatibility.md): which tools were tested at which of the four levels, counted from the graded runs.
 - [Security and permissions](security.md): what is read, what is written, and what is never touched.
 
 ## The protocol
@@ -17,6 +18,8 @@ Every page in `docs/` and `docs/skills/`, in the order a new reader needs them.
 ## Skills
 
 - [The agent-ledger skill](skills/agent-ledger.md): keeps the ledger for tools that load skills, such as Claude Code and Codex.
+- [The collect-reviews skill](skills/collect-reviews.md): a read-only companion that gathers every review of a pull request into one checked findings table.
+- [The verify-claims skill](skills/verify-claims.md): a read-only companion that checks each factual claim against the repository, with a verdict and the check behind it.
 
 ## How it is built and checked
 
