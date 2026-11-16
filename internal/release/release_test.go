@@ -155,3 +155,27 @@ func TestRelease_ReportDateMustBeReal(t *testing.T) {
 		mustFail(t, tree(t, map[string]string{"docs/link-report.md": rep}), "not dated")
 	}
 }
+
+// Third round on PR #32 (CG32-11, CG32-12).
+
+func TestRelease_ReportRowInAFenceDoesNotCount(t *testing.T) {
+	// The live link's only row sits inside a fenced example, not in the table.
+	rep := "# R\n\nDate: 2026-11-20\n\n| URL | Status | Final URL |\n|---|---|---|\n\n" +
+		"Example:\n\n```\n| https://example.com/a | 200 | https://example.com/a |\n```\n"
+	mustFail(t, tree(t, map[string]string{"docs/link-report.md": rep}), "https://example.com/a")
+	// A dead row inside a fence is only an example too.
+	live := "| https://example.com/a | 200 | https://example.com/a |\n"
+	ok := "# R\n\nDate: 2026-11-20\n\n| URL | Status | Final URL |\n|---|---|---|\n" + live +
+		"\n```\n| https://example.com/old | 404 | |\n```\n"
+	if p := Check(tree(t, map[string]string{"docs/link-report.md": ok})); len(p) != 0 {
+		t.Fatalf("a row in a fence must be ignored, got %v", p)
+	}
+}
+
+func TestRelease_SecurityLinkInMultiBacktickSpan(t *testing.T) {
+	head := "# T\n\n" + testDefinition + "\n\n" + testTagline + "\n\n"
+	double := head + "Write ``[Security](docs/security.md)`` to link it.\n"
+	mustFail(t, tree(t, map[string]string{"README.md": double}), "docs/security.md")
+	four := head + "Write ````[Security](docs/security.md)```` to link it.\n"
+	mustFail(t, tree(t, map[string]string{"README.md": four}), "docs/security.md")
+}
