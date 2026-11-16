@@ -56,3 +56,42 @@ func TestLinks_Anchors(t *testing.T) {
 		})
 	}
 }
+
+// Review of PR #31 (CG31-1, CG31-2, CG31-3, PX31-1, PX31-2, PX31-3).
+func TestLinks_AnchorsReview(t *testing.T) {
+	other := "# Other\n\nRelease notes\n-------------\n\nSetext one\n==========\n\n<a name=\"migration\"></a>\n\n<a id=\"by-id\"></a>\n\n## _Emphasised_ heading\n\n## snake_case_name\n\n## __Strong__ words\n\n~~~md\n```\n## Fake heading\n~~~\n\n## After the fence\n"
+	cases := []struct {
+		name    string
+		readme  string
+		wantErr string
+	}{
+		{"a setext heading with dashes", "[x](docs/other.md#release-notes)\n", ""},
+		{"a setext heading with equals signs", "[x](docs/other.md#setext-one)\n", ""},
+		{"an a name anchor", "[x](docs/other.md#migration)\n", ""},
+		{"an a id anchor", "[x](docs/other.md#by-id)\n", ""},
+		{"underscore emphasis is not part of the slug", "[x](docs/other.md#emphasised-heading)\n", ""},
+		{"underscores inside a word stay", "[x](docs/other.md#snake_case_name)\n", ""},
+		{"double-underscore strong is not part of the slug", "[x](docs/other.md#strong-words)\n", ""},
+		{"a fence is closed only by its own marker", "[x](docs/other.md#fake-heading)\n", `anchor "fake-heading"`},
+		{"a heading after that fence is real", "[x](docs/other.md#after-the-fence)\n", ""},
+		{"a bare hash on the same page is the top of the page", "# T\n\n[x](#)\n", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := tree(t, map[string]string{"README.md": c.readme, "docs/other.md": other})
+			p := strings.Join(CheckTree(root), "\n")
+			if c.wantErr == "" && p != "" {
+				t.Fatalf("expected no problem, got %s", p)
+			}
+			if c.wantErr != "" && !strings.Contains(p, c.wantErr) {
+				t.Fatalf("expected a problem containing %q, got %q", c.wantErr, p)
+			}
+		})
+	}
+	t.Run("a link inside a fence opened by one marker is not checked", func(t *testing.T) {
+		readme := "~~~md\n```\n[x](missing.md)\n~~~\n"
+		if p := CheckTree(tree(t, map[string]string{"README.md": readme})); len(p) != 0 {
+			t.Fatalf("expected the link inside the fence to be ignored, got %v", p)
+		}
+	})
+}
