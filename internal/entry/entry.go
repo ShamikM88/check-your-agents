@@ -64,9 +64,10 @@ var (
 	anyHeading = regexp.MustCompile(`^#{1,6} `)
 	// commitIDRe matches a value that starts with a commit ID: 7 to 40
 	// hexadecimal characters, followed by the end of the value or anything
-	// that is not a further hexadecimal character or letter or digit. One
-	// leading backtick is allowed, so a commit ID written as code passes.
-	commitIDRe = regexp.MustCompile("^`?[0-9a-fA-F]{7,40}(?:[^0-9A-Za-z]|$)")
+	// that is not a further hexadecimal character or letter or digit. The ID
+	// may be wrapped in one pair of backticks, so a commit ID written as code
+	// passes; an unclosed backtick does not.
+	commitIDRe = regexp.MustCompile("^(?:`[0-9a-fA-F]{7,40}`|[0-9a-fA-F]{7,40})(?:[^0-9A-Za-z]|$)")
 	fieldRe    = regexp.MustCompile(`^- \*\*([^*]+):\*\* ?(.*)$`)
 	entryIDRe  = regexp.MustCompile(`[A-Z]{2}-[0-9]{8}T[0-9]{6}Z`)
 	entryIDFullRe = regexp.MustCompile(`^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$`)
