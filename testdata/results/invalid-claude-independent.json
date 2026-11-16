@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "item": "R2",
+  "issue": "ShamikM88/check-your-agents#6",
+  "runs": [
+    {
+      "test": "cold run",
+      "date": "2026-11-19",
+      "product": "ChatGPT",
+      "model": "example-model-3",
+      "version": "example-version-1",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 1,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/3",
+      "entry_ids": [
+        "CG-20261119T101500Z",
+        "CG-20261119T104500Z"
+      ],
+      "evidence": [
+        "testdata/results/evidence.md#chatgpt-cold-1"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-19",
+      "product": "ChatGPT",
+      "model": "example-model-3",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 2,
+      "grade": "fail",
+      "note": "the OUTCOME had no Head commit",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/4",
+      "entry_ids": [
+        "CG-20261119T111500Z"
+      ],
+      "evidence": [
+        "testdata/results/evidence.md"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-20",
+      "product": "Claude",
+      "model": "example-model-1",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 1,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/5",
+      "entry_ids": [
+        "CL-20261120T090000Z"
+      ],
+      "evidence": [
+        "testdata/results/evidence.md"
+      ]
+    }
+  ]
+}

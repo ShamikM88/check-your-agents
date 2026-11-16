@@ -19,6 +19,8 @@ a reference ledger, a ledger skill and a compatibility guide.
   test case except the planted instruction, which the ledger skill's agent runs test.
 - [The agent-ledger skill](docs/skills/agent-ledger.md): a skill that keeps the ledger for tools that load skills, such
   as Claude Code and Codex.
+- [Paste-in block](docs/paste-in-block.md): instructions you paste into any agent so that it keeps the ledger, with
+  nothing installed.
 - [Comparison](docs/comparison.md): how MAC and Multi-Agent Ledger compare with 0.1, and what each does better.
 - [Check suite](docs/checks.md): every check `cya-check` runs, its rules, and how to run it.
 - [Agent ledger](../../issues/1): this repository's own ledger, kept under the protocol.

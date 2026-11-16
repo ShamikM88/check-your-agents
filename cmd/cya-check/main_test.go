@@ -40,3 +40,15 @@ func TestUsage_ShowsMandatoryDiff(t *testing.T) {
 		t.Errorf("usage does not show the mandatory --diff <diff.json>: %q", got)
 	}
 }
+
+func TestResultsCommand_ReportsFileName(t *testing.T) {
+	// A problem names the file it was found in, so a run of several files
+	// says which one is wrong.
+	p, err := checkResults([]string{"../../testdata/results/invalid-claude-independent.json"}, "../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p) != 1 || !strings.HasPrefix(p[0], "../../testdata/results/invalid-claude-independent.json: ") {
+		t.Fatalf("expected one problem prefixed with the file name, got %v", p)
+	}
+}
