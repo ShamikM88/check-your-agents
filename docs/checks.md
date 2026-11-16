@@ -361,7 +361,9 @@ paste-in block (#6) and the agent-ledger skill (#8). The compatibility guide
 The check fails on:
 - an unknown field, a format other than 1, an empty item, or an issue that is
   not `owner/repo#N`;
-- a file with no runs.
+- a file with no runs;
+- anything after the JSON value other than whitespace, such as a second
+  object or stray text.
 
 For each run, it fails on:
 - a missing or empty `test`, `product`, `model` or `independence`;
