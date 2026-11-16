@@ -95,3 +95,37 @@ func TestLinks_AnchorsReview(t *testing.T) {
 		}
 	})
 }
+
+// Second review of PR #31 (CG31-5, PX31-5, CG31-6, CG31-7).
+func TestLinks_AnchorsSecondReview(t *testing.T) {
+	other := "# Other\n\nFoo\nBar\n===\n\nA line\nwith two\nlines\n---\n\n" +
+		"Text with `<a name=\"incode\"></a>` inside code.\n\n" +
+		"    <a name=\"indented\"></a>\n\n" +
+		"## ___Triple___ words\n\n" +
+		"<a name=\"real\"></a>\n"
+	cases := []struct {
+		name    string
+		readme  string
+		wantErr string
+	}{
+		{"a two-line setext heading is one heading", "[x](docs/other.md#foo-bar)\n", ""},
+		{"a three-line setext heading with dashes", "[x](docs/other.md#a-line-with-two-lines)\n", ""},
+		{"only the last line is not the anchor", "[x](docs/other.md#bar)\n", `anchor "bar"`},
+		{"an a name inside an inline code span is not an anchor", "[x](docs/other.md#incode)\n", `anchor "incode"`},
+		{"an a name in an indented code block is not an anchor", "[x](docs/other.md#indented)\n", `anchor "indented"`},
+		{"a real a name still counts", "[x](docs/other.md#real)\n", ""},
+		{"triple-underscore emphasis is dropped", "[x](docs/other.md#triple-words)\n", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := tree(t, map[string]string{"README.md": c.readme, "docs/other.md": other})
+			p := strings.Join(CheckTree(root), "\n")
+			if c.wantErr == "" && p != "" {
+				t.Fatalf("expected no problem, got %s", p)
+			}
+			if c.wantErr != "" && !strings.Contains(p, c.wantErr) {
+				t.Fatalf("expected a problem containing %q, got %q", c.wantErr, p)
+			}
+		})
+	}
+}
