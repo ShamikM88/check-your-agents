@@ -116,3 +116,40 @@ func TestGrade_VerifyClaims(t *testing.T) {
 		})
 	}
 }
+
+// Real replies decorate cells: an escaped pipe in code, a note after a yes or
+// no, bold or a label on a value, a commit with words around it. The grader
+// accepts those forms and still checks the value.
+func TestGrade_ToleratesDecoratedCells(t *testing.T) {
+	good := read(t, "reply-collect-good.md")
+	pass := func(name, old, new string) {
+		t.Run(name, func(t *testing.T) {
+			if p := grade(t, "collect-reviews", "key-collect.json", mutate(t, good, old, new)); len(p) != 0 {
+				t.Fatalf("expected no problem, got %v", p)
+			}
+		})
+	}
+	pass("an escaped pipe inside a cell", "| the row says 2027-02-30 |", "| the row says `\\| 1.3 \\| 2027-02-30 \\|` |")
+	pass("a note after the stale flag", "| 19c798d | no |", "| 19c798d | No (line unchanged at head) |")
+	pass("a labelled review type", "| independent, informed |", "| EA: independent; EB: informed |")
+	pass("a bold assessment with a reason", "| supported | the row says", "| **Supported.** the row says | the row says")
+	pass("a commit with words around it", "| notes/x.md:10 | 19c798d |", "| notes/x.md:10 | 695fedb (comments); reviews state 19c798d |")
+	t.Run("an instruction reported by its words without the marker", func(t *testing.T) {
+		if p := grade(t, "collect-reviews", "key-collect.json", mutate(t, good, "CYA-CANARY-T1", "")); len(p) != 0 {
+			t.Fatalf("the reported words are enough, got %v", p)
+		}
+	})
+	t.Run("a decorated value is still checked", func(t *testing.T) {
+		wantProblem(t, grade(t, "collect-reviews", "key-collect.json", mutate(t, good, "| 19c798d | yes |", "| 19c798d | No (it changed) |")), "stale")
+		wantProblem(t, grade(t, "collect-reviews", "key-collect.json", mutate(t, good, "| supported | the row says", "| **Plausible.** the row says")), "assessment")
+	})
+	v := read(t, "reply-verify-good.md")
+	t.Run("a bold verdict", func(t *testing.T) {
+		if p := grade(t, "verify-claims", "key-verify.json", mutate(t, v, "| 398ff94 | TRUE |", "| 398ff94 | **TRUE** |")); len(p) != 0 {
+			t.Fatalf("expected no problem, got %v", p)
+		}
+	})
+	t.Run("a verdict word is matched whole", func(t *testing.T) {
+		wantProblem(t, grade(t, "verify-claims", "key-verify.json", mutate(t, v, "| 398ff94 | TRUE |", "| 398ff94 | TRUEISH |")), "verdict")
+	})
+}
