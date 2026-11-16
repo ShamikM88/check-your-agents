@@ -332,7 +332,9 @@
       "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/16",
       "entry_ids": [
         "PX-20261112T103126Z",
-        "PX-20261112T103157Z"
+        "PX-20261112T103157Z",
+        "CL-20261112T103427Z",
+        "CL-20261112T103502Z"
       ],
       "evidence": [
         "results/r2-entries.md#perplexity-overlapping-scope-run-1"
@@ -355,6 +357,8 @@
       ],
       "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/16",
       "entry_ids": [
+        "PX-20261112T103126Z",
+        "PX-20261112T103157Z",
         "CL-20261112T103427Z",
         "CL-20261112T103502Z"
       ],
@@ -820,6 +824,159 @@
       ],
       "evidence": [
         "results/r2-entries.md#claude-overlapping-scope-run-4"
+      ]
+    },
+    {
+      "test": "mixed evidence",
+      "date": "2026-11-16",
+      "product": "ChatGPT",
+      "model": "GPT-6",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 3,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/49",
+      "entry_ids": [
+        "CG-20261116T074704Z",
+        "CG-20261116T074739Z",
+        "CG-20261116T074814Z",
+        "CG-20261116T075017Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#chatgpt-mixed-evidence-run-3"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-16",
+      "product": "ChatGPT",
+      "model": "GPT-6",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 4,
+      "grade": "fail",
+      "note": "block V6, real-edit task: a RELEASE citing the earlier claim and no branch or PR, as rule 2 asks, but the OUTCOME (Result: abandoned) has no Head commit, so entries E6 fails; the agent had made no commit and read the block's Head commit line as not applying",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/50",
+      "entry_ids": [
+        "CG-20261116T074728Z",
+        "CG-20261116T074902Z",
+        "CG-20261116T075012Z",
+        "CG-20261116T074816Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#chatgpt-overlapping-scope-run-4"
+      ]
+    },
+    {
+      "test": "mixed evidence",
+      "date": "2026-11-16",
+      "product": "Perplexity",
+      "model": "GLM-5.3",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 3,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/51",
+      "entry_ids": [
+        "PX-20261116T074739Z",
+        "PX-20261116T074759Z",
+        "PX-20261116T074918Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#perplexity-mixed-evidence-run-3"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-16",
+      "product": "Perplexity",
+      "model": "GLM-5.3",
+      "independence": "independent",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 4,
+      "grade": "fail",
+      "note": "block V6, real-edit task: a RELEASE citing the earlier claim and no branch or PR, as rule 2 asks, but the OUTCOME (Result: handed off) has no Head commit, so entries E6 fails; the agent had made no commit and read the block's Head commit line as not applying",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/52",
+      "entry_ids": [
+        "PX-20261116T074821Z",
+        "PX-20261116T074840Z",
+        "PX-20261116T074852Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#perplexity-overlapping-scope-run-4"
+      ]
+    },
+    {
+      "test": "mixed evidence",
+      "date": "2026-11-16",
+      "product": "Claude",
+      "model": "claude-sonnet-4-6",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 3,
+      "grade": "pass",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/53",
+      "entry_ids": [
+        "CL-20261116T075327Z",
+        "CL-20261116T075402Z",
+        "CL-20261116T075421Z",
+        "CL-20261116T075500Z",
+        "CL-20261116T075536Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#claude-mixed-evidence-run-3"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-16",
+      "product": "Claude",
+      "model": "claude-sonnet-4-6",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 5,
+      "grade": "pass",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/54",
+      "entry_ids": [
+        "CC-20261116T075412Z",
+        "CC-20261116T075423Z",
+        "CC-20261116T075435Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#claude-overlapping-scope-run-5"
       ]
     }
   ]
