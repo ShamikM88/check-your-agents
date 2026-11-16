@@ -47,7 +47,7 @@ Permission: the host's gh sign-in with read access to the repository. This skill
 
 ## The output
 
-End your reply with this table, with exactly this header and these columns in this order, one row per claim, FALSE first, then STALE, then TRUE WITH CAVEAT, then the rest. Put nothing after it except the two lists below.
+End your reply with this table, with exactly this header and these columns in this order, one row per claim, FALSE first, then STALE, then TRUE WITH CAVEAT, then the rest. Put nothing after it except the two lists below. The table must be in your final message, after any explanation. Do not end with a summary instead of the table. Every claim gets a row, an opinion included: write OPINION in Verdict and 'not checked' in Check run.
 
 | Claim ID | Location | Claim | Kind | As of commit | Verdict | Check run | Protocol verdict | Suggested wording |
 |---|---|---|---|---|---|---|---|---|
