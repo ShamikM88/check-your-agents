@@ -1,0 +1,184 @@
+package guide
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// root is the repository root, for the test that checks the committed page.
+var repoRoot = filepath.Join("..", "..")
+
+// fixtureRoot builds a small repository: the real PRD, one evidence file and
+// the given results files (name to JSON text).
+func fixtureRoot(t *testing.T, files map[string]string) string {
+	t.Helper()
+	root := t.TempDir()
+	prd, err := os.ReadFile(filepath.Join(repoRoot, "docs", "prd.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(rel, body string) {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("docs/prd.md", string(prd))
+	write("results/evidence.md", "# Evidence\n\n## run-a\n\nPlaceholder.\n")
+	for name, body := range files {
+		write("results/"+name, body)
+	}
+	return root
+}
+
+// row is one run in a results file.
+func row(test, product, model, level string, run int, grade string) string {
+	note := ""
+	if grade == "fail" {
+		note = `"note": "synthetic failure",`
+	}
+	return fmt.Sprintf(`{"test": %q, "date": "2026-11-19", "product": %q, "model": %q,
+ "independence": "independent", "levels_tested": [%q], "run": %d, "grade": %q, %s
+ "checks": ["entries"], "scratch_ledger": "https://github.com/example/sandbox/issues/%d",
+ "entry_ids": ["CG-20261119T101500Z"], "evidence": ["results/evidence.md#run-a"]}`,
+		test, product, model, level, run, grade, note, run)
+}
+
+func file(rows ...string) string {
+	return `{"format": 1, "item": "R2", "issue": "example/repo#6", "runs": [` + strings.Join(rows, ",") + `]}`
+}
+
+func generate(t *testing.T, files map[string]string) string {
+	t.Helper()
+	page, err := Generate(fixtureRoot(t, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return page
+}
+
+func TestGuide_CellsCountGradedRuns(t *testing.T) {
+	page := generate(t, map[string]string{"a.json": file(
+		row("cold run", "ChatGPT", "model-a", "Protocol compatible", 1, "pass"),
+		row("cold run", "ChatGPT", "model-a", "Protocol compatible", 2, "fail"),
+		row("cold run", "Claude", "model-b", "Protocol compatible", 1, "pass"),
+		row("scripted sequence", "Claude Code", "model-c", "Skill compatible", 1, "fail"),
+	)})
+	for _, want := range []string{
+		"| ChatGPT (model-a) | mixed (1 of 2 runs passed) | not tested | not tested | not tested |",
+		"| Claude (model-b) | passed (1 of 1 runs passed) | not tested | not tested | not tested |",
+		"| Claude Code (model-c) | not tested | failed (0 of 1 runs passed) | not tested | not tested |",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks row %q\n%s", want, page)
+		}
+	}
+}
+
+func TestGuide_LevelsInThePRDsWords(t *testing.T) {
+	page := generate(t, map[string]string{"a.json": file(row("cold run", "ChatGPT", "model-a", "Protocol compatible", 1, "pass"))})
+	for _, want := range []string{
+		"| Protocol compatible | Can follow the plain-text instructions and produce valid entries |",
+		"| Skill compatible | Can load and run the `SKILL.md` format |",
+		"| Repository integrated | Can read the repository and retrieve evidence |",
+		"| Ledger integrated | Can read and post to the GitHub ledger |",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks the PRD's wording %q", want)
+		}
+	}
+}
+
+func TestGuide_FixedSections(t *testing.T) {
+	page := generate(t, map[string]string{"a.json": file(row("cold run", "ChatGPT", "model-a", "Protocol compatible", 1, "pass"))})
+	for _, want := range []string{
+		"## Results from the earlier protocol",
+		"## Not tested in 0.1",
+		"Gemini", "Cursor", "GitHub Copilot", "Codex",
+		"## Adjacent tools",
+		"Multi-Agent Ledger", "MAC",
+		"## Every graded run",
+		"(../results/evidence.md#run-a)",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q", want)
+		}
+	}
+}
+
+func TestGuide_Deterministic(t *testing.T) {
+	files := map[string]string{
+		"a.json": file(row("cold run", "ChatGPT", "model-a", "Protocol compatible", 1, "pass")),
+		"b.json": file(row("scripted sequence", "Claude Code", "model-c", "Skill compatible", 1, "pass")),
+	}
+	first := generate(t, files)
+	for i := 0; i < 10; i++ {
+		if got := generate(t, files); got != first {
+			t.Fatal("two generations differ")
+		}
+	}
+}
+
+func TestGuide_InvalidResultsAreNotUsed(t *testing.T) {
+	root := fixtureRoot(t, map[string]string{"a.json": file(row("cold run", "ChatGPT", "model-a", "Protocol compatible", 1, "pass")) + " trailing"})
+	if _, err := Generate(root); err == nil {
+		t.Fatal("expected an error: a results file that fails the results check must not feed the page")
+	}
+}
+
+func TestGuide_CheckComparesTheCommittedPage(t *testing.T) {
+	root := fixtureRoot(t, map[string]string{"a.json": file(row("cold run", "ChatGPT", "model-a", "Protocol compatible", 1, "fail"))})
+	page := filepath.Join(root, "docs", "compatibility.md")
+
+	if p, err := Check(root); err != nil || len(p) == 0 {
+		t.Fatalf("a missing page must be a problem, got %v, %v", p, err)
+	}
+	if err := Write(root); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := Check(root); err != nil || len(p) != 0 {
+		t.Fatalf("a freshly written page must pass, got %v, %v", p, err)
+	}
+
+	b, _ := os.ReadFile(page)
+	edited := strings.Replace(string(b), "failed (0 of 1 runs passed)", "passed (1 of 1 runs passed)", 1)
+	if edited == string(b) {
+		t.Fatal("test setup: the cell was not found")
+	}
+	os.WriteFile(page, []byte(edited), 0o644)
+	p, _ := Check(root)
+	if len(p) == 0 || !strings.Contains(strings.Join(p, "\n"), "does not match") {
+		t.Fatalf("a hand-typed pass must be caught, got %v", p)
+	}
+}
+
+func TestGuide_EvidenceLinksMustBeRecorded(t *testing.T) {
+	root := fixtureRoot(t, map[string]string{"a.json": file(row("cold run", "ChatGPT", "model-a", "Protocol compatible", 1, "pass"))})
+	if err := Write(root); err != nil {
+		t.Fatal(err)
+	}
+	page := filepath.Join(root, "docs", "compatibility.md")
+	b, _ := os.ReadFile(page)
+	os.WriteFile(page, append(b, []byte("\nSee [more](../results/invented.md#x).\n")...), 0o644)
+	p, _ := Check(root)
+	if !strings.Contains(strings.Join(p, "\n"), "not recorded in a results file") {
+		t.Fatalf("an unrecorded evidence link must be reported, got %v", p)
+	}
+}
+
+// The committed page matches what the committed results files generate.
+func TestGuide_CommittedPage(t *testing.T) {
+	p, err := Check(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p) != 0 {
+		t.Fatalf("docs/compatibility.md is not up to date: %v", p)
+	}
+}
