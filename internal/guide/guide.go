@@ -250,7 +250,7 @@ func render(files []loaded, defs map[string]string) string {
 		}
 		w("\n")
 	}
-	w("\nA run counts toward every level it tested. Runs by Claude carry lower independence, because Claude Code builds this repository; the table below says which.\n\n")
+	w("\nA run counts toward every level it tested. Runs by Claude carry lower independence, because Claude Code builds this repository; the table below says which. A pass can come from an earlier skill revision or from a partial re-run of one case, not a full sequence on the current skill; the notes after that table say which.\n\n")
 
 	w("## Every graded run\n\n")
 	w("Each row is one run recorded in a results file, with its evidence.\n\n")
@@ -273,8 +273,20 @@ func render(files []loaded, defs map[string]string) string {
 	}
 	w("\n")
 
+	w("## Notes on graded runs\n\n")
+	w("The note a run carries in its results file, for every run that has one. Read these before relying on a pass.\n\n")
+	for _, f := range files {
+		for _, r := range f.file.Runs {
+			if strings.TrimSpace(r.Note) == "" {
+				continue
+			}
+			w("- %s, %s, run %d, %s (%s), %s: %s\n", f.name, r.Test, r.Run, r.Product, modelLabel(r), r.Grade, strings.Join(strings.Fields(r.Note), " "))
+		}
+	}
+	w("\n")
+
 	w("## Results from the earlier protocol\n\n")
-	w("No results from the origin project's earlier protocol are recorded in this repository. If any are added, they will sit in this section only, labelled as not covering this kit, and the generator will never count them in the tables above.\n\n")
+	w("No results from the origin project's earlier protocol are recorded in this repository. The results format has no field for them yet, so the generator counts every graded run in `results/*.json` in the tables above. Adding earlier-protocol results needs that field first, so that they can be shown here, labelled as not covering this kit, and left out of the counts.\n\n")
 
 	w("## Not tested in 0.1\n\n")
 	w("Nothing is claimed for these tools at any level:\n\n")
