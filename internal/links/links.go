@@ -30,7 +30,9 @@ var (
 	htmlAnchorRe = regexp.MustCompile(`<a\s+[^>]*?(?:name|id)\s*=\s*"([^"]+)"`)
 	// emphasisRe matches _text_ and __text__ used as emphasis: the underscores
 	// sit at a word edge. Underscores inside a word (snake_case) do not match.
-	emphasisRe = regexp.MustCompile(`(^|[^\p{L}\p{N}_])(_{1,2})([^_]+)(_{1,2})([^\p{L}\p{N}_]|$)`)
+	emphasisRe = regexp.MustCompile(`(^|[^\p{L}\p{N}_])(_{1,3})([^_]+)(_{1,3})([^\p{L}\p{N}_]|$)`)
+	// codeSpanRe finds an inline code span.
+	codeSpanRe = regexp.MustCompile("`[^`]*`")
 )
 
 // fenceOpen reports whether line opens a fenced code block, and with which
@@ -122,27 +124,36 @@ func anchors(md string) map[string]bool {
 		seen[sl]++
 	}
 	var f fence
-	prev := ""
+	var para []string // the lines of the paragraph being read
 	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
 		if f.step(line) {
-			prev = ""
+			para = nil
 			continue
 		}
-		for _, m := range htmlAnchorRe.FindAllStringSubmatch(line, -1) {
-			out[strings.ToLower(m[1])] = true
+		// An explicit anchor counts only as HTML: not inside an inline code
+		// span, and not in an indented code block.
+		if !strings.HasPrefix(line, "    ") && !strings.HasPrefix(line, "\t") {
+			for _, m := range htmlAnchorRe.FindAllStringSubmatch(codeSpanRe.ReplaceAllString(line, ""), -1) {
+				out[strings.ToLower(m[1])] = true
+			}
+		}
+		if strings.TrimSpace(line) == "" {
+			para = nil
+			continue
 		}
 		if m := headingRe.FindStringSubmatch(line); m != nil {
 			add(m[1])
-			prev = ""
+			para = nil
 			continue
 		}
-		// A paragraph line followed by === or --- is a setext heading.
-		if setextRe.MatchString(line) && strings.TrimSpace(prev) != "" {
-			add(strings.TrimSpace(prev))
-			prev = ""
+		// A paragraph followed by === or --- is a setext heading, and the
+		// heading is the whole paragraph, however many lines it has.
+		if setextRe.MatchString(line) && len(para) > 0 {
+			add(strings.Join(para, " "))
+			para = nil
 			continue
 		}
-		prev = line
+		para = append(para, strings.TrimSpace(line))
 	}
 	return out
 }
