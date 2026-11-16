@@ -87,10 +87,131 @@ func TestLifecycle_Decisions(t *testing.T) {
 }
 
 func TestLifecycle_FormatVersion(t *testing.T) {
+	// Formats 1 and 2 are accepted; anything else is rejected with a
+	// message that names the value found and the two accepted formats.
 	exp := loadExpected(t, "expected-ok.json")
-	exp.Format = 2
-	if problems := Compare(loadLedger(t), exp); len(problems) == 0 {
-		t.Fatal("expected a difference when the expected-state format is not 1")
+	exp.Format = 3
+	problems := Compare(loadLedger(t), exp)
+	if len(problems) == 0 || !strings.Contains(strings.Join(problems, "\n"), "want 1 or 2") {
+		t.Fatalf("expected a clear rejection of format 3, got %v", problems)
+	}
+}
+
+func TestLifecycle_Format2Accepted(t *testing.T) {
+	// A format 2 file whose format 1 fields are right must pass, with
+	// the format 2 sections also matching.
+	problems := Compare(loadLedger(t), loadExpected(t, "expected-v2-ok.json"))
+	if len(problems) != 0 {
+		t.Fatalf("expected the format 2 fixture to match, got:\n%s", strings.Join(problems, "\n"))
+	}
+}
+
+func TestLifecycle_Format1StillValid(t *testing.T) {
+	// A format 1 file behaves exactly as before, with the format 2
+	// fields absent.
+	if problems := Compare(loadLedger(t), loadExpected(t, "expected-ok.json")); len(problems) != 0 {
+		t.Fatalf("expected the format 1 fixture to keep matching, got:\n%s", strings.Join(problems, "\n"))
+	}
+}
+
+func TestLifecycle_AssertionLevels(t *testing.T) {
+	t.Run("pass", func(t *testing.T) {
+		// The OUTCOME mixes evidence: assertion 1 is evidenced and
+		// assertion 2 only reported, and each keeps its own level.
+		if problems := Compare(loadLedger(t), loadExpected(t, "expected-v2-ok.json")); len(problems) != 0 {
+			t.Fatalf("expected the mixed-evidence levels to match, got:\n%s", strings.Join(problems, "\n"))
+		}
+	})
+	t.Run("fail on a wrong level", func(t *testing.T) {
+		problems := Compare(loadLedger(t), loadExpected(t, "levels-wrong.json"))
+		if len(problems) == 0 {
+			t.Fatal("expected a difference when an assertion level is wrong")
+		}
+		joined := strings.Join(problems, "\n")
+		if !strings.Contains(joined, "CL-20261112T095000Z") || !strings.Contains(joined, "evidenced") {
+			t.Errorf("expected the difference to name the OUTCOME and a level, got %v", problems)
+		}
+	})
+}
+
+func TestLifecycle_CheckVerdicts(t *testing.T) {
+	entries := loadLedgerNamed(t, "check-contradiction.md")
+	t.Run("pass", func(t *testing.T) {
+		// The CHECK contradicts assertion 2 and lists the contradicted
+		// OUTCOME as unchanged.
+		if problems := Compare(entries, loadExpected(t, "check-contradiction.expected.json")); len(problems) != 0 {
+			t.Fatalf("expected the contradiction fixture to match, got:\n%s", strings.Join(problems, "\n"))
+		}
+	})
+	t.Run("fail on a wrong verdict", func(t *testing.T) {
+		problems := Compare(entries, loadExpected(t, "check-contradiction-wrong-verdict.json"))
+		if len(problems) == 0 {
+			t.Fatal("expected a difference when a verdict is wrong")
+		}
+		if !strings.Contains(strings.Join(problems, "\n"), "PX-20261112T093000Z#2") {
+			t.Errorf("expected the difference to name the assertion, got %v", problems)
+		}
+	})
+	t.Run("fail when the contradicted entry is not listed as unchanged", func(t *testing.T) {
+		problems := Compare(entries, loadExpected(t, "check-contradiction-missing-unchanged.json"))
+		if len(problems) == 0 {
+			t.Fatal("expected a difference when the contradicted OUTCOME is not listed as unchanged")
+		}
+		if !strings.Contains(strings.Join(problems, "\n"), "unchanged") {
+			t.Errorf("expected the difference to say unchanged, got %v", problems)
+		}
+	})
+	t.Run("fail on a verdict naming an assertion the OUTCOME does not have", func(t *testing.T) {
+		exp := loadExpected(t, "check-contradiction.expected.json")
+		c := exp.Checks["CX-20261112T094000Z"]
+		c.Verdicts = map[string]string{
+			"PX-20261112T093000Z#3": "contradicted",
+		}
+		exp.Checks["CX-20261112T094000Z"] = c
+		problems := Compare(entries, exp)
+		if len(problems) == 0 {
+			t.Fatal("expected a difference when a verdict names a missing assertion")
+		}
+	})
+}
+
+func TestLifecycle_Rotation(t *testing.T) {
+	entries := loadLedgerNamed(t, "rotation.md")
+	t.Run("pass", func(t *testing.T) {
+		// The open claim of part 1 appears in part 2 with its original
+		// task ID and entry ID.
+		if problems := Compare(entries, loadExpected(t, "rotation.expected.json")); len(problems) != 0 {
+			t.Fatalf("expected the rotation fixture to match, got:\n%s", strings.Join(problems, "\n"))
+		}
+	})
+	t.Run("fail when an open claim is not carried over", func(t *testing.T) {
+		problems := Compare(entries, loadExpected(t, "rotation-missing-carry.json"))
+		if len(problems) == 0 {
+			t.Fatal("expected a difference when an open claim is not carried over")
+		}
+		if !strings.Contains(strings.Join(problems, "\n"), "CG-20261112T090000Z") {
+			t.Errorf("expected the difference to name the open claim, got %v", problems)
+		}
+	})
+}
+
+func TestLifecycle_ReferenceLedgerExpectedStates(t *testing.T) {
+	// The reference ledger matches its two format 1 expected states and
+	// the format 2 state that covers every case it shows.
+	for _, name := range []string{
+		"before-takeover.expected.json",
+		"final.expected.json",
+		"final-v2.expected.json",
+	} {
+		problems, err := CheckFile(
+			filepath.Join("..", "..", "docs", "reference-ledger.md"),
+			filepath.Join("..", "..", "testdata", "reference-ledger", name))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if len(problems) != 0 {
+			t.Fatalf("%s: expected the reference ledger to match, got:\n%s", name, strings.Join(problems, "\n"))
+		}
 	}
 }
 

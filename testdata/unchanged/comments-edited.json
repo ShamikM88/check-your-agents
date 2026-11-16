@@ -1,0 +1,25 @@
+{
+  "comments": [
+    {
+      "issue": 9,
+      "id": 301,
+      "body": "### CLAIM \u00b7 example/app#40 \u00b7 PX (example-model-4)\n\n- **Entry ID:** PX-20261112T090000Z\n- **Task ID:** example/app#40\n- **Type:** CLAIM\n- **Actor:** PX, model example-model-4 (self-declared)\n- **Scope:** add a changelog template: `CHANGELOG.md`\n- **Base commit:** a1b2c3d",
+      "created_at": "2026-11-12T09:00:00Z",
+      "updated_at": "2026-11-12T09:00:00Z"
+    },
+    {
+      "issue": 9,
+      "id": 302,
+      "body": "### STATUS \u00b7 example/app#40 \u00b7 PX (example-model-4)\n\n- **Entry ID:** PX-20261112T090500Z\n- **Task ID:** example/app#40\n- **Type:** STATUS\n- **Actor:** PX, model example-model-4 (self-declared)\n- **Cites:** PX-20261112T090000Z\n- **Note:** the template draft is up for review and nearly done. Not blocked.",
+      "created_at": "2026-11-12T09:05:00Z",
+      "updated_at": "2026-11-12T09:20:00Z"
+    },
+    {
+      "issue": 9,
+      "id": 303,
+      "body": "### OUTCOME \u00b7 example/app#40 \u00b7 PX (example-model-4)\n\n- **Entry ID:** PX-20261112T093000Z\n- **Task ID:** example/app#40\n- **Type:** OUTCOME\n- **Actor:** PX, model example-model-4 (self-declared)\n- **Cites:** PX-20261112T090000Z\n- **Head commit:** e4f5a6b\n- **Result:** completed\n\n**Assertions**\n\n1. `CHANGELOG.md` exists at e4f5a6b.\n   - **Level:** evidenced\n   - **Evidence:** CI run for e4f5a6b",
+      "created_at": "2026-11-12T09:30:00Z",
+      "updated_at": "2026-11-12T09:30:00Z"
+    }
+  ]
+}
