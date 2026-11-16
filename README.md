@@ -19,6 +19,8 @@ a reference ledger, a ledger skill and a compatibility guide.
   test case except the planted instruction, which the ledger skill's agent runs test.
 - [The agent-ledger skill](docs/skills/agent-ledger.md): a skill that keeps the ledger for tools that load skills, such
   as Claude Code and Codex.
+- [The collect-reviews skill](docs/skills/collect-reviews.md): a read-only companion that gathers every review of a pull
+  request into one checked findings table, and leaves every decision to a person.
 - [Paste-in block](docs/paste-in-block.md): instructions you paste into any agent so that it keeps the ledger, with
   nothing installed.
 - [Compatibility](docs/compatibility.md): which tools were tested at which of the four levels, counted from the graded runs.
