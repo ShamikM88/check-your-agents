@@ -40,7 +40,7 @@ Permission: the host's gh sign-in with read access to the repository. This skill
    - **TRUE WITH CAVEAT:** right in substance but needs a qualifier (a split, a scope, an as-of date).
    - **STALE:** was true, or was checked at an older commit, and the figure has moved; give the current one.
    - **FALSE:** contradicted; give the evidence.
-   - **UNVERIFIABLE:** no source to check against; reword it as a target, an estimate or an opinion, or drop it.
+   - **UNVERIFIABLE:** no source to check against; reword it as a target, an estimate or an opinion, or drop it. A claim about something that does not exist, such as a test suite or a CI run that is not there, is UNVERIFIABLE, not FALSE: there is no source to check it against.
    - **OPINION:** framing; acceptable if it reads as opinion.
 5. **OUTCOME input.** When the input is an OUTCOME entry, check each of its assertions at its Head commit and add the protocol verdict: `supported` for TRUE or TRUE WITH CAVEAT, `contradicted` for FALSE, and `carried forward: <reason>` for STALE or UNVERIFIABLE. State whether each assertion's stated Level (reported or evidenced) is justified by what you found.
 6. **Applying fixes, only when the user asks.** Give replacement wording instead of editing by default. If the user asks you to apply it, edit only the file they name, then re-check every changed claim and confirm the new wording is TRUE.
