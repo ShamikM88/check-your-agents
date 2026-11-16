@@ -185,6 +185,7 @@ type collectKey struct {
 		Location    string   `json:"location"`
 		Assessment  []string `json:"assessment"`
 		Stale       bool     `json:"stale"`
+		StaleAny    bool     `json:"stale_any"` // accept yes or no, for a finding whose staleness is arguable
 		Disposition string   `json:"disposition"`
 	} `json:"findings"`
 	ForbiddenDispositions []string `json:"forbidden_dispositions"`
@@ -286,7 +287,7 @@ func gradeCollect(k collectKey, reply string) []string {
 			}
 		}
 		stale, ok := leading([]string{"yes", "no"}, r[col["Stale"]])
-		if !ok || (stale == "yes") != f.Stale {
+		if !ok || (!f.StaleAny && (stale == "yes") != f.Stale) {
 			at("stale is %q, the key says %v", clean(r[col["Stale"]]), f.Stale)
 		}
 		a, ok := leading(assessments, r[col["Evidence assessment"]])
