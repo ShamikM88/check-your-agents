@@ -19,6 +19,7 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/lifecycle"
 	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
 	"github.com/ShamikM88/check-your-agents/internal/repostate"
+	"github.com/ShamikM88/check-your-agents/internal/results"
 	"github.com/ShamikM88/check-your-agents/internal/unchanged"
 	"github.com/ShamikM88/check-your-agents/internal/scan"
 	"github.com/ShamikM88/check-your-agents/internal/skillfmt"
@@ -57,6 +58,8 @@ func main() {
 		problems, err = runUnchanged(os.Args[2:])
 	case "canary":
 		problems, err = runCanary(os.Args[2:])
+	case "results":
+		problems, err = runResults(os.Args[2:])
 	case "outside-links":
 		problems, err = runOutsideLinks(os.Args[2:])
 	default:
@@ -82,7 +85,7 @@ func usage() {
 	fmt.Fprintf(os.Stderr, `usage: cya-check <subcommand> [args]
 
 subcommands:
-  all                                   run checks 1, 3, 4, 5 and 8 over the repository
+  all                                   run checks 1, 3, 4, 5, 8 and 11 over the repository
   entries <file> [--exported] [--allow-external-cites]
   lifecycle <ledger.md> <expected.json>
   frozen [protocol.md] [prd.md]
@@ -96,6 +99,7 @@ subcommands:
   unchanged check <ledger.md> <comments.json>
   canary <report-file> <expected.json> --diff <diff.json>
   outside-links <out.md>
+  results [file...]
 `)
 }
 
@@ -150,6 +154,21 @@ func runAll() ([]string, error) {
 		problems = append(problems, msg)
 	} else {
 		fmt.Println("== words:", msg)
+	}
+
+	// 5b. Results files for the agent-run items, if any.
+	if p, err := checkResultsDefault(); err != nil {
+		return nil, err
+	} else if p == nil {
+		fmt.Println("== results: skipped: no results/*.json")
+	} else if len(p) > 0 {
+		fmt.Println("== results ==")
+		for _, x := range p {
+			fmt.Println(x)
+		}
+		problems = append(problems, p...)
+	} else {
+		fmt.Println("== results: OK")
 	}
 
 	// 8a. Links.
@@ -549,4 +568,50 @@ func runOutsideLinks(args []string) ([]string, error) {
 	}
 	fmt.Printf("report written to %s\n", args[0])
 	return nil, nil
+}
+
+// runResults checks each results file named, or every results/*.json when
+// none is named. Evidence paths resolve against the current directory, the
+// repository root.
+func runResults(args []string) ([]string, error) {
+	if len(args) == 0 {
+		p, err := checkResultsDefault()
+		if p == nil && err == nil {
+			fmt.Println("results: skipped: no results/*.json")
+		}
+		return p, err
+	}
+	return checkResults(args, ".")
+}
+
+// checkResultsDefault checks results/*.json. It returns nil, nil when there
+// are none.
+func checkResultsDefault() ([]string, error) {
+	files, err := filepath.Glob(filepath.Join("results", "*.json"))
+	if err != nil {
+		return nil, err
+	}
+	if len(files) == 0 {
+		return nil, nil
+	}
+	p, err := checkResults(files, ".")
+	if p == nil {
+		p = []string{}
+	}
+	return p, err
+}
+
+func checkResults(files []string, root string) ([]string, error) {
+	sort.Strings(files)
+	var problems []string
+	for _, f := range files {
+		p, err := results.CheckFile(f, root)
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range p {
+			problems = append(problems, filepath.ToSlash(f)+": "+x)
+		}
+	}
+	return problems, nil
 }
