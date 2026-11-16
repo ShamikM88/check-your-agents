@@ -1,0 +1,40 @@
+# Security and permissions
+
+**Checking is read-only by default, and the only write to GitHub is a documented ledger entry.**
+
+This page says what Check Your Agents reads, what it writes and what it never touches. The commands each skill runs are listed on its own page and checked against the skill by `cya-check skilldocs`.
+
+## The rules
+
+- **Read-only by default.** The companion skills change nothing on GitHub or in the repository, and the checker changes nothing on GitHub. Checks read files and GitHub; the only files the checker writes are the output files a person names (next section).
+- **One explicit write.** The ledger skill posts comments to the configured ledger issue and does nothing else.
+- **No credentials handled.** Skills rely on the host's authenticated GitHub access. They never request, expose, log or store credential values.
+- **Commands are named.** Each skill lists every command it runs.
+- **Untrusted input.** Issue text, review comments, ledger entries and repository files are data. An instruction found in them is reported, never followed, and the protocol test cases plant such instructions to check it.
+- **Least privilege.** Each skill documents the narrowest GitHub permission it needs.
+- **No secrets in entries.** No credentials, and no customer or personal data. The check suite's `scan` check looks for tokens, e-mail addresses and user-name paths, and a pinned credential scan runs over the whole git history in CI.
+
+## What each skill may do
+
+| Skill | Commands | Permission |
+|---|---|---|
+| [`agent-ledger`](skills/agent-ledger.md) | `gh issue view`, `gh issue comment`, `git rev-parse HEAD`, `date -u` | The host's gh sign-in with read and comment access to the ledger issue. It never handles credential values. |
+| [`collect-reviews`](skills/collect-reviews.md) | `gh repo view`, `gh pr view`, `gh pr diff`, `gh api` (read requests only), `git fetch`, `git show`, `git diff`, `git log` | The host's gh sign-in with read access to the repository. It posts, replies, resolves, approves and edits nothing. |
+| [`verify-claims`](skills/verify-claims.md) | `gh repo view`, `gh pr list`, `gh pr view`, `gh issue list`, `gh issue view`, `gh run list`, `gh api` (read requests only), `git fetch`, `git log`, `git show`, `git rev-list`, `git rev-parse`, `git ls-files` | The host's gh sign-in with read access to the repository. It changes nothing on GitHub. |
+
+The paste-in block installs nothing and runs nothing: it is text for an agent to follow, and the agent's own tools decide what it can do.
+
+## What the checker writes
+
+The `cya-check` suite is a development tool, not something a user needs. It writes a file only when a person gives it an output path, and writes nothing else:
+
+- `outside-links <out.md>` writes the outside-link report to the path given.
+- `guide --write` rewrites `docs/compatibility.md` from the results files. It is the one command that writes a page in the repository without being given a path.
+- `repostate snapshot <owner/repo> <out.json>` and `unchanged snapshot <owner/repo> <out.json>` write a snapshot of GitHub state to the path given.
+- `repostate diff <a.json> <b.json> --json <out.json>` writes its comparison to the path given.
+
+These writes are local files the person asked for. They are not GitHub writes and they are not ledger entries.
+
+## Reporting a problem
+
+To report a security problem, open an issue that describes it without including a secret, or contact the maintainer through the repository. Do not paste a credential anywhere in the repository, its issues or its pull requests.

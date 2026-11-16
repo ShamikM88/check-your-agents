@@ -15,7 +15,7 @@ I/O error.
 From the repository root:
 
 ```bash
-go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + words + results + guide + links + scan
+go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + words + results + guide + release + links + scan
 go run ./cmd/cya-check entries <ledger.md>                   # E2-E9, entry shapes
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
 go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outside cites as known IDs
@@ -33,6 +33,7 @@ go run ./cmd/cya-check canary <report.md> <expected.json> --diff <diff.json>
 go run ./cmd/cya-check outside-links <out.md>
 go run ./cmd/cya-check results [file...]                       # agent-run results files (default results/*.json)
 go run ./cmd/cya-check skilldocs                              # docs/skills/<name>.md matches skills/<name>/SKILL.md
+go run ./cmd/cya-check release [root]                          # README opening, LICENSE, committed outside-link report
 go run ./cmd/cya-check grade <skill> <key.json> <reply.md>      # grade a companion-skill run against its key
 go run ./cmd/cya-check guide [--write]                         # docs/compatibility.md matches what results/*.json generate
 ```
@@ -40,7 +41,7 @@ go run ./cmd/cya-check guide [--write]                         # docs/compatibil
 `all` runs the repository's own checks: entries on `docs/protocol.md` (the
 examples in the protocol double as a conformance ledger), frozen, skills
 (skipped with a pass when `skills/` is absent), skilldocs (skipped likewise),
-words, results (skipped with a pass when there is no `results/*.json`), guide (skipped likewise), links and scan. The scan
+words, results (skipped with a pass when there is no `results/*.json`), guide (skipped likewise), release, links and scan. The scan
 reads `git ls-files` (excluding `testdata/`, whose fixtures deliberately carry
 synthetic violations) and allows `*@users.noreply.github.com` addresses.
 
@@ -479,6 +480,44 @@ section for results from the earlier protocol (empty, and never counted in the
 tables), the tools not tested in 0.1, and adjacent tools (decision D1 on #3).
 It is skipped with a pass when there is no `results/` folder.
 
+## Check 14: release (`release`)
+
+`go run ./cmd/cya-check release [root]` runs the release checks for the public
+repository (R6, #10). It never uses the network. It fails when:
+- the first paragraph of `README.md` is not exactly the definition sentence
+  (it may wrap over lines), the next non-blank line is not the tagline, or the
+  page has no link to `docs/security.md` in its text (a link shown only inside
+  a fenced code block, an indented code block or an inline code span does not
+  count; a fenced block inside a block quote or a list item is a fenced
+  block; an inline code span closes at the next run of backticks of the same
+  length);
+- `LICENSE` is not the scaffold commit's MIT text. It is compared by SHA-256
+  with line endings converted to LF, so the text must be identical and a
+  Windows checkout, which Git converts to CRLF, passes. This is text identity,
+  not a byte comparison of the working copy;
+- `docs/link-report.md`, the committed report that
+  `cya-check outside-links docs/link-report.md` writes, is missing, is not
+  dated with a real calendar date (`Date: YYYY-MM-DD`), lacks a row for an outside link found in `README.md`, `docs/` or
+  `skills/`, lists a URL twice, or has any row, even one for a link no longer in
+  the pages, with a status other than 2xx or 3xx. The one exception is a short
+  list of pages that refuse automated fetches (a Perplexity help-centre page),
+  accepted at 403 and never at another failing status. Only the rows of the
+  report's own table count (the first table headed `URL | Status`): a row
+  inside a fenced example, a pipe line outside the table and a second table
+  are ignored. A row is read cell by cell, so spacing around the pipes does
+  not matter, and a row with no status or with no URL is a problem. The
+  report must have exactly one `Date:` line, and the date may not be in the
+  future.
+
+Known limits: an inline code span that runs over several lines is not
+recognised by the security-link check, and an HTML comment around the
+security link or around a report row is not removed before the checks read
+the text, so a link or a row that is only commented out would still count.
+A fenced block inside a block quote or a list item is recognised.
+
+The report is a dated observation, not a lasting guarantee. Regenerate it when
+an outside link is added or before a release.
+
 ## Check 15: companion-skill run grader (`grade`)
 
 `go run ./cmd/cya-check grade <collect-reviews|verify-claims> <key.json> <reply.md>`
@@ -551,7 +590,7 @@ graded by the `canary` and `repostate` checks. Problems are sorted.
 `main`. The main job runs `go vet ./...`, `go test ./...` and
 `go run ./cmd/cya-check all` on `ubuntu-latest` and `windows-latest`, reading
 `secrets.CYA_DENYLIST` if present. The cross-check job is described under
-Check 4. All actions are pinned to full commit SHAs.
+Check 4. A `secrets` job runs gitleaks 8.30.1 over the full git history (pinned by version and by the published checksum of its archive). `.gitleaks.toml` keeps the default rules and excludes only `testdata/scan/`, whose fixtures hold deliberately fake tokens for the `scan` check's own tests. All actions are pinned to full commit SHAs.
 
 ## Fixtures
 

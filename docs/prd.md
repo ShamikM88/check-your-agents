@@ -111,7 +111,7 @@ OpenCAM used an earlier form of the protocol, so these results don't yet cover t
 | Licence | MIT | Short, familiar and easy to reuse |
 | Ledger location | GitHub issue only in 0.1; shared documents in 0.2 | Comments give natural entry boundaries, history and links to commits; documents need answers on concurrent edits first |
 | Core scope | Protocol first, with companion skills | The workflow shouldn't depend on any one skill |
-| Positioning | Reach across tools, still to be shown | Claims, evidence and reviews already exist elsewhere; a text-based protocol that agents without a shell can use is less common |
+| Positioning | Per-assertion evidence levels and a person's decision record, as plain text on a GitHub issue. Reach across tools is secondary, and the compatibility page shows only what was tested | MAC and Multi-Agent Ledger do not mark each assertion's evidence or record a person's decision as an entry. A text-based protocol that agents without a shell can use is less common |
 
 ## Requirements
 
