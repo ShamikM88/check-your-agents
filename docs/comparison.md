@@ -1,7 +1,7 @@
 # MAC and Multi-Agent Ledger compared with Check Your Agents 0.1
 
 Research by Perplexity, checked by Claude Code, both on 9 November 2026. Every fact cites the tool's own source and
-the date it was seen; tools change, so treat each cell as true on that date. How the page was made, and the four
+the date it was seen; tools change, so treat each cell as true on that date. How the page was made, and the five
 corrections made while checking and reviewing it, are at the end.
 
 ## At a glance
@@ -30,7 +30,7 @@ The Overlap column judges coverage of the 0.1 capability or requirement by eithe
 
 | Capability / requirement | MAC | Multi-Agent Ledger | Overlap |
 |---|---|---|---|
-| Work registration and coordination | Yes: tasks claimed atomically through a shared ledger, with dependencies and ready-task listing, enforced in code ([PyPI](https://pypi.org/project/mac-agent/), 2026-11-09) | Yes: one owner per task, the human as router, duplicates flagged by the checker ([repo](https://github.com/Blackstonehealth/multi-agent-ledger), 2026-11-09) | **Partial** — both register work and handle collisions, but neither is a plain-text, tool-independent convention a reader follows without software or a spreadsheet. |
+| Work registration and coordination | Yes: tasks claimed atomically through a shared ledger, with dependencies and ready-task listing, enforced in code ([PyPI](https://pypi.org/project/mac-agent/), 2026-11-09) | Yes: one owner per task, the human as router, duplicates flagged by the checker ([repo](https://github.com/Blackstonehealth/multi-agent-ledger), 2026-11-09) | **Partial** — both register work and handle collisions. MAC needs its software; Multi-Agent Ledger is plain text and tool-independent, but has no entry types or evidence levels. |
 | Execution reporting and evidence | Partial: structured quality and handoff evidence (command, status, files, risks) gated by risk; no per-assertion evidence levels ([PyPI](https://pypi.org/project/mac-agent/), 2026-11-09) | Partial: "done" means the human opened the result; no per-assertion evidence levels ([repo](https://github.com/Blackstonehealth/multi-agent-ledger), 2026-11-09) | **Partial** — both tie completion to some evidence; neither marks each assertion as reported, evidenced or checked. |
 | Independent review and reconciliation | Partial: optional review lifecycle with accept/reject and review packets — a workflow state, not a reconciled findings list with dispositions ([PyPI](https://pypi.org/project/mac-agent/), 2026-11-09) | None in the repository ([repo](https://github.com/Blackstonehealth/multi-agent-ledger), 2026-11-09) | **Partial** — MAC covers part of the ground; neither produces one findings list with sources, an evidence assessment and a person's disposition. |
 | R1 Protocol | No: the rules live in code (registry, policy, storage), not in a written protocol anyone can follow ([PyPI](https://pypi.org/project/mac-agent/), 2026-11-09) | Partial: plain-text rules (five principles, six columns, checker) but no entry types, evidence levels or lifecycle ([repo](https://github.com/Blackstonehealth/multi-agent-ledger), 2026-11-09) | **Partial** — MAL is prior art for plain-text rules; MAC is not a protocol at all. |
@@ -117,7 +117,7 @@ How checked: "fetch_url" is the Perplexity Computer web-page reader; "curl 8.18.
     file tree, contributors, tags and releases, at commit `a4d3601`.
 
   It compared each factual cell with them. Three statements went further than their sources, and a review later
-  found a fourth, a paraphrase shown as a quotation. All four are corrected below. Everything else matched.
+  found a fourth, a paraphrase shown as a quotation, and an audit found a fifth. All five are corrected below. Everything else matched.
 - **Editing into a page:** the report's title was rewritten, its opening paragraph (a capability statement) was replaced by the two-sentence introduction at the top, and its opening note about a void earlier comment and its closing sign-off were left out. Apart from those edits, the corrections below and the two "Decided by the maintainer" lines, the text is the report's own.
 - **Decisions:** the maintainer took both proposed changes as option B on 9 November 2026, recorded on #3.
 
@@ -129,3 +129,4 @@ How checked: "fetch_url" is the Perplexity Computer web-page reader; "curl 8.18.
 | V2 | Q1 | MAL disciplines owners to "never send the same task to two agents" | the README's own words, "The same task never goes to two agents", with its source link added | The original was a paraphrase in quotation marks, with no source link |
 | V3 | Comparison table (Multi-Agent Ledger, claims and conflicts) | the checker flags "done rows that name nothing opened" | the checker flags done rows with an empty Result | `tools/ledger_check.py` flags a done row whose Result is empty; it cannot tell whether what is named was opened |
 | V4 | Comparison table (Multi-Agent Ledger, evidence); Where they do better | "A result the human opened", in quotation marks, twice | "A result you opened yourself", the README's own words | The original was a paraphrase shown as a quotation (README line 26 at `a4d3601`). Found by ChatGPT's review of PR #15 (`#15:CG-2`) |
+| V5 | Against Check Your Agents 0.1 (work registration, Overlap) | "neither is a plain-text, tool-independent convention a reader follows without software or a spreadsheet" | MAC needs its software; Multi-Agent Ledger is plain text and tool-independent, but has no entry types or evidence levels | The page's own comparison table says Multi-Agent Ledger is plain text and needs nothing installed. Found by the audit ([#40](../../issues/40), CL-18) |

@@ -24,6 +24,8 @@ Its `allowed-tools` field limits Claude Code to the same four commands:
 `Bash(gh issue view:*), Bash(gh issue comment:*), Bash(git rev-parse HEAD), Bash(date:*)`. Codex does not read that
 field, so in Codex you allow the four commands through its own approval settings.
 
+The Codex steps on this page are untested: no Codex run was made for 0.1 ([Compatibility](../compatibility.md)).
+
 These patterns limit which commands run, not which issue they act on: `gh issue comment` may target any issue the gh
 sign-in can reach. Keeping to the ledger issue rests on the skill's instructions, so a run that ignores them could
 comment elsewhere. Give the sign-in no more access than the work needs.

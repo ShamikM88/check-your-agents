@@ -144,7 +144,7 @@ OpenCAM used an earlier form of the protocol, so these results don't yet cover t
 
 ## Component contracts
 
-**O****f the installed skills, only the ledger skill writes to the ledger. The paste-in block is an instruction-only way for an agent to post entries itself, and the companion skills are read-only****.**
+**Of the installed skills, only the ledger skill writes to the ledger. The paste-in block is an instruction-only way for an agent to post entries itself, and the companion skills are read-only.**
 
 | Component | Input | Output | Ledger access |
 |---|---|---|---|
