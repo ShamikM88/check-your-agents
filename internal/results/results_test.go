@@ -192,3 +192,78 @@ func TestResults_TrailingData(t *testing.T) {
 		})
 	}
 }
+
+// A grade used to be whatever the file said. A run graded pass that
+// records the entries check must now point at entries that pass it.
+
+func passRun(t *testing.T, evidence string, ids ...string) []string {
+	t.Helper()
+	m := load(t, "valid.json")
+	r := run(m, 0)
+	r["evidence"] = []any{evidence}
+	if len(ids) > 0 {
+		var list []any
+		for _, id := range ids {
+			list = append(list, id)
+		}
+		r["entry_ids"] = list
+	}
+	return check(t, m)
+}
+
+func TestResults_PassWhoseEvidenceFailsEntries(t *testing.T) {
+	p := passRun(t, "testdata/results/evidence-bad.md#bad-entry", "CG-20261119T101500Z")
+	if len(p) != 1 || !strings.Contains(p[0], "fails the entries check") || !strings.Contains(p[0], "run row 1") {
+		t.Fatalf("expected one problem saying the evidence fails the entries check, got %v", p)
+	}
+}
+
+func TestResults_PassWhoseEvidenceHoldsNoEntry(t *testing.T) {
+	p := passRun(t, "testdata/results/evidence-bad.md#no-entries")
+	if len(p) == 0 || !strings.Contains(strings.Join(p, "\n"), "holds no entry") {
+		t.Fatalf("expected a problem saying the evidence holds no entry, got %v", p)
+	}
+}
+
+func TestResults_PassWhoseAnchorIsMissing(t *testing.T) {
+	p := passRun(t, "testdata/results/evidence.md#no-such-heading")
+	if len(p) == 0 || !strings.Contains(strings.Join(p, "\n"), "no heading") {
+		t.Fatalf("expected a problem saying the anchor names no heading, got %v", p)
+	}
+}
+
+func TestResults_PassWhoseEntryIDIsNotInItsEvidence(t *testing.T) {
+	p := passRun(t, "testdata/results/evidence-bad.md#other-entry", "CG-20261119T101500Z")
+	if len(p) != 1 || !strings.Contains(p[0], "CG-20261119T101500Z") || !strings.Contains(p[0], "not in its evidence") {
+		t.Fatalf("expected one problem naming the entry ID missing from the evidence, got %v", p)
+	}
+}
+
+func TestResults_FailedRunIsNotRechecked(t *testing.T) {
+	m := load(t, "valid.json")
+	r := run(m, 0)
+	r["evidence"] = []any{"testdata/results/evidence-bad.md#bad-entry"}
+	r["grade"] = "fail"
+	r["note"] = "its CLAIM has a placeholder Base commit"
+	if p := check(t, m); len(p) != 0 {
+		t.Fatalf("a failed run's evidence is expected to fail the entries check, got %v", p)
+	}
+}
+
+// The repository's own results files must pass, so a rule added to the
+// entries check later cannot leave a stale pass behind unnoticed.
+func TestResults_RepoFiles(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join(root, "results", "*.json"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no results files found: %v", err)
+	}
+	for _, f := range files {
+		p, err := CheckFile(f, root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(p) != 0 {
+			t.Errorf("%s:\n%s", f, strings.Join(p, "\n"))
+		}
+	}
+}
