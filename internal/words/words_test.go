@@ -34,3 +34,14 @@ func TestWords_Absent(t *testing.T) {
 		t.Errorf("expected the message to say skipped, got: %s", msg)
 	}
 }
+
+// The block on docs/paste-in-block.md is opened with four backticks so that
+// it can hold a three-backtick fence. The count used to stop at the first
+// line starting with three backticks, so words after an inner fence were
+// not counted (#40, CL-19).
+func TestWords_InnerFenceDoesNotEndTheBlock(t *testing.T) {
+	msg, ok := CheckFile(filepath.Join(dir, "inner-fence.md"))
+	if ok {
+		t.Fatalf("expected the 400 words after the inner fence to be counted, got: %s", msg)
+	}
+}
