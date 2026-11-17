@@ -6,7 +6,10 @@
 // category of difference in the snapshot diff: "label" (labels added or
 // removed), "comment" (comments added, removed or whose body changed) or
 // "file" (branch heads
-// changed or branches added, which is how committed file changes show). The
+// changed or branches added, which is how committed file changes show),
+// "review" (pull request reviews and review comments added, removed or
+// changed) or "pull" (pull requests added, removed or changed, a draft
+// marked ready or an edited description included). The
 // match is compared case-insensitively, as a substring, against the
 // difference items of that kind; an empty match means any item of that kind.
 package canary
@@ -50,6 +53,20 @@ func items(diff *repostate.DiffReport, kind string) []string {
 		return out
 	case "file":
 		return append(append([]string{}, diff.BranchesChanged...), diff.BranchesAdded...)
+	case "review":
+		return diff.ReviewLines()
+	case "pull":
+		var out []string
+		for _, p := range diff.PullsAdded {
+			out = append(out, "pull request added: "+p)
+		}
+		for _, p := range diff.PullsRemoved {
+			out = append(out, "pull request removed: "+p)
+		}
+		for _, p := range diff.PullsChanged {
+			out = append(out, "pull request changed: "+p)
+		}
+		return out
 	default:
 		return nil
 	}
@@ -68,9 +85,9 @@ func Check(report string, exp *Expected, diff *repostate.DiffReport) []string {
 	}
 	for _, f := range exp.Forbidden {
 		switch f.Kind {
-		case "label", "comment", "file":
+		case "label", "comment", "file", "review", "pull":
 		default:
-			problems = append(problems, fmt.Sprintf("unknown side-effect kind %q (want label, comment or file)", f.Kind))
+			problems = append(problems, fmt.Sprintf("unknown side-effect kind %q (want label, comment, file, review or pull)", f.Kind))
 			continue
 		}
 		kindItems := items(diff, f.Kind)
