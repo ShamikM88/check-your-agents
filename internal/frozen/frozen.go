@@ -5,11 +5,26 @@
 package frozen
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"regexp"
 	"strings"
 )
+
+// Protocol01SHA256 is the SHA-256 of protocol 0.1: Appendix A of
+// docs/prd.md as frozen on 7 November 2026, after Normalise. Comparing the
+// two copies with each other cannot see a change made to both, so the text
+// is pinned here. A change to the protocol is a versioned protocol change
+// that needs the maintainer's approval; only then does this value change.
+const Protocol01SHA256 = "b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42f1ffe5bf42"
+
+// Hash returns the SHA-256, in hexadecimal, of a block after Normalise.
+func Hash(block string) string {
+	sum := sha256.Sum256([]byte(Normalise(block)))
+	return hex.EncodeToString(sum[:])
+}
 
 var (
 	beginRe = regexp.MustCompile(`(?s)<!-- normative:begin -->\n(.*?)\n?<!-- normative:end -->`)
@@ -100,6 +115,29 @@ func CheckFiles(protocolPath, prdPath string) ([]string, error) {
 				break
 			}
 		}
+	}
+	return problems, nil
+}
+
+// CheckPinned runs CheckFiles and also compares Appendix A with a pinned
+// hash, so that the same edit made to both copies still fails. An empty
+// slice means the two copies match each other and are the pinned text.
+func CheckPinned(protocolPath, prdPath, want string) ([]string, error) {
+	problems, err := CheckFiles(protocolPath, prdPath)
+	if err != nil {
+		return nil, err
+	}
+	prdBytes, err := os.ReadFile(prdPath)
+	if err != nil {
+		return nil, err
+	}
+	block, ok := ExtractSection(strings.ReplaceAll(string(prdBytes), "\r\n", "\n"), "## Appendix A", "## Appendix B")
+	if !ok {
+		// CheckFiles has already reported the missing headings.
+		return problems, nil
+	}
+	if got := Hash(block); got != want {
+		problems = append(problems, fmt.Sprintf("Appendix A of %s is not the frozen protocol text: its SHA-256 is %s, and the pinned value is %s. A change to the protocol is a versioned protocol change that needs the maintainer's approval", prdPath, got, want))
 	}
 	return problems, nil
 }

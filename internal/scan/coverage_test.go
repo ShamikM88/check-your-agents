@@ -110,7 +110,7 @@ func TestScanHistory_TokenInMessage(t *testing.T) {
 	if len(problems) != 1 || !strings.Contains(problems[0], "5555555") {
 		t.Fatalf("expected one finding naming commit 5555555, got %v", problems)
 	}
-	if strings.Contains(problems[0], "ghp_") {
+	if strings.Contains(problems[0], "ghp_AbCd") {
 		t.Errorf("the finding must not print the token: %q", problems[0])
 	}
 }

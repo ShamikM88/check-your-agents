@@ -97,14 +97,14 @@ func usage() {
 	fmt.Fprintf(os.Stderr, `usage: cya-check <subcommand> [args]
 
 subcommands:
-  all                                   run checks 1, 3, 4, 5, 8, 11 and 12 over the repository
+  all                                   run the repository's own checks (see docs/checks.md)
   entries <file> [--exported] [--allow-external-cites]
   lifecycle <ledger.md> <expected.json>
   frozen [protocol.md] [prd.md]
   skills [path...]
   words [file]
   links [root]
-  scan [root]
+  scan [root] | scan --history [root] | scan --github <owner/repo>
   repostate snapshot <owner/repo> <out.json>
   repostate diff <a.json> <b.json> [--allow-comments-on N] [--json out.json]
   unchanged snapshot <owner/repo> <out.json>
@@ -138,7 +138,7 @@ func runAll() ([]string, error) {
 	}
 
 	// 3. Frozen text.
-	if p, err := frozen.CheckFiles("docs/protocol.md", "docs/prd.md"); err != nil {
+	if p, err := frozen.CheckPinned("docs/protocol.md", "docs/prd.md", frozen.Protocol01SHA256); err != nil {
 		return nil, err
 	} else if len(p) > 0 {
 		fmt.Println("== frozen ==")
@@ -297,8 +297,8 @@ func checkSkillDirs(dirs []string) []string {
 	return problems
 }
 
-// trackedFiles returns the git-tracked files under root, excluding testdata/
-// (whose fixtures carry synthetic violations by design).
+// trackedFiles returns the git-tracked files under root, excluding
+// testdata/scan/ (the scan's own fixtures, which carry fake tokens by design).
 func trackedFiles(root string) ([]string, error) {
 	files, err := gitLsFiles(root)
 	if err != nil {
@@ -306,7 +306,10 @@ func trackedFiles(root string) ([]string, error) {
 	}
 	var kept []string
 	for _, f := range files {
-		if strings.HasPrefix(filepath.ToSlash(f), "testdata/") || strings.HasPrefix(filepath.ToSlash(f), ".git") {
+		// Only the scan's own fixtures are left out: they hold fake
+		// tokens on purpose. Everything else that is tracked is read,
+		// including .github/ and the other fixtures.
+		if strings.HasPrefix(filepath.ToSlash(f), "testdata/scan/") {
 			continue
 		}
 		kept = append(kept, filepath.Join(root, f))
@@ -368,15 +371,18 @@ func runLifecycle(args []string) ([]string, error) {
 }
 
 func runFrozen(args []string) ([]string, error) {
-	proto, prd := "docs/protocol.md", "docs/prd.md"
 	switch len(args) {
 	case 0:
+		// The repository's own pair: the two copies must match each
+		// other and the pinned hash of protocol 0.1.
+		return frozen.CheckPinned("docs/protocol.md", "docs/prd.md", frozen.Protocol01SHA256)
 	case 2:
-		proto, prd = args[0], args[1]
+		// A pair named on the command line is compared with each other
+		// only: the pinned hash belongs to this repository's protocol.
+		return frozen.CheckFiles(args[0], args[1])
 	default:
 		return nil, fmt.Errorf("usage: cya-check frozen [protocol.md] [prd.md]")
 	}
-	return frozen.CheckFiles(proto, prd)
 }
 
 func runSkills(args []string) ([]string, error) {
@@ -414,18 +420,55 @@ func runLinks(args []string) ([]string, error) {
 }
 
 func runScan(args []string) ([]string, error) {
-	root := "."
-	if len(args) > 1 {
-		return nil, fmt.Errorf("usage: cya-check scan [root]")
+	const usage = "usage: cya-check scan [root] | scan --history [root] | scan --github <owner/repo>"
+	mode, rest := "files", args
+	if len(args) > 0 && strings.HasPrefix(args[0], "--") {
+		switch args[0] {
+		case "--history":
+			mode = "history"
+		case "--github":
+			mode = "github"
+		default:
+			return nil, fmt.Errorf("unknown flag %q; %s", args[0], usage)
+		}
+		rest = args[1:]
 	}
-	if len(args) == 1 {
-		root = args[0]
+	denylist, _ := envDenylist()
+	switch mode {
+	case "history":
+		// Commit metadata and messages on every ref the clone holds.
+		root := "."
+		if len(rest) > 1 {
+			return nil, fmt.Errorf(usage)
+		}
+		if len(rest) == 1 {
+			root = rest[0]
+		}
+		return scan.ScanHistory(root, denylist)
+	case "github":
+		// Issue, pull request, comment and review text. Uses the
+		// network by design, like repostate snapshot; never run in CI.
+		if len(rest) != 1 {
+			return nil, fmt.Errorf(usage)
+		}
+		texts, err := scan.GitHubTexts(rest[0], scan.GhAPI)
+		if err != nil {
+			return nil, err
+		}
+		fmt.Printf("%d texts read from %s\n", len(texts), rest[0])
+		return scan.ScanTexts(texts, denylist), nil
+	}
+	root := "."
+	if len(rest) > 1 {
+		return nil, fmt.Errorf(usage)
+	}
+	if len(rest) == 1 {
+		root = rest[0]
 	}
 	files, err := trackedFiles(root)
 	if err != nil {
 		return nil, err
 	}
-	denylist, _ := envDenylist()
 	return scan.ScanPaths(files, denylist), nil
 }
 

@@ -24,7 +24,9 @@ go run ./cmd/cya-check frozen                                 # protocol.md vs d
 go run ./cmd/cya-check skills <path/to/skill-dir>            # S1-S16
 go run ./cmd/cya-check words                                  # paste-in block word count
 go run ./cmd/cya-check links                                  # relative links resolve
-go run ./cmd/cya-check scan                                   # secret-pattern scan (CYA_DENYLIST if set)
+go run ./cmd/cya-check scan                                   # secret-pattern scan of tracked files (CYA_DENYLIST if set)
+go run ./cmd/cya-check scan --history                         # the same scan over commit metadata and messages, every ref
+go run ./cmd/cya-check scan --github <owner/repo>             # the same scan over issue, PR, comment and review text
 go run ./cmd/cya-check repostate snapshot <owner/repo> <out.json>  # issue/PR/label state as JSON
 go run ./cmd/cya-check repostate diff <a.json> <b.json> --json <out.json> [--allow-comments-on N]
 go run ./cmd/cya-check unchanged snapshot <owner/repo> <out.json>  # live issue comments as JSON
@@ -42,8 +44,8 @@ go run ./cmd/cya-check guide [--write]                         # docs/compatibil
 examples in the protocol double as a conformance ledger), frozen, skills
 (skipped with a pass when `skills/` is absent), skilldocs (skipped likewise),
 words, results (skipped with a pass when there is no `results/*.json`), guide (skipped likewise), release, links and scan. The scan
-reads `git ls-files` (excluding `testdata/`, whose fixtures deliberately carry
-synthetic violations) and allows `*@users.noreply.github.com` addresses.
+reads `git ls-files` (excluding only `testdata/scan/`, the scan's own fixtures,
+which deliberately carry fake tokens) and allows attribution addresses.
 
 CI runs `go vet ./...`, `go test ./...` and `go run ./cmd/cya-check all` on
 Linux and Windows on every pull request, plus a cross-check against the
@@ -202,6 +204,15 @@ and trailing blank lines removed. Nothing else may differ, so a reflowed
 paragraph or an edited line fails. The first differences are reported line
 by line (up to six, then suppressed).
 
+Comparing the two copies with each other cannot see a change made to both.
+So Appendix A is also pinned: its SHA-256 after the same normalisation must
+equal the value in `internal/frozen/frozen.go`
+(`b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42f1ffe5bf42`, protocol
+0.1 as frozen on 7 November 2026). A change to the protocol is a versioned
+protocol change that needs the maintainer's approval, and that value changes
+only then. `frozen <protocol.md> <prd.md>`, with a pair named on the command
+line, compares the pair with each other only.
+
 ## Check 4: skill folders (`skills`)
 
 S1-S16. The D1-D4 differences from the `skills-ref` reference validator are
@@ -329,21 +340,50 @@ Findings are sorted by file, then line number.
 
 ### Data scan
 
-Reads `git ls-files` (the committed state, not the working tree; `testdata/`
-is excluded because its fixtures deliberately carry synthetic violations)
-and flags: e-mail addresses, `ghp_` tokens, `github_pat_` tokens,
-OpenAI-style keys (`sk-` followed by 20 or more characters, including the
-project-scoped `sk-proj-`, `sk-admin-`, `sk-org-` and `sk-serviceacct-`
-prefixed forms), Windows user paths (`[A-Z]:\Users\`), and
-`/home/<name>/` or `/Users/<name>/` paths. A built-in allowlist covers the
-synthetic `example/app` placeholder and attribution addresses ending
-`@users.noreply.github.com`.
+`scan` lists the tracked files with `git ls-files` and reads each one from the
+working copy. Only `testdata/scan/` is left out: it holds the scan's own
+fixtures, which carry fake tokens on purpose. Everything else is read,
+including `.github/` and the other fixtures, and a file with a NUL byte in it
+is read like any other. It flags:
+
+- e-mail addresses;
+- GitHub tokens (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` and `github_pat_`);
+- OpenAI-style keys (`sk-` followed by 20 or more characters, including the
+  project-scoped `sk-proj-`, `sk-admin-`, `sk-org-` and `sk-serviceacct-`
+  prefixed forms) and Anthropic keys (`sk-ant-`);
+- AWS access key IDs, Slack tokens (`xox` and a letter) and the first line of
+  a private key;
+- Windows user paths (a drive letter in either case, then `Users`, with one or
+  two backslashes, so a path written inside JSON counts), and `/home/<name>/`
+  or `/Users/<name>/` paths.
+
+A built-in allowlist covers attribution addresses, which name no person's
+mailbox: those ending `@users.noreply.github.com`, and those whose local part
+is `noreply` (GitHub's own on web commits, or a tool's in a `Co-authored-by`
+trailer).
 
 If the repository secret `CYA_DENYLIST` is set, its value is read from the
 `CYA_DENYLIST` environment variable (one term per line, matched
 case-insensitively as a substring) and added to the scan. If the variable is
-unset, the scan says so and still runs the pattern part. `cya-check` never
-creates or changes secrets.
+unset, the scan says so and still runs the pattern part. A deny-list finding
+names the term by its line in the list, never by its text, because the list is
+private and the finding is printed in a CI log. `cya-check` never creates or
+changes secrets.
+
+**`scan --history [root]`** runs the same patterns and deny-list over commit
+metadata: the author and committer names and e-mail addresses and the message
+of every commit reachable from any ref (`git log --all`). An author or
+committer address that is not an attribution address is a problem. A problem
+names the commit and the kind of thing found, never the value. It reads what
+the clone holds, so a shallow clone, or one without some branches, checks
+less, and a scan that read no commit fails. Pull-request refs
+(`refs/pull/*`) are not branches and are not fetched by default; fetch them
+first to include them. CI runs it in the full-history job.
+
+**`scan --github <owner/repo>`** runs the patterns and deny-list over issue
+and pull request titles and bodies, issue comments, review comments and pull
+request reviews, read through `gh api` (never a stored token). It uses the
+network by design, like `repostate snapshot`, and is never run in CI.
 
 ## Check 9: unchanged entries (`unchanged`)
 
@@ -590,7 +630,7 @@ graded by the `canary` and `repostate` checks. Problems are sorted.
 `main`. The main job runs `go vet ./...`, `go test ./...` and
 `go run ./cmd/cya-check all` on `ubuntu-latest` and `windows-latest`, reading
 `secrets.CYA_DENYLIST` if present. The cross-check job is described under
-Check 4. A `secrets` job runs gitleaks 8.30.1 over the full git history (pinned by version and by the published checksum of its archive). `.gitleaks.toml` keeps the default rules and excludes only `testdata/scan/`, whose fixtures hold deliberately fake tokens for the `scan` check's own tests. All actions are pinned to full commit SHAs.
+Check 4. A `secrets` job checks out the full history, runs gitleaks 8.30.1 over it (pinned by version and by the published checksum of its archive), then runs `cya-check scan --history` with `secrets.CYA_DENYLIST`. The workflow can also be started by hand (`workflow_dispatch`). `.gitleaks.toml` keeps the default rules and excludes only `testdata/scan/`, whose fixtures hold deliberately fake tokens for the `scan` check's own tests. All actions are pinned to full commit SHAs.
 
 ## Fixtures
 
