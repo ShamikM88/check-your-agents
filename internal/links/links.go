@@ -11,9 +11,9 @@ import (
 	"fmt"
 	"html"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
-	"net/url"
 	"regexp"
 	"sort"
 	"strings"
@@ -22,6 +22,10 @@ import (
 
 var (
 	linkRe = regexp.MustCompile(`!?\[[^\]]*\]\(([^)\s]+)\)`)
+	// refDefRe is a reference-style link definition, `[label]: target`.
+	refDefRe = regexp.MustCompile(`^ {0,3}\[[^\]]+\]:[ \t]*<?([^\s>]+)>?`)
+	// hrefRe is the target of an HTML link, `<a href="target">`.
+	hrefRe = regexp.MustCompile(`(?i)<a\s[^>]*href\s*=\s*["']([^"']+)["']`)
 	// githubOnly matches ../issues/N and ../pull/N at any depth.
 	githubOnly = regexp.MustCompile(`^(\.\./)+(issues|pull)/[0-9]+$`)
 	headingRe  = regexp.MustCompile(`^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$`)
@@ -361,8 +365,20 @@ func CheckTree(root string) []string {
 				continue
 			}
 			// A link inside a code span or an HTML comment is not a link.
-			for _, m := range linkRe.FindAllStringSubmatch(htmlCommentRe.ReplaceAllString(stripCodeSpans(line), ""), -1) {
-				target := m[1]
+			// Inline links, reference-style definitions and HTML links are
+			// all checked.
+			text := htmlCommentRe.ReplaceAllString(stripCodeSpans(line), "")
+			var targets []string
+			for _, m := range linkRe.FindAllStringSubmatch(text, -1) {
+				targets = append(targets, m[1])
+			}
+			if m := refDefRe.FindStringSubmatch(text); m != nil {
+				targets = append(targets, m[1])
+			}
+			for _, m := range hrefRe.FindAllStringSubmatch(text, -1) {
+				targets = append(targets, m[1])
+			}
+			for _, target := range targets {
 				if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") ||
 					strings.HasPrefix(target, "mailto:") {
 					continue

@@ -39,7 +39,9 @@ go run ./cmd/cya-check guide [--write]                         # docs/compatibil
 ```
 
 `all` runs the repository's own checks: entries on `docs/protocol.md` (the
-examples in the protocol double as a conformance ledger), frozen, skills
+examples in the protocol double as a conformance ledger), on
+`docs/reference-ledger.md` with `--exported`, and on each `skills/*/SKILL.md`
+that shows worked examples with `--allow-external-cites`; frozen, skills
 (skipped with a pass when `skills/` is absent), skilldocs (skipped likewise),
 words, results (skipped with a pass when there is no `results/*.json`), guide (skipped likewise), release, links and scan. The scan
 reads `git ls-files` (excluding `testdata/`, whose fixtures deliberately carry
@@ -241,7 +243,10 @@ every fixture under `testdata/skillfmt/valid/` passes both validators.
 ## Check 5: paste-in word count (`words`)
 
 Counts the words of the paste-in block: the first fenced code block in
-`docs/paste-in-block.md`, counted as whitespace-separated tokens. The count
+`docs/paste-in-block.md`, counted as whitespace-separated tokens. The block
+ends only at a fence of the same character, at least as long as the one that
+opened it, so a four-backtick block can hold a three-backtick fence whose
+words still count. The count
 must be under 300. If the file does not exist yet (before issue #6 lands),
 the check reports "skipped: file absent" and passes.
 
@@ -286,6 +291,8 @@ against that category's items; an empty match means any item.
 ### Links
 
 Every relative link in `README.md`, `docs/**` and `skills/**` must resolve
+(an inline link `[text](target)`, a reference-style definition
+`[label]: target`, or an HTML link `<a href="target">`)
 to a file inside the repository: a link whose target escapes the repository
 root (such as `../../outside`) is reported even when the outside file exists
 on the machine running the check, and so is a link through a symlink inside
