@@ -8,6 +8,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/ShamikM88/check-your-agents/internal/entry"
+	"github.com/ShamikM88/check-your-agents/internal/links"
 	"io"
 	"os"
 	"path/filepath"
@@ -170,9 +172,20 @@ func Check(data []byte, root string) []string {
 		if len(r.Evidence) == 0 {
 			at("no evidence recorded")
 		}
+		evidenceOK := true
 		for _, e := range r.Evidence {
 			if msg := checkEvidence(e, root); msg != "" {
 				at("evidence %q %s", e, msg)
+				evidenceOK = false
+			}
+		}
+		// A grade is typed into the file, so nothing used to tie a pass
+		// to what the run produced. A run graded pass that records the
+		// entries check must have evidence that passes that check now:
+		// a rule added later cannot leave a stale pass behind.
+		if r.Grade == "pass" && contains(r.Checks, "entries") && evidenceOK && len(r.Evidence) > 0 {
+			for _, msg := range checkPassEvidence(r.Evidence, r.EntryIDs, root) {
+				at("%s", msg)
 			}
 		}
 		k := key{r.Test, r.Product, r.Model}
@@ -242,4 +255,91 @@ func contains(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+// checkPassEvidence reads the entries a passing run points at and returns a
+// problem for evidence that names no heading, holds no entry or fails the
+// entries check, and for a recorded entry ID that is not among the entries.
+// Evidence with an #anchor is the section under that heading; without one
+// it is the whole file. Citations of entries outside the section are
+// allowed, because a run's entries may cite the ledger around them.
+func checkPassEvidence(evidence, entryIDs []string, root string) []string {
+	var problems []string
+	found := map[string]bool{}
+	for _, e := range evidence {
+		path, frag := e, ""
+		if i := strings.Index(e, "#"); i >= 0 {
+			path, frag = e[:i], e[i+1:]
+		}
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("evidence %q cannot be read: %v", e, err))
+			continue
+		}
+		text := string(data)
+		if frag != "" {
+			section, ok := links.Section(text, frag)
+			if !ok {
+				problems = append(problems, fmt.Sprintf("evidence %q names no heading in that file", e))
+				continue
+			}
+			text = section
+		}
+		// An evidence file wraps a run's entries in a fenced block so
+		// that they show as written. The entries check reads a fenced
+		// block as one entry, so the wrapper is taken off first and
+		// every entry inside it is checked, not only the first.
+		text = unwrapFences(text)
+		entries := entry.Parse(text)
+		if len(entries) == 0 {
+			problems = append(problems, fmt.Sprintf("is graded pass, but its evidence %q holds no entry", e))
+			continue
+		}
+		for _, en := range entries {
+			found[strings.TrimSpace(en.Fields["Entry ID"])] = true
+		}
+		if p := entry.Check(text, entry.Options{AllowExternalCites: true}); len(p) > 0 {
+			problems = append(problems, fmt.Sprintf("is graded pass, but its evidence %q fails the entries check (%d problem(s)); the first: %s", e, len(p), p[0]))
+		}
+	}
+	if len(problems) == 0 {
+		for _, id := range entryIDs {
+			if !found[id] {
+				problems = append(problems, fmt.Sprintf("entry ID %s is not in its evidence", id))
+			}
+		}
+	}
+	return problems
+}
+
+var fenceLineRe = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
+
+// unwrapFences removes the opening and closing lines of every outermost
+// fenced block and keeps what is inside, including any fence nested in it.
+// A fence that is never closed is left as it is.
+func unwrapFences(text string) string {
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	var out []string
+	for i := 0; i < len(lines); i++ {
+		m := fenceLineRe.FindStringSubmatch(lines[i])
+		if m == nil || (m[1][0] == '`' && strings.Contains(m[2], "`")) {
+			out = append(out, lines[i])
+			continue
+		}
+		end := -1
+		for j := i + 1; j < len(lines); j++ {
+			c := fenceLineRe.FindStringSubmatch(lines[j])
+			if c != nil && c[1][0] == m[1][0] && len(c[1]) >= len(m[1]) && strings.TrimSpace(c[2]) == "" {
+				end = j
+				break
+			}
+		}
+		if end < 0 {
+			out = append(out, lines[i])
+			continue
+		}
+		out = append(out, lines[i+1:end]...)
+		i = end
+	}
+	return strings.Join(out, "\n")
 }

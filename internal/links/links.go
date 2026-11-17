@@ -11,9 +11,9 @@ import (
 	"fmt"
 	"html"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
-	"net/url"
 	"regexp"
 	"sort"
 	"strings"
@@ -448,4 +448,54 @@ func hasAnchor(md, frag string) bool {
 		frag = dec
 	}
 	return anchors(md)[strings.ToLower(frag)]
+}
+
+// Section returns the part of md under the heading whose anchor is frag:
+// from the line after that heading to the next heading of the same or a
+// higher level, or to the end. Only ATX headings (`#`) outside fenced blocks
+// are read, with GitHub's slugs; a repeated heading takes -1, -2 and so on.
+// It reports whether the heading was found.
+func Section(md, frag string) (string, bool) {
+	frag = strings.ToLower(frag)
+	taken := map[string]bool{}
+	next := map[string]int{}
+	anchorOf := func(text string) string {
+		sl := slug(text)
+		if !taken[sl] {
+			taken[sl] = true
+			return sl
+		}
+		n := next[sl]
+		for {
+			n++
+			if cand := fmt.Sprintf("%s-%d", sl, n); !taken[cand] {
+				taken[cand] = true
+				next[sl] = n
+				return cand
+			}
+		}
+	}
+	lines := strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n")
+	var f fence
+	start, level := -1, 0
+	for i, line := range lines {
+		if f.step(line) {
+			continue
+		}
+		m := headingRe.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		l := len(strings.TrimLeft(line, " ")) - len(strings.TrimLeft(strings.TrimLeft(line, " "), "#"))
+		if start >= 0 && l <= level {
+			return strings.Join(lines[start:i], "\n"), true
+		}
+		if start < 0 && anchorOf(m[1]) == frag {
+			start, level = i+1, l
+		}
+	}
+	if start < 0 {
+		return "", false
+	}
+	return strings.Join(lines[start:], "\n"), true
 }
