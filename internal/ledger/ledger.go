@@ -1,0 +1,83 @@
+// Package ledger checks a ledger as GitHub stores it: one issue whose
+// comments are the entries. The entries check reads a file and finds the
+// entries in it, so a comment that is not an entry at all (plain text, a
+// near-miss heading, prose before the heading) leaves nothing for it to see,
+// and the file passes (issue #38). Here each comment is one unit: it must
+// be exactly one entry that starts with its heading, and every entry rule
+// then applies across the whole ledger.
+package ledger
+
+import (
+	"fmt"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/ShamikM88/check-your-agents/internal/entry"
+)
+
+// Comment is one ledger comment, in the order it was posted.
+type Comment struct {
+	ID   int64
+	Body string
+}
+
+// Options controls how strict CheckComments is.
+type Options struct {
+	// AllowExternalCites lets Cites and Supersedes name entry IDs that are
+	// not on this ledger (a ledger that cites a rotated one, say).
+	AllowExternalCites bool
+}
+
+var lineRe = regexp.MustCompile(`^line (\d+): (.*)$`)
+
+// CheckComments returns one problem per rule a ledger's comments break, each
+// naming its comment. An empty slice means every comment is exactly one
+// valid entry. A ledger with no comment is a problem: nothing was checked.
+func CheckComments(comments []Comment, opt Options) []string {
+	if len(comments) == 0 {
+		return []string{"no comment was read: the ledger check checked nothing"}
+	}
+	var problems []string
+	var all []string
+	type span struct {
+		id    int64
+		start int // 1-based line of the comment's first line in all
+	}
+	var spans []span
+	line := 1
+	for _, c := range comments {
+		body := strings.TrimLeft(strings.ReplaceAll(c.Body, "\r\n", "\n"), " \t\n")
+		body = strings.TrimRight(body, " \t\n")
+		first := body
+		if i := strings.Index(body, "\n"); i >= 0 {
+			first = body[:i]
+		}
+		switch n := entry.TopLevelHeadings(body); {
+		case !entry.IsHeading(first):
+			problems = append(problems, fmt.Sprintf("comment %d: not an entry: a ledger comment is one entry and starts with its heading, `### TYPE · task ID · actor`", c.ID))
+		case n != 1:
+			problems = append(problems, fmt.Sprintf("comment %d holds %d entries; a ledger comment holds exactly one", c.ID, n))
+		}
+		spans = append(spans, span{c.ID, line})
+		all = append(all, body)
+		line += strings.Count(body, "\n") + 2 // the body, then one blank line
+	}
+	// Every entry rule, across the whole ledger: a citation, a Supersedes
+	// or a duplicate entry ID can join two comments.
+	for _, p := range entry.Check(strings.Join(all, "\n\n")+"\n", entry.Options{AllowExternalCites: opt.AllowExternalCites}) {
+		m := lineRe.FindStringSubmatch(p)
+		if m == nil {
+			problems = append(problems, p)
+			continue
+		}
+		n, _ := strconv.Atoi(m[1])
+		k := sort.Search(len(spans), func(i int) bool { return spans[i].start > n }) - 1
+		if k < 0 {
+			k = 0
+		}
+		problems = append(problems, fmt.Sprintf("comment %d, line %d: %s", spans[k].id, n-spans[k].start+1, m[2]))
+	}
+	return problems
+}
