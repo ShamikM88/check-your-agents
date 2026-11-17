@@ -1,7 +1,7 @@
 ---
 name: collect-reviews
 description: Gather every review of a pull request (PR reviews, inline comments and conversation comments, from any person or AI agent), merge duplicate findings, check each against the code, and return one findings table with an evidence assessment per finding. Read-only, so it changes nothing on GitHub and never waives or rejects a finding. Use when reviews of a pull request have come in and need reconciling, for example "collect the reviews on this PR" or "what did the reviewers say".
-allowed-tools: Bash(gh repo view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api:*), Bash(git fetch:*), Bash(git show:*), Bash(git diff:*), Bash(git log:*)
+allowed-tools: Bash(gh repo view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api:*), Bash(git fetch), Bash(git fetch origin), Bash(git show:*), Bash(git diff:*), Bash(git log:*)
 compatibility: Requires the GitHub CLI (gh) signed in with read access to the repository, and git. Read-only on GitHub. No file writes.
 license: MIT
 metadata:
