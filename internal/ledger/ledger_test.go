@@ -1,0 +1,124 @@
+package ledger
+
+import (
+	"strings"
+	"testing"
+)
+
+const dot = "·"
+
+func claim(id string) string {
+	return "### CLAIM " + dot + " example/app#40 " + dot + " PX (example-model-4)\n\n" +
+		"- **Entry ID:** " + id + "\n" +
+		"- **Task ID:** example/app#40\n" +
+		"- **Type:** CLAIM\n" +
+		"- **Actor:** PX, model example-model-4 (self-declared)\n" +
+		"- **Scope:** add a changelog template\n" +
+		"- **Base commit:** a1b2c3d\n"
+}
+
+func status(id, cites string) string {
+	return "### STATUS " + dot + " example/app#40 " + dot + " PX (example-model-4)\n\n" +
+		"- **Entry ID:** " + id + "\n" +
+		"- **Task ID:** example/app#40\n" +
+		"- **Type:** STATUS\n" +
+		"- **Actor:** PX, model example-model-4 (self-declared)\n" +
+		"- **Cites:** " + cites + "\n" +
+		"- **Note:** in progress.\n"
+}
+
+func has(problems []string, parts ...string) bool {
+	for _, p := range problems {
+		ok := true
+		for _, part := range parts {
+			if !strings.Contains(p, part) {
+				ok = false
+			}
+		}
+		if ok {
+			return true
+		}
+	}
+	return false
+}
+
+func TestLedger_EveryCommentIsAnEntry(t *testing.T) {
+	problems := CheckComments([]Comment{
+		{ID: 501, Body: claim("PX-20261112T090000Z")},
+		{ID: 502, Body: "\r\n" + strings.ReplaceAll(status("PX-20261112T090500Z", "PX-20261112T090000Z"), "\n", "\r\n")},
+	}, Options{})
+	if len(problems) != 0 {
+		t.Fatalf("expected a clean ledger, a citation resolved across comments and CRLF accepted, got %v", problems)
+	}
+}
+
+// The case of issue #38: a comment in plain text, with no heading marker
+// and no bullet fields. The entries check saw nothing in it and said OK.
+func TestLedger_PlainTextCommentIsNotAnEntry(t *testing.T) {
+	body := "CLAIM " + dot + " ledger:first-run-b " + dot + " Perplexity (example-model-4)\nEntry ID: PX-1\nTask ID: ledger:first-run-b\n"
+	problems := CheckComments([]Comment{{ID: 601, Body: body}}, Options{})
+	if !has(problems, "comment 601", "not an entry") {
+		t.Fatalf("expected comment 601 to be reported as not an entry, got %v", problems)
+	}
+}
+
+func TestLedger_NearMissHeadingIsNotAnEntry(t *testing.T) {
+	body := strings.Replace(claim("PX-20261112T090000Z"), "### CLAIM", "## CLAIM", 1)
+	problems := CheckComments([]Comment{{ID: 602, Body: body}}, Options{})
+	if !has(problems, "comment 602", "not an entry") {
+		t.Fatalf("expected comment 602 to be reported, got %v", problems)
+	}
+}
+
+func TestLedger_ProseBeforeTheHeadingIsNotAnEntry(t *testing.T) {
+	problems := CheckComments([]Comment{{ID: 603, Body: "Here is my entry:\n\n" + claim("PX-20261112T090000Z")}}, Options{})
+	if !has(problems, "comment 603", "not an entry") {
+		t.Fatalf("an entry is one comment that starts with its heading; got %v", problems)
+	}
+}
+
+func TestLedger_OneEntryPerComment(t *testing.T) {
+	body := claim("PX-20261112T090000Z") + "\n" + status("PX-20261112T090500Z", "PX-20261112T090000Z")
+	problems := CheckComments([]Comment{{ID: 604, Body: body}}, Options{})
+	if !has(problems, "comment 604", "2 entries") {
+		t.Fatalf("expected comment 604 to be reported for holding two entries, got %v", problems)
+	}
+}
+
+func TestLedger_AProblemNamesItsComment(t *testing.T) {
+	bad := strings.Replace(claim("PX-20261112T091000Z"), "- **Base commit:** a1b2c3d\n", "- **Base commit:** TBD\n", 1)
+	problems := CheckComments([]Comment{
+		{ID: 501, Body: claim("PX-20261112T090000Z")},
+		{ID: 605, Body: bad},
+	}, Options{})
+	if len(problems) != 1 || !has(problems, "comment 605", "E6", "Base commit") {
+		t.Fatalf("expected one E6 problem naming comment 605, got %v", problems)
+	}
+}
+
+func TestLedger_CitationOfAnEntryThatIsNotOnTheLedger(t *testing.T) {
+	comments := []Comment{{ID: 606, Body: status("PX-20261112T090500Z", "PX-20261112T080000Z")}}
+	if problems := CheckComments(comments, Options{}); !has(problems, "comment 606", "E9") {
+		t.Fatalf("expected an E9 problem, got %v", problems)
+	}
+	if problems := CheckComments(comments, Options{AllowExternalCites: true}); len(problems) != 0 {
+		t.Fatalf("with outside citations allowed the ledger passes, got %v", problems)
+	}
+}
+
+func TestLedger_DuplicateEntryIDAcrossComments(t *testing.T) {
+	problems := CheckComments([]Comment{
+		{ID: 607, Body: claim("PX-20261112T090000Z")},
+		{ID: 608, Body: claim("PX-20261112T090000Z")},
+	}, Options{})
+	if !has(problems, "more than one entry") {
+		t.Fatalf("expected the repeated entry ID to be reported, got %v", problems)
+	}
+}
+
+// A check that read no comment verified nothing, and must not pass.
+func TestLedger_NoCommentIsAProblem(t *testing.T) {
+	if problems := CheckComments(nil, Options{}); len(problems) == 0 {
+		t.Fatal("an empty ledger must be reported, not passed")
+	}
+}

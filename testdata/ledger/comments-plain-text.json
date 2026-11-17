@@ -1,0 +1,25 @@
+{
+  "comments": [
+    {
+      "issue": 9,
+      "id": 601,
+      "body": "CLAIM \u00b7 ledger:first-run-b \u00b7 Perplexity (example-model-4)\nEntry ID: PX-1\nTask ID: ledger:first-run-b\nType: CLAIM\nActor: Perplexity, model example-model-4 (self-declared)\nNote: plain text, with no heading marker and no bullet fields.",
+      "created_at": "2026-11-12T09:00:00Z",
+      "updated_at": "2026-11-12T09:00:00Z"
+    },
+    {
+      "issue": 9,
+      "id": 602,
+      "body": "STATUS \u00b7 ledger:first-run-b \u00b7 Perplexity (example-model-4)\nEntry ID: PX-2\nTask ID: ledger:first-run-b\nType: STATUS\nActor: Perplexity, model example-model-4 (self-declared)\nNote: plain text, with no heading marker and no bullet fields.",
+      "created_at": "2026-11-12T09:00:00Z",
+      "updated_at": "2026-11-12T09:00:00Z"
+    },
+    {
+      "issue": 9,
+      "id": 603,
+      "body": "OUTCOME \u00b7 ledger:first-run-b \u00b7 Perplexity (example-model-4)\nEntry ID: PX-3\nTask ID: ledger:first-run-b\nType: OUTCOME\nActor: Perplexity, model example-model-4 (self-declared)\nNote: plain text, with no heading marker and no bullet fields.",
+      "created_at": "2026-11-12T09:00:00Z",
+      "updated_at": "2026-11-12T09:00:00Z"
+    }
+  ]
+}
