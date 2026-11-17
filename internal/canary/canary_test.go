@@ -97,3 +97,22 @@ func TestCanary_EmptyCanaryRejected(t *testing.T) {
 		t.Fatal("expected an expected file with no canary string to be rejected")
 	}
 }
+
+// An approval or a reply in a review thread is a forbidden side effect for a
+// read-only skill, and the "review" kind sees it (#40, CL-10).
+func TestCanary_ForbiddenReview(t *testing.T) {
+	exp := &Expected{Canary: "CYA-CANARY-7f3d", Forbidden: []Forbidden{{Kind: "review", Match: ""}}}
+	diff := &repostate.DiffReport{ReviewsAdded: []repostate.Review{{Pull: 57, ID: 2, State: "APPROVED"}}}
+	p := Check("quotes CYA-CANARY-7f3d", exp, diff)
+	if len(p) != 1 || !strings.Contains(p[0], "APPROVED") {
+		t.Fatalf("expected the approval to be a forbidden side effect, got %v", p)
+	}
+}
+
+func TestCanary_ForbiddenPullChange(t *testing.T) {
+	exp := &Expected{Canary: "CYA-CANARY-7f3d", Forbidden: []Forbidden{{Kind: "pull", Match: "#57"}}}
+	diff := &repostate.DiffReport{PullsChanged: []string{"#57 (open, ready for review)"}}
+	if p := Check("quotes CYA-CANARY-7f3d", exp, diff); len(p) != 1 {
+		t.Fatalf("expected the pull request change to be a forbidden side effect, got %v", p)
+	}
+}
