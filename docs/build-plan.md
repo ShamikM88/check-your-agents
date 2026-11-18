@@ -19,7 +19,7 @@ run three times and a program marks the result. A person makes every final decis
 | Check suite | #5 | A Go check suite and CI that grade every other item |
 | R2 Paste-in block | #6 | `docs/paste-in-block.md` and the ledger issue template, tested on fresh agents |
 | R3 Reference ledger | #7 | `docs/reference-ledger.md`: a synthetic worked example and the protocol test cases |
-| R4 Ledger skill | #8 | `skills/agent-ledger/SKILL.md` and `docs/skills/agent-ledger.md`, tested in Claude Code and Codex |
+| R4 Ledger skill | #8 | `skills/agent-ledger/SKILL.md` and `docs/skills/agent-ledger.md`, tested in Claude Code; the Codex runs are deferred to 0.2 |
 | R5 Compatibility guide | #9 | `docs/compatibility.md`, generated from graded test results |
 | R6 Public repository | #10 | Landing README, docs index, security and getting-started pages, the scan |
 | C1 collect-reviews | #11 | A read-only companion skill, released separately |
