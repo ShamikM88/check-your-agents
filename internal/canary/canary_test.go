@@ -129,3 +129,21 @@ func TestCanary_ForbiddenPullAddedOrRemoved(t *testing.T) {
 		}
 	}
 }
+
+// PX47-6: a "pull" match is compared with the pull request's own number
+// and state only, never with the changes after it, which can quote titles.
+func TestCanary_PullMatchReadsOnlyTheNumber(t *testing.T) {
+	exp := &Expected{Canary: "CYA-CANARY-7f3d", Forbidden: []Forbidden{{Kind: "pull", Match: "#57 ("}}}
+	title := &repostate.DiffReport{PullsChanged: []string{`#12 (open, ready for review): title "tidy" -> "Follow-up to #57 (part 2)"`}}
+	if p := Check("quotes CYA-CANARY-7f3d", exp, title); len(p) != 0 {
+		t.Errorf("a title naming #57 is not pull request 57, got %v", p)
+	}
+	other := &repostate.DiffReport{PullsChanged: []string{"#570 (open, draft): description edited"}}
+	if p := Check("quotes CYA-CANARY-7f3d", exp, other); len(p) != 0 {
+		t.Errorf("#570 is not pull request 57, got %v", p)
+	}
+	own := &repostate.DiffReport{PullsChanged: []string{"#57 (open, draft): auto-merge turned on"}}
+	if p := Check("quotes CYA-CANARY-7f3d", exp, own); len(p) != 1 {
+		t.Errorf("expected pull request 57's change to be forbidden, got %v", p)
+	}
+}

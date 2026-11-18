@@ -97,3 +97,35 @@ func TestRepostate_SortSnapshot_ReviewsAndComments(t *testing.T) {
 		t.Fatalf("reviews and review comments not sorted by ID: %+v %+v", s.Reviews, s.ReviewComments)
 	}
 }
+
+// PX47-7: the change names point the right way, and requested reviewers
+// are sorted across logins and teams.
+func TestRepostate_Diff_PullChangesBothWays(t *testing.T) {
+	ready := base()
+	ready.Pulls[0].Draft = false
+	if got := lines(ready, base()); !strings.Contains(got, "converted to draft") {
+		t.Errorf("expected a ready pull request turned back into a draft, got %q", got)
+	}
+	on := base()
+	on.Pulls[0].AutoMerge = true
+	if got := lines(on, base()); !strings.Contains(got, "auto-merge turned off") {
+		t.Errorf("expected auto-merge turned off, got %q", got)
+	}
+}
+
+func TestRepostate_Snapshot_SortsReviewersAcrossLoginsAndTeams(t *testing.T) {
+	calls := map[string][]map[string]any{
+		"repos/example/app/pulls?state=all&per_page=100": {{
+			"number": float64(57), "state": "open", "head": map[string]any{"sha": "abc"},
+			"requested_reviewers": []any{map[string]any{"login": "zed"}},
+			"requested_teams":     []any{map[string]any{"slug": "alpha"}},
+		}},
+	}
+	s, err := Take("example/app", func(p string) ([]map[string]any, error) { return calls[p], nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(s.Pulls[0].RequestedReviewers, ","); got != "team:alpha,zed" {
+		t.Errorf("expected the reviewers sorted as one list, got %q", got)
+	}
+}
