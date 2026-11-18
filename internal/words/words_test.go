@@ -41,7 +41,8 @@ func TestWords_Absent(t *testing.T) {
 // not counted (#40, CL-19).
 func TestWords_InnerFenceDoesNotEndTheBlock(t *testing.T) {
 	msg, ok := CheckFile(filepath.Join(dir, "inner-fence.md"))
-	if ok {
+	// CU48-1: the failure must be the word count, not a missing block.
+	if ok || !strings.Contains(msg, "which is not under 300") {
 		t.Fatalf("expected the 400 words after the inner fence to be counted, got: %s", msg)
 	}
 }
@@ -50,7 +51,7 @@ func TestWords_InnerFenceDoesNotEndTheBlock(t *testing.T) {
 // the words after it are counted.
 func TestWords_TextAfterAFenceDoesNotCloseTheBlock(t *testing.T) {
 	msg, ok := CheckFile(filepath.Join(dir, "text-after-fence.md"))
-	if ok {
+	if ok || !strings.Contains(msg, "which is not under 300") {
 		t.Fatalf("expected the 400 words after the fence-like line to be counted, got: %s", msg)
 	}
 }
