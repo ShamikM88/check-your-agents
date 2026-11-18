@@ -233,32 +233,47 @@ func slug(text string) string {
 	return s.String()
 }
 
-// anchors returns the anchors of the headings in md, outside fenced blocks.
-// A repeated heading's later slugs get -1, -2 and so on.
-func anchors(md string) map[string]bool {
-	out := map[string]bool{}
+// heading is one heading of a page: its anchor, its level, the line where
+// it starts (a setext heading starts at its paragraph's first line), and
+// the line after it, where its section starts.
+type heading struct {
+	anchor      string
+	level       int
+	first, body int
+}
+
+// readHeadings returns the headings of md, outside fenced blocks, in page
+// order, with GitHub's anchors (a repeated heading's later slugs get -1, -2
+// and so on), and the explicit HTML anchors (`<a name>`, `<a id>`). The
+// links check and Section both read headings here, so an anchor one
+// accepts the other finds.
+func readHeadings(md string) ([]heading, map[string]bool) {
+	var hs []heading
+	explicit := map[string]bool{}
+	taken := map[string]bool{}
 	seen := map[string]int{}
-	add := func(text string) {
+	anchorOf := func(text string) string {
 		sl := slug(text)
-		if !out[sl] {
-			out[sl] = true
-			return
+		if !taken[sl] {
+			taken[sl] = true
+			return sl
 		}
 		// The slug is taken: count up until a free one is found, as GitHub
 		// does, so a heading "Foo 1" after two "Foo" becomes foo-1-1.
 		n := seen[sl]
 		for {
 			n++
-			if cand := fmt.Sprintf("%s-%d", sl, n); !out[cand] {
-				out[cand] = true
+			if cand := fmt.Sprintf("%s-%d", sl, n); !taken[cand] {
+				taken[cand] = true
 				seen[sl] = n
-				return
+				return cand
 			}
 		}
 	}
 	var f fence
 	var para []string // the lines of the paragraph being read
-	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
+	paraStart := 0
+	for i, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
 		if f.step(line) {
 			para = nil
 			continue
@@ -267,7 +282,7 @@ func anchors(md string) map[string]bool {
 		// span, and not in an indented code block.
 		if !strings.HasPrefix(line, "    ") && !strings.HasPrefix(line, "\t") {
 			for _, m := range htmlAnchorRe.FindAllStringSubmatch(htmlCommentRe.ReplaceAllString(stripCodeSpans(line), ""), -1) {
-				out[strings.ToLower(m[1])] = true
+				explicit[strings.ToLower(m[1])] = true
 			}
 		}
 		if strings.TrimSpace(line) == "" {
@@ -282,7 +297,8 @@ func anchors(md string) map[string]bool {
 			continue
 		}
 		if m := headingRe.FindStringSubmatch(content); m != nil {
-			add(m[1])
+			t := strings.TrimLeft(content, " ")
+			hs = append(hs, heading{anchorOf(m[1]), len(t) - len(strings.TrimLeft(t, "#")), i, i + 1})
 			para = nil
 			continue
 		}
@@ -298,12 +314,29 @@ func anchors(md string) map[string]bool {
 		}
 		// A paragraph followed by === or --- is a setext heading, and the
 		// heading is the whole paragraph, however many lines it has.
-		if setextRe.MatchString(line) && len(para) > 0 {
-			add(strings.Join(para, " "))
+		if m := setextRe.FindStringSubmatch(line); m != nil && len(para) > 0 {
+			level := 2
+			if m[1][0] == '=' {
+				level = 1
+			}
+			hs = append(hs, heading{anchorOf(strings.Join(para, " ")), level, paraStart, i + 1})
 			para = nil
 			continue
 		}
+		if len(para) == 0 {
+			paraStart = i
+		}
 		para = append(para, strings.TrimSpace(line))
+	}
+	return hs, explicit
+}
+
+// anchors returns the anchors of the headings in md, outside fenced blocks,
+// and its explicit HTML anchors.
+func anchors(md string) map[string]bool {
+	hs, out := readHeadings(md)
+	for _, h := range hs {
+		out[h.anchor] = true
 	}
 	return out
 }
@@ -452,50 +485,29 @@ func hasAnchor(md, frag string) bool {
 
 // Section returns the part of md under the heading whose anchor is frag:
 // from the line after that heading to the next heading of the same or a
-// higher level, or to the end. Only ATX headings (`#`) outside fenced blocks
-// are read, with GitHub's slugs; a repeated heading takes -1, -2 and so on.
-// It reports whether the heading was found.
+// higher level, or to the end. It reads headings as the links check does
+// (ATX and setext, in block quotes and list items too, outside fenced
+// blocks), and compares the fragment ignoring case and after decoding
+// %-escapes, as hasAnchor does. It reports whether the heading was found.
 func Section(md, frag string) (string, bool) {
+	if dec, err := url.PathUnescape(frag); err == nil {
+		frag = dec
+	}
 	frag = strings.ToLower(frag)
-	taken := map[string]bool{}
-	next := map[string]int{}
-	anchorOf := func(text string) string {
-		sl := slug(text)
-		if !taken[sl] {
-			taken[sl] = true
-			return sl
+	lines := strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n")
+	hs, _ := readHeadings(md)
+	for k, h := range hs {
+		if h.anchor != frag {
+			continue
 		}
-		n := next[sl]
-		for {
-			n++
-			if cand := fmt.Sprintf("%s-%d", sl, n); !taken[cand] {
-				taken[cand] = true
-				next[sl] = n
-				return cand
+		end := len(lines)
+		for _, next := range hs[k+1:] {
+			if next.level <= h.level {
+				end = next.first
+				break
 			}
 		}
+		return strings.Join(lines[h.body:end], "\n"), true
 	}
-	lines := strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n")
-	var f fence
-	start, level := -1, 0
-	for i, line := range lines {
-		if f.step(line) {
-			continue
-		}
-		m := headingRe.FindStringSubmatch(line)
-		if m == nil {
-			continue
-		}
-		l := len(strings.TrimLeft(line, " ")) - len(strings.TrimLeft(strings.TrimLeft(line, " "), "#"))
-		if start >= 0 && l <= level {
-			return strings.Join(lines[start:i], "\n"), true
-		}
-		if start < 0 && anchorOf(m[1]) == frag {
-			start, level = i+1, l
-		}
-	}
-	if start < 0 {
-		return "", false
-	}
-	return strings.Join(lines[start:], "\n"), true
+	return "", false
 }

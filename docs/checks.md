@@ -433,7 +433,10 @@ For each run, it fails on:
   this is what ties a pass to what the run produced; a rule added to `entries`
   later cannot leave a stale pass behind. The evidence is the section under the `#anchor`'s
   heading (to the next heading of the same or a higher level), or the whole
-  file when there is no anchor. A fenced block that wraps the entries is taken
+  file when there is no anchor. Headings are read as the `links` check reads
+  them (ATX and setext, in block quotes and list items too), and the anchor
+  is compared ignoring case and after decoding %-escapes, so any anchor
+  `links` accepts names a section. A fenced block that wraps the entries is taken
   off first, so every entry inside it is checked. The run fails when the
   anchor names no heading, the evidence holds no entry, an entry fails the
   entries check (citations of entries outside the section are allowed), or a
