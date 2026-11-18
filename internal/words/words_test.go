@@ -45,3 +45,12 @@ func TestWords_InnerFenceDoesNotEndTheBlock(t *testing.T) {
 		t.Fatalf("expected the 400 words after the inner fence to be counted, got: %s", msg)
 	}
 }
+
+// PX48-3: a fence line with text after it does not close the block, so
+// the words after it are counted.
+func TestWords_TextAfterAFenceDoesNotCloseTheBlock(t *testing.T) {
+	msg, ok := CheckFile(filepath.Join(dir, "text-after-fence.md"))
+	if ok {
+		t.Fatalf("expected the 400 words after the fence-like line to be counted, got: %s", msg)
+	}
+}
