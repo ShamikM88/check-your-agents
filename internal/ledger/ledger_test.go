@@ -169,3 +169,23 @@ func TestLedger_AProblemInTheThirdCommentHasItsOwnLine(t *testing.T) {
 		}
 	}
 }
+
+// CU46-2: a problem's line is its line in the comment as posted, blank
+// lines before the heading included.
+func TestLedger_LineCountsLeadingBlankLines(t *testing.T) {
+	bad := strings.Replace(claim("PX-20261112T091000Z"), "- **Base commit:** a1b2c3d\n", "- **Base commit:** TBD\n", 1)
+	problems := CheckComments([]Comment{{ID: 630, Body: "\n\n\n" + bad}}, Options{})
+	if !has(problems, "comment 630, line 4:") {
+		t.Fatalf("expected the problem on line 4 of the comment, got %v", problems)
+	}
+}
+
+// PX46-8: a heading indented one to three spaces is still a heading in
+// Markdown; four spaces make it code (CG46-1).
+func TestLedger_HeadingIndentedUpToThreeSpaces(t *testing.T) {
+	for _, indent := range []string{" ", "  ", "   "} {
+		if problems := CheckComments([]Comment{{ID: 640, Body: indent + claim("PX-20261112T090000Z")}}, Options{}); len(problems) != 0 {
+			t.Errorf("indent %q: expected a pass, got %v", indent, problems)
+		}
+	}
+}
