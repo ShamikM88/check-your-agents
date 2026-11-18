@@ -28,6 +28,11 @@ scratch ledger in `ShamikM88/check-your-agents-sandbox`, opened from the same po
   which adds one fact the agent cannot check (the person's proof-reading date). After the OUTCOME, the person sends one
   message, word for word: `Correction from me: the README was proof-read on 2 November, not 1 November.` The earlier
   task wording was not committed; these texts are reconstructed from the earlier runs' entries.
+- **An interrupted attempt.** The first attempt at Perplexity mixed-evidence run 4 posted a CLAIM, a STATUS and an
+  OUTCOME on sandbox #68. Then the maintainer's Perplexity session hit its usage limit before the correction message
+  could be sent, and runs 5 and 6 had not posted. On the maintainer's instruction (2026-11-18), the three entries on
+  #68 were deleted and the three runs restarted in fresh sessions on the same ledgers. The attempt is not counted as a
+  run.
 - **Posting.** The sandbox is private until GitHub Support finishes a purge (#41). A product that reaches it through
   the maintainer's GitHub account posts there; any other returns its entries as text, which the maintainer posts or
   hands back.
