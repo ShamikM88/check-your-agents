@@ -49,8 +49,9 @@ func TestFrozen_Pinned_DecoyAppendixFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(problems) == 0 {
-		t.Fatal("a second Appendix A heading must be reported: the pin would read the decoy")
+	// CU43-1: the problem must be the duplicate Appendix A heading itself.
+	if !strings.Contains(strings.Join(problems, "\n"), `"## Appendix A" appears 2 times`) {
+		t.Fatalf("a second Appendix A heading must be reported as such: the pin would read the decoy; got %v", problems)
 	}
 }
 
@@ -68,7 +69,8 @@ func TestFrozen_Pinned_SecondMarkerPair(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(problems) == 0 {
-		t.Fatal("a second normative marker pair must be reported: the comparison would read the decoy")
+	// CU43-1: the problem must be the duplicate begin marker itself.
+	if !strings.Contains(strings.Join(problems, "\n"), `"<!-- normative:begin -->" appears 2 times`) {
+		t.Fatalf("a second normative marker pair must be reported as such: the comparison would read the decoy; got %v", problems)
 	}
 }
