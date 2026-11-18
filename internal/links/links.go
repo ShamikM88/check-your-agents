@@ -25,10 +25,6 @@ var (
 	// refDefRe is a reference-style link definition, `[label]: target`.
 	// A label that starts with ^ is a footnote, `[^1]: text`, not a link.
 	refDefRe = regexp.MustCompile(`^ {0,3}\[[^\]^][^\]]*\]:[ \t]*<?([^\s>]+)>?`)
-	// openTagRe is an `<a` tag that is still open at the end of the text.
-	openTagRe = regexp.MustCompile(`(?i)<a(\s[^>]*)?$`)
-	// hrefRe is the target of an HTML link, `<a href="target">`.
-	hrefRe = regexp.MustCompile(`(?i)<a\s[^>]*href\s*=\s*["']([^"']+)["']`)
 	// githubOnly matches ../issues/N and ../pull/N at any depth.
 	githubOnly = regexp.MustCompile(`^(\.\./)+(issues|pull)/[0-9]+$`)
 	headingRe  = regexp.MustCompile(`^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$`)
@@ -366,17 +362,27 @@ func CheckTree(root string) []string {
 		// An HTML tag may run over several lines: `<a` on one line and
 		// `href=` on the next. The open tag is carried to the next line,
 		// and its link is reported on the line where the tag began.
+		// An HTML tag may run over several lines: `<a` on one line and
+		// `href=` on the next. The open tag is carried to the next line, and
+		// its link is reported on the line where the tag began; a blank line
+		// ends it. An HTML comment may run over several lines too.
 		var openTag string
 		openLine := 0
+		inComment := false
 		for lineNo, line := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
 			if f.step(line) {
 				openTag = ""
 				continue
 			}
+			if strings.TrimSpace(line) == "" {
+				openTag = ""
+			}
 			// A link inside a code span or an HTML comment is not a link.
 			// Inline links, reference-style definitions and HTML links are
-			// all checked.
-			text := htmlCommentRe.ReplaceAllString(stripCodeSpans(line), "")
+			// all checked, inside block quotes and list items too.
+			var text string
+			text, inComment = stripComments(stripCodeSpans(line), inComment)
+			content, _ := stripContainer(text)
 			type target struct {
 				value string
 				line  int
@@ -385,22 +391,26 @@ func CheckTree(root string) []string {
 			for _, m := range linkRe.FindAllStringSubmatch(text, -1) {
 				targets = append(targets, target{m[1], lineNo + 1})
 			}
-			if m := refDefRe.FindStringSubmatch(text); m != nil {
+			if m := refDefRe.FindStringSubmatch(content); m != nil {
 				targets = append(targets, target{m[1], lineNo + 1})
 			}
-			html, htmlLine := text, lineNo+1
+			html, carried := content, 0
 			if openTag != "" {
-				html, htmlLine = openTag+" "+text, openLine
-				openTag = ""
+				html, carried = openTag+" "+content, len(openTag)+1
 			}
-			// A tag still open at the end of the line is read with the
-			// next line instead.
-			if loc := openTagRe.FindStringIndex(html); loc != nil {
-				openTag, openLine = html[loc[0]:], htmlLine
-				html = html[:loc[0]]
+			tags, open, openAt := aTags(html)
+			for _, tag := range tags {
+				at := lineNo + 1
+				if tag.start < carried {
+					at = openLine
+				}
+				if m := hrefAttrRe.FindStringSubmatch(tag.text); m != nil {
+					targets = append(targets, target{m[1], at})
+				}
 			}
-			for _, m := range hrefRe.FindAllStringSubmatch(html, -1) {
-				targets = append(targets, target{m[1], htmlLine})
+			openTag = open
+			if open != "" && openAt >= carried {
+				openLine = lineNo + 1
 			}
 			for _, tg := range targets {
 				target, lineNo := tg.value, tg.line-1
