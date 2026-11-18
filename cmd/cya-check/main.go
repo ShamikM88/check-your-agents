@@ -126,21 +126,10 @@ func runAll() ([]string, error) {
 	// docs/protocol.md double as a conformance ledger; the reference ledger
 	// is an exported copy, so it carries Source URI and Time; a skill's
 	// worked examples cite entries the page does not show.
-	for _, f := range entryFiles(".") {
-		data, err := os.ReadFile(f.path)
-		if err != nil {
-			return nil, fmt.Errorf("reading %s: %w", f.path, err)
-		}
-		name := filepath.ToSlash(f.path)
-		if p := entry.Check(string(data), f.opt); len(p) > 0 {
-			fmt.Printf("== entries (%s) ==\n", name)
-			for _, x := range p {
-				fmt.Println(name + ": " + x)
-				problems = append(problems, name+": "+x)
-			}
-		} else {
-			fmt.Printf("== entries: OK (%s)\n", name)
-		}
+	if p, err := checkEntryFiles("."); err != nil {
+		return nil, err
+	} else {
+		problems = append(problems, p...)
 	}
 
 	// 3. Frozen text.
@@ -295,6 +284,30 @@ func entryFiles(root string) []entryFile {
 		}
 	}
 	return files
+}
+
+// checkEntryFiles runs the entries check over every file entryFiles finds
+// under root, with that file's options, and prints a line per file. Each
+// problem is prefixed with the file's path. `all` runs it on ".".
+func checkEntryFiles(root string) ([]string, error) {
+	var problems []string
+	for _, f := range entryFiles(root) {
+		data, err := os.ReadFile(f.path)
+		if err != nil {
+			return nil, fmt.Errorf("reading %s: %w", f.path, err)
+		}
+		name := filepath.ToSlash(f.path)
+		if p := entry.Check(string(data), f.opt); len(p) > 0 {
+			fmt.Printf("== entries (%s) ==\n", name)
+			for _, x := range p {
+				fmt.Println(name + ": " + x)
+				problems = append(problems, name+": "+x)
+			}
+		} else {
+			fmt.Printf("== entries: OK (%s)\n", name)
+		}
+	}
+	return problems, nil
 }
 
 // checkSkillsDefault checks every skills/*/ folder; with no skills/ directory

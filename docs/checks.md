@@ -292,7 +292,8 @@ against that category's items; an empty match means any item.
 
 Every relative link in `README.md`, `docs/**` and `skills/**` must resolve
 (an inline link `[text](target)`, a reference-style definition
-`[label]: target`, or an HTML link `<a href="target">`)
+`[label]: target`, or an HTML link `<a href="target">`, whose tag may run
+over several lines; a footnote, `[^1]: text`, is not a link)
 to a file inside the repository: a link whose target escapes the repository
 root (such as `../../outside`) is reported even when the outside file exists
 on the machine running the check, and so is a link through a symlink inside
