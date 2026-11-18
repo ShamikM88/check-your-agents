@@ -186,3 +186,19 @@ func TestGitHubTexts_ReadsBodiesCommentsAndReviews(t *testing.T) {
 		t.Errorf("expected four API paths (reviews only for the pull request), got %v", asked)
 	}
 }
+
+func TestScan_WindowsPathLowerCaseUsers(t *testing.T) {
+	mustFlag(t, "winpath-lowercase-users.txt", `a Windows user path written with a lower-case "users"`)
+}
+
+// An attribution address can still carry a token in its local part. The
+// address passes the noreply rule; the token patterns must read it anyway.
+func TestScanHistory_TokenInNoreplyAddress(t *testing.T) {
+	problems := history(t, "history-token-in-address.txt", nil)
+	if len(problems) != 1 || !strings.Contains(problems[0], "7777777") || !strings.Contains(problems[0], "GitHub token") {
+		t.Fatalf("expected one GitHub-token finding naming commit 7777777, got %v", problems)
+	}
+	if strings.Contains(problems[0], "ghp_Q") {
+		t.Errorf("the finding must not print the token: %q", problems[0])
+	}
+}
