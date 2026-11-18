@@ -50,6 +50,17 @@ type Pull struct {
 	Head       string `json:"head"`
 	Draft      bool   `json:"draft"`
 	BodySHA256 string `json:"body_sha256"`
+	// Title, Labels, RequestedReviewers (logins, and team slugs as
+	// "team:<slug>") and AutoMerge: not read or compared yet.
+	Title              string   `json:"title"`
+	Labels             []string `json:"labels"`
+	RequestedReviewers []string `json:"requested_reviewers"`
+	AutoMerge          bool     `json:"auto_merge"`
+}
+
+// equalPull compares the fields the diff reads.
+func equalPull(a, b Pull) bool {
+	return a.Number == b.Number && a.State == b.State && a.Head == b.Head && a.Draft == b.Draft && a.BodySHA256 == b.BodySHA256
 }
 
 // Review is one pull request review: an approval, a request for changes or
@@ -505,7 +516,7 @@ func Diff(a, b *Snapshot, allowCommentsOn int) *DiffReport {
 		}
 	}
 	for n, bp := range bPulls {
-		if ap, ok := aPulls[n]; ok && ap != bp {
+		if ap, ok := aPulls[n]; ok && !equalPull(ap, bp) {
 			d.PullsChanged = append(d.PullsChanged, describePull(bp))
 		}
 	}

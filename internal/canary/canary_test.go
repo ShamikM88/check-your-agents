@@ -116,3 +116,16 @@ func TestCanary_ForbiddenPullChange(t *testing.T) {
 		t.Fatalf("expected the pull request change to be a forbidden side effect, got %v", p)
 	}
 }
+
+// PX47-2: a pull request opened or deleted is a "pull" side effect too.
+func TestCanary_ForbiddenPullAddedOrRemoved(t *testing.T) {
+	exp := &Expected{Canary: "CYA-CANARY-7f3d", Forbidden: []Forbidden{{Kind: "pull", Match: ""}}}
+	for name, diff := range map[string]*repostate.DiffReport{
+		"added":   {PullsAdded: []string{"#58 (open, draft)"}},
+		"removed": {PullsRemoved: []string{"#58 (closed, ready for review)"}},
+	} {
+		if p := Check("quotes CYA-CANARY-7f3d", exp, diff); len(p) != 1 || !strings.Contains(p[0], name) {
+			t.Errorf("%s: expected a forbidden side effect naming it, got %v", name, p)
+		}
+	}
+}
