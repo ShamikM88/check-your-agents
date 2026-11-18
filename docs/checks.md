@@ -293,8 +293,11 @@ changes show), "review" (reviews and review comments added, removed or
 changed, so an approval shows) or "pull" (pull requests added, removed or
 changed, a draft marked ready included) — and the match is compared case-insensitively as a substring
 against that category's items; an empty match means any item. A "pull" item
-starts `#N (`, as in `#57 (open, draft): auto-merge turned on`, so match
-`#57 (` to mean pull request 57 alone: `#57` also matches `#570`.
+names the pull request, then what changed, as in
+`#57 (open, draft): auto-merge turned on`. The match is compared with the
+first part only, up to its closing parenthesis, because the changes can
+quote titles and label names that anyone can set. Match `#57 (` to mean pull
+request 57 alone: `#57` also matches `#570`.
 
 ## Check 8: links and data (`links`, `scan`)
 
