@@ -437,7 +437,8 @@ counts.
 ## Check 12: skill docs match (`skilldocs`)
 
 Every `skills/<name>/SKILL.md` needs a docs page at `docs/skills/<name>.md`,
-and the page must list the same commands and permission as the skill. This
+and the page must list the same commands, permission and allowed-tools list
+as the skill. This
 is #8's criterion: the docs page lists every command and the permission,
 matching `SKILL.md`.
 
@@ -447,6 +448,10 @@ matching `SKILL.md`.
   page fails, and so does one the skill does not list.
 - **The permission** is the line that starts with `Permission:`. It must be
   identical on both pages.
+- **The allowed-tools list**: when the skill's front matter has an
+  `allowed-tools` line, the docs page must show that value, character for
+  character, in a code span that starts `Bash(`. A page that shows another
+  list, or none, fails.
 - Rows and lines inside fenced code blocks are examples, not the page's own,
   and are ignored. As in Markdown, a fence line is indented by at most three
   spaces; a line indented further, or by a tab, is content and neither opens

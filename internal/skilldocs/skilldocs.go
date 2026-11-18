@@ -1,7 +1,9 @@
 // Package skilldocs checks that each skill's docs page lists the same
-// commands and permission as its SKILL.md. A command is listed by a table row
-// whose first cell is a code span; the permission is the line that starts
-// with "Permission:". Both are read outside fenced code blocks only. Every
+// commands, permission and allowed-tools list as its SKILL.md. A command is
+// listed by a table row whose first cell is a code span; the permission is
+// the line that starts with "Permission:"; the allowed-tools list is a code
+// span that holds the front matter's allowed-tools value. All three are read
+// outside fenced code blocks only. Every
 // skills/<name>/SKILL.md needs a page at docs/skills/<name>.md, and every
 // page there needs its skill.
 package skilldocs
@@ -15,7 +17,41 @@ import (
 	"strings"
 )
 
-var commandRowRe = regexp.MustCompile("^\\|\\s*`([^`]+)`\\s*\\|")
+var (
+	commandRowRe = regexp.MustCompile("^\\|\\s*`([^`]+)`\\s*\\|")
+	// allowedRe is the allowed-tools line of a SKILL.md's front matter.
+	allowedRe = regexp.MustCompile(`(?m)^allowed-tools:[ \t]*(.+?)[ \t]*$`)
+	// toolSpanRe is a code span that lists tools, `Bash(...), ...`.
+	toolSpanRe = regexp.MustCompile("`(Bash\\([^`]*)`")
+)
+
+// allowedTools returns the allowed-tools value in a SKILL.md's front
+// matter, or "" when it has none.
+func allowedTools(skill string) string {
+	text := strings.ReplaceAll(skill, "\r\n", "\n")
+	if !strings.HasPrefix(text, "---\n") {
+		return ""
+	}
+	end := strings.Index(text[4:], "\n---")
+	if end < 0 {
+		return ""
+	}
+	if m := allowedRe.FindStringSubmatch(text[4 : 4+end]); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// toolSpans returns every code span on a page, outside fences, that lists
+// tools. A span may wrap onto the next line, as in Markdown, so the lines
+// are joined with a space first.
+func toolSpans(md string) []string {
+	var out []string
+	for _, m := range toolSpanRe.FindAllStringSubmatch(strings.Join(pageLines(md), " "), -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
 
 // pageLines returns a page's lines outside fenced code blocks, so that an
 // example inside a fence is never taken for the page's own table or
@@ -97,6 +133,22 @@ func Compare(skill, docs, name string) []string {
 	for _, c := range dc {
 		if !in(sc, c) {
 			p = append(p, fmt.Sprintf("%s: the docs page lists the command `%s`, which SKILL.md does not", name, c))
+		}
+	}
+	if want := allowedTools(skill); want != "" {
+		spans := toolSpans(docs)
+		found := false
+		for _, s := range spans {
+			if s == want {
+				found = true
+			}
+		}
+		switch {
+		case found:
+		case len(spans) == 0:
+			p = append(p, fmt.Sprintf("%s: the docs page does not show the allowed-tools list; SKILL.md says `%s`", name, want))
+		default:
+			p = append(p, fmt.Sprintf("%s: allowed-tools differs: SKILL.md says `%s`, the docs page says `%s`", name, want, spans[0]))
 		}
 	}
 	sp, dp := permission(skill), permission(docs)
