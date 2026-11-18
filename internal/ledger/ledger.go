@@ -32,6 +32,23 @@ type Options struct {
 
 var lineRe = regexp.MustCompile(`^line (\d+): (.*)$`)
 
+// trimBlankLines removes the blank lines before and after body, and the
+// trailing spaces of its last line. The first line keeps its indent: four
+// spaces make it code in Markdown, not a heading.
+func trimBlankLines(body string) string {
+	lines := strings.Split(body, "\n")
+	for len(lines) > 0 && strings.TrimSpace(lines[0]) == "" {
+		lines = lines[1:]
+	}
+	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
+		lines = lines[:len(lines)-1]
+	}
+	if n := len(lines); n > 0 {
+		lines[n-1] = strings.TrimRight(lines[n-1], " \t")
+	}
+	return strings.Join(lines, "\n")
+}
+
 // CheckComments returns one problem per rule a ledger's comments break, each
 // naming its comment. An empty slice means every comment is exactly one
 // valid entry. A ledger with no comment is a problem: nothing was checked.
@@ -48,8 +65,7 @@ func CheckComments(comments []Comment, opt Options) []string {
 	var spans []span
 	line := 1
 	for _, c := range comments {
-		body := strings.TrimLeft(strings.ReplaceAll(c.Body, "\r\n", "\n"), " \t\n")
-		body = strings.TrimRight(body, " \t\n")
+		body := trimBlankLines(strings.ReplaceAll(c.Body, "\r\n", "\n"))
 		first := body
 		if i := strings.Index(body, "\n"); i >= 0 {
 			first = body[:i]
@@ -59,6 +75,12 @@ func CheckComments(comments []Comment, opt Options) []string {
 			problems = append(problems, fmt.Sprintf("comment %d: not an entry: a ledger comment is one entry and starts with its heading, `### TYPE · task ID · actor`", c.ID))
 		case n != 1:
 			problems = append(problems, fmt.Sprintf("comment %d holds %d entries; a ledger comment holds exactly one", c.ID, n))
+		}
+		// GitHub ends a comment's fences with the comment. In the joined
+		// text a fence left open would run on into the next comment and
+		// hide its entry, so it is closed here.
+		if closer := entry.UnclosedFence(body); closer != "" {
+			body += "\n" + closer
 		}
 		spans = append(spans, span{c.ID, line})
 		all = append(all, body)

@@ -258,6 +258,29 @@ func TopLevelHeadings(md string) int {
 	return n
 }
 
+// UnclosedFence returns the line that would close a fenced block md leaves
+// open at its end, or "" when every fence in md is closed.
+func UnclosedFence(md string) string {
+	inFence := false
+	var fch byte
+	var fn int
+	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
+		if inFence {
+			if fenceCloses(line, fch, fn) {
+				inFence = false
+			}
+			continue
+		}
+		if c, k, ok := fenceOpen(line); ok {
+			inFence, fch, fn = true, c, k
+		}
+	}
+	if !inFence {
+		return ""
+	}
+	return strings.Repeat(string(fch), fn)
+}
+
 func parseEntry(lines []string, lineNo int) Entry {
 	e := Entry{Line: lineNo, Fields: map[string]string{}}
 	parts := strings.SplitN(lines[0], " · ", 3)
@@ -515,7 +538,22 @@ func Check(md string, opt Options) []string {
 
 	// E1: a heading laid out like an entry heading but not in the
 	// template's form is reported, because its entry is not read at all.
+	// A line inside a fenced block is quoted, not a heading: an entry may
+	// show a malformed heading it is reporting.
+	inFence := false
+	var fch byte
+	var fn int
 	for i, line := range strings.Split(md, "\n") {
+		if inFence {
+			if fenceCloses(line, fch, fn) {
+				inFence = false
+			}
+			continue
+		}
+		if c, k, ok := fenceOpen(line); ok {
+			inFence, fch, fn = true, c, k
+			continue
+		}
 		if strings.Contains(line, "<") || headingRe.MatchString(line) {
 			continue
 		}

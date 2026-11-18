@@ -75,7 +75,7 @@ Per rule:
 
 | Rule | What it checks |
 |------|----------------|
-| E1 | the heading's TYPE is one of the seven entry types. A heading shaped like an entry (`### WORD · x · y`) with an unknown WORD is reported, not silently skipped; the protocol's template placeholder line (it contains `<` markers) is not an entry. A heading that names an entry type first and is laid out like an entry heading but not in the template's form (two or four `#`, or hyphens in place of the middle dots) is reported too, because its entry is not read at all; a prose heading such as `## Check suite` is not |
+| E1 | the heading's TYPE is one of the seven entry types. A heading shaped like an entry (`### WORD · x · y`) with an unknown WORD is reported, not silently skipped; the protocol's template placeholder line (it contains `<` markers) is not an entry. A heading that names an entry type first and is laid out like an entry heading but not in the template's form (two or four `#`, or hyphens in place of the middle dots) is reported too, because its entry is not read at all; a prose heading such as `## Check suite` is not, and nor is such a heading quoted inside a fenced block |
 | E5 | the four common fields — Entry ID, Task ID, Type, Actor — are present and non-empty |
 | E2 | Entry ID matches `^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$` (for example `PX-20261109T233200Z`), its time is a real date and time (`20269999T999999` is not), and no other entry in the file has the same Entry ID |
 | E3 | Task ID is `owner/repo#N` or `ledger:short-name` |
@@ -96,12 +96,16 @@ file passed (issue #38). So each comment, in posting order, is checked as a
 unit:
 
 - it must start, after any blank lines, with an entry heading in the
-  template's form; otherwise it is reported as not an entry;
+  template's form; otherwise it is reported as not an entry. The heading
+  keeps its indent: one indented four spaces is code in Markdown, not a
+  heading;
 - it must hold exactly one entry outside fenced blocks (an entry it quotes
   inside a fence does not count);
 - every rule E1 to E9 then applies across the whole ledger, so a citation, a
   `Supersedes` or a repeated Entry ID can join two comments. Each problem
-  names its comment and the line within it.
+  names its comment and the line within it. GitHub ends each comment's
+  fenced blocks with the comment, so a fence a comment leaves open is closed
+  at its end and cannot hide the next comment's entry.
 
 A ledger with no comment in the snapshot is a problem, because nothing was
 checked. `--allow-external-cites` lets a ledger cite a rotated one.
@@ -617,9 +621,12 @@ Check 4. A `secrets` job runs gitleaks 8.30.1 over the full git history (pinned 
 
 ## Fixtures
 
-Every rule in checks 1 to 5, 7, 8 and 10 has a passing fixture and a failing
-fixture under `testdata/`, and a Go table test named after the rule it
-covers (for example `TestSkill_S7_ConsecutiveHyphens`). Check 6 is tested
+Every rule in checks 1 to 5, 7, 8 and 10 has a passing case and a failing
+case, and a Go test named after the rule it covers (for example
+`TestSkill_S7_ConsecutiveHyphens`). Most cases are fixtures under
+`testdata/`; some of the entry rules (E2's real time and duplicate ID, E6's
+Person, E7's self-check, E9's self-citation and Supersedes) and most of the
+ledger-mode rules are tested with inline strings in the test files instead. Check 6 is tested
 with recorded snapshot JSON, without touching the network; check 10's report
 writer is tested with a local `httptest` server. Fixtures use synthetic
 data only.
