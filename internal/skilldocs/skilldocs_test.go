@@ -24,6 +24,15 @@ func TestSkillDocs_Fixtures(t *testing.T) {
 		{"tools-ok", ""},
 		{"tools-differ", "allowed-tools"},
 		{"tools-missing", "allowed-tools"},
+		// Round 2: a quoted YAML value, a span wrapped onto an indented
+		// line and a list without parentheses all pass (CU45-3, CU45-4,
+		// PX45-6); a page that also shows a wider list fails (PX45-5), and
+		// so does an allowed-tools value that is not one line (PX45-7).
+		{"tools-quoted", ""},
+		{"tools-wrapped", ""},
+		{"tools-noparen", ""},
+		{"tools-wider", "Bash(rm:*)"},
+		{"tools-yaml-list", "allowed-tools"},
 	}
 	for _, c := range cases {
 		t.Run(c.fixture, func(t *testing.T) {
