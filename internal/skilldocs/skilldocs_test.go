@@ -21,6 +21,9 @@ func TestSkillDocs_Fixtures(t *testing.T) {
 		{"orphan-docs", "docs/skills/old.md"},
 		{"fenced-fake", "date -u"},
 		{"indented-fence", "date -u"},
+		{"tools-ok", ""},
+		{"tools-differ", "allowed-tools"},
+		{"tools-missing", "allowed-tools"},
 	}
 	for _, c := range cases {
 		t.Run(c.fixture, func(t *testing.T) {
