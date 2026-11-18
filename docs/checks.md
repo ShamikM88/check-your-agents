@@ -75,7 +75,7 @@ Per rule:
 
 | Rule | What it checks |
 |------|----------------|
-| E1 | the heading's TYPE is one of the seven entry types. A heading shaped like an entry (`### WORD · x · y`) with an unknown WORD is reported, not silently skipped; the protocol's template placeholder line (it contains `<` markers) is not an entry. A heading that names an entry type first and is laid out like an entry heading but not in the template's form (two or four `#`, or hyphens in place of the middle dots) is reported too, because its entry is not read at all; a prose heading such as `## Check suite` is not, and nor is such a heading quoted inside a fenced block |
+| E1 | the heading's TYPE is one of the seven entry types. A heading shaped like an entry (`### WORD · x · y`) with an unknown WORD is reported, not silently skipped; the protocol's template placeholder line (it contains `<` markers) is not an entry. A heading that names an entry type first and is laid out like an entry heading but not in the template's form (two or four `#`, or hyphens in place of the middle dots) is reported too, because its entry is not read at all; a prose heading such as `## Check suite` is not, and nor is such a heading quoted inside a closed fenced block that holds no entry heading. A fence that wraps entries (an exported ledger, an evidence file) and a fence that never closes quote nothing, so a near-miss heading inside them is reported |
 | E5 | the four common fields — Entry ID, Task ID, Type, Actor — are present and non-empty |
 | E2 | Entry ID matches `^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$` (for example `PX-20261109T233200Z`), its time is a real date and time (`20269999T999999` is not), and no other entry in the file has the same Entry ID |
 | E3 | Task ID is `owner/repo#N` or `ledger:short-name` |
@@ -83,7 +83,7 @@ Per rule:
 | E6 | fields required per type, present and non-empty: a CLAIM requires Scope and Base commit; an OUTCOME requires Head commit; the Base commit and the Head commit must each start with a commit ID (7 to 40 hexadecimal characters, free text may follow, and the ID may be wrapped in one pair of backticks so that a commit ID written as code passes; an unclosed backtick fails), so a placeholder such as `TBD` or `none` fails (the template's `<sha>` placeholder stands for such a value; the template itself is unchanged); an OUTCOME also requires a Result of completed, abandoned or handed off, and at least one assertion; a RELEASE, CHECK or DECISION requires Cites; a CORRECTION requires Cites, Original, Corrected, Why and Evidence; a DECISION requires a Decision (accept, return for changes, waive a finding, reject a finding, reassign a task, or close) and names the Person, in its own field or as the `**Person:**` suffix of the Decision; a CHECK requires a Method of inspected or reproduced. Enumerated values (Result, Decision, Method) must be the exact token. Result takes no suffix at all (`completed, bogus` fails). Decision and Method may be followed by `, ` and only their documented suffix fields, in the template's order — Person, Posted by and Reason for a Decision, Verdict for a CHECK (for example `Decision: accept, **Person:** PM`); an arbitrary comma suffix (`accept, PM decided so`), an undocumented field (`**Verdict:**` in a Decision) or a value that merely starts with a token (`completedgarbage`, `accept-anything`, `inspectedly`) fails |
 | E7 | each assertion carries a Level of reported or evidenced, in any letter case (`Evidenced` passes), its own author does not mark it checked, and an evidenced assertion carries Evidence. A CHECK whose actor is the actor of an OUTCOME or STATUS it cites is that entry's author checking its own assertion, and is reported |
 | E8 | with `--exported`, an entry that is an exported copy of a ledger requires Source URI and Time, non-empty |
-| E9 | every `Cites` value must be a list of well-formed entry IDs (comma- or semicolon-separated), and each cited entry ID exists in the same file (unless `--allow-external-cites`); a `Cites` value with prose and no well-formed entry ID fails. An entry never cites itself. A `Supersedes` value must be a well-formed entry ID of an entry in the same file (unless `--allow-external-cites`) |
+| E9 | every `Cites` value must be a list of well-formed entry IDs (comma- or semicolon-separated), and each cited entry ID exists in the same file; a `Cites` value with prose and no well-formed entry ID fails. An entry never cites itself. A `Supersedes` value must be a well-formed entry ID of an earlier entry in the same file: not the entry itself, and not one after it. `--allow-external-cites` lets a citation or a `Supersedes` name an entry that is not in the file; it does not waive the well-formed entry ID |
 
 ### A ledger as GitHub stores it (`entries --comments`)
 
@@ -96,14 +96,15 @@ file passed (issue #38). So each comment, in posting order, is checked as a
 unit:
 
 - it must start, after any blank lines, with an entry heading in the
-  template's form; otherwise it is reported as not an entry. The heading
-  keeps its indent: one indented four spaces is code in Markdown, not a
-  heading;
+  template's form; otherwise it is reported as not an entry. As in Markdown,
+  the heading may be indented up to three spaces; one indented four spaces is
+  code, not a heading;
 - it must hold exactly one entry outside fenced blocks (an entry it quotes
   inside a fence does not count);
 - every rule E1 to E9 then applies across the whole ledger, so a citation, a
   `Supersedes` or a repeated Entry ID can join two comments. Each problem
-  names its comment and the line within it. GitHub ends each comment's
+  names its comment and its line in the comment as posted, blank lines before
+  the heading included. GitHub ends each comment's
   fenced blocks with the comment, so a fence a comment leaves open is closed
   at its end and cannot hide the next comment's entry.
 

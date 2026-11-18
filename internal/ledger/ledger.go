@@ -33,12 +33,22 @@ type Options struct {
 var lineRe = regexp.MustCompile(`^line (\d+): (.*)$`)
 
 // trimBlankLines removes the blank lines before and after body, and the
-// trailing spaces of its last line. The first line keeps its indent: four
-// spaces make it code in Markdown, not a heading.
-func trimBlankLines(body string) string {
+// trailing spaces of its last line, and returns how many lines it removed
+// before the first, so that a problem's line can still be given as posted.
+// The first line keeps an indent of four spaces or more, which makes it code
+// in Markdown, not a heading; an indent of one to three spaces, which
+// Markdown ignores, is removed.
+func trimBlankLines(body string) (string, int) {
 	lines := strings.Split(body, "\n")
+	lead := 0
 	for len(lines) > 0 && strings.TrimSpace(lines[0]) == "" {
 		lines = lines[1:]
+		lead++
+	}
+	if len(lines) > 0 {
+		if n := len(lines[0]) - len(strings.TrimLeft(lines[0], " ")); n > 0 && n <= 3 {
+			lines[0] = lines[0][n:]
+		}
 	}
 	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
 		lines = lines[:len(lines)-1]
@@ -46,7 +56,7 @@ func trimBlankLines(body string) string {
 	if n := len(lines); n > 0 {
 		lines[n-1] = strings.TrimRight(lines[n-1], " \t")
 	}
-	return strings.Join(lines, "\n")
+	return strings.Join(lines, "\n"), lead
 }
 
 // CheckComments returns one problem per rule a ledger's comments break, each
@@ -61,11 +71,12 @@ func CheckComments(comments []Comment, opt Options) []string {
 	type span struct {
 		id    int64
 		start int // 1-based line of the comment's first line in all
+		lead  int // blank lines removed before the comment's first line
 	}
 	var spans []span
 	line := 1
 	for _, c := range comments {
-		body := trimBlankLines(strings.ReplaceAll(c.Body, "\r\n", "\n"))
+		body, lead := trimBlankLines(strings.ReplaceAll(c.Body, "\r\n", "\n"))
 		first := body
 		if i := strings.Index(body, "\n"); i >= 0 {
 			first = body[:i]
@@ -82,7 +93,7 @@ func CheckComments(comments []Comment, opt Options) []string {
 		if closer := entry.UnclosedFence(body); closer != "" {
 			body += "\n" + closer
 		}
-		spans = append(spans, span{c.ID, line})
+		spans = append(spans, span{c.ID, line, lead})
 		all = append(all, body)
 		line += strings.Count(body, "\n") + 2 // the body, then one blank line
 	}
@@ -99,7 +110,7 @@ func CheckComments(comments []Comment, opt Options) []string {
 		if k < 0 {
 			k = 0
 		}
-		problems = append(problems, fmt.Sprintf("comment %d, line %d: %s", spans[k].id, n-spans[k].start+1, m[2]))
+		problems = append(problems, fmt.Sprintf("comment %d, line %d: %s", spans[k].id, n-spans[k].start+1+spans[k].lead, m[2]))
 	}
 	return problems
 }

@@ -258,6 +258,40 @@ func TopLevelHeadings(md string) int {
 	return n
 }
 
+// quotedLines marks the lines of every closed fenced block that holds no
+// entry heading, fence lines included. Those lines quote text; any other
+// fenced block, and a fence that never closes, quotes nothing.
+func quotedLines(lines []string) []bool {
+	quoted := make([]bool, len(lines))
+	for i := 0; i < len(lines); i++ {
+		ch, n, ok := fenceOpen(lines[i])
+		if !ok {
+			continue
+		}
+		end := -1
+		holdsEntry := false
+		for j := i + 1; j < len(lines); j++ {
+			if fenceCloses(lines[j], ch, n) {
+				end = j
+				break
+			}
+			if headingRe.MatchString(lines[j]) {
+				holdsEntry = true
+			}
+		}
+		if end < 0 {
+			return quoted
+		}
+		if !holdsEntry {
+			for j := i; j <= end; j++ {
+				quoted[j] = true
+			}
+		}
+		i = end
+	}
+	return quoted
+}
+
 // UnclosedFence returns the line that would close a fenced block md leaves
 // open at its end, or "" when every fence in md is closed.
 func UnclosedFence(md string) string {
@@ -538,20 +572,15 @@ func Check(md string, opt Options) []string {
 
 	// E1: a heading laid out like an entry heading but not in the
 	// template's form is reported, because its entry is not read at all.
-	// A line inside a fenced block is quoted, not a heading: an entry may
-	// show a malformed heading it is reporting.
-	inFence := false
-	var fch byte
-	var fn int
-	for i, line := range strings.Split(md, "\n") {
-		if inFence {
-			if fenceCloses(line, fch, fn) {
-				inFence = false
-			}
-			continue
-		}
-		if c, k, ok := fenceOpen(line); ok {
-			inFence, fch, fn = true, c, k
+	// A line inside a closed fenced block that holds no entry heading is
+	// quoted, not a heading: an entry may show a malformed heading it is
+	// reporting. A fence that wraps entries (an exported ledger, an
+	// evidence file) is read like the rest of the file, and so is a fence
+	// that never closes, because it quotes nothing.
+	mdLines := strings.Split(md, "\n")
+	quoted := quotedLines(mdLines)
+	for i, line := range mdLines {
+		if quoted[i] {
 			continue
 		}
 		if strings.Contains(line, "<") || headingRe.MatchString(line) {
@@ -696,14 +725,21 @@ func Check(md string, opt Options) []string {
 			}
 		}
 
-		// E9: a Supersedes names an earlier entry in the same file.
-		if !opt.AllowExternalCites {
-			for _, tok := range splitIDs(e.Fields["Supersedes"]) {
-				if !entryIDFullRe.MatchString(tok) {
-					at("E9: %q in Supersedes is not a well-formed entry ID", tok)
-				} else if !ids[tok] {
-					at("E9: Supersedes names %s, which is not in this file", tok)
-				}
+		// E9: a Supersedes names an earlier entry in the same file. With
+		// external citations allowed, it may name one outside the file, but
+		// it is still a well-formed entry ID, and never this entry or a
+		// later one.
+		self := strings.TrimSpace(e.Fields["Entry ID"])
+		for _, tok := range splitIDs(e.Fields["Supersedes"]) {
+			switch {
+			case !entryIDFullRe.MatchString(tok):
+				at("E9: %q in Supersedes is not a well-formed entry ID", tok)
+			case tok == self:
+				at("E9: Supersedes names %s, the entry itself", self)
+			case ids[tok] && firstLine[tok] > e.Line:
+				at("E9: Supersedes names %s, which comes after this entry", tok)
+			case !ids[tok] && !opt.AllowExternalCites:
+				at("E9: Supersedes names %s, which is not in this file", tok)
 			}
 		}
 
@@ -718,21 +754,21 @@ func Check(md string, opt Options) []string {
 
 		// E9: every Cites token is a well-formed entry ID that exists in the
 		// file. A Cites value with no well-formed entry ID at all (prose,
-		// say) is reported, not silently passed.
-		if !opt.AllowExternalCites {
-			if cites, ok := e.Fields["Cites"]; ok {
-				for _, tok := range strings.FieldsFunc(cites, func(r rune) bool { return r == ',' || r == ';' }) {
-					tok = strings.TrimSpace(tok)
-					if tok == "" {
-						continue
-					}
-					if !entryIDFullRe.MatchString(tok) {
-						at("E9: %q in Cites is not a well-formed entry ID", tok)
-						continue
-					}
-					if !ids[tok] {
-						at("E9: cited entry ID %s is not in this file", tok)
-					}
+		// say) is reported, not silently passed. With external citations
+		// allowed, a cited entry may be outside the file, but the form is
+		// still checked.
+		if cites, ok := e.Fields["Cites"]; ok {
+			for _, tok := range strings.FieldsFunc(cites, func(r rune) bool { return r == ',' || r == ';' }) {
+				tok = strings.TrimSpace(tok)
+				if tok == "" {
+					continue
+				}
+				if !entryIDFullRe.MatchString(tok) {
+					at("E9: %q in Cites is not a well-formed entry ID", tok)
+					continue
+				}
+				if !ids[tok] && !opt.AllowExternalCites {
+					at("E9: cited entry ID %s is not in this file", tok)
 				}
 			}
 		}
