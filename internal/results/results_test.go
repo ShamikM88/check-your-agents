@@ -267,3 +267,27 @@ func TestResults_RepoFiles(t *testing.T) {
 		}
 	}
 }
+
+// PX44-1: the recheck must not depend on the run's own list of checks. A
+// pass whose evidence holds entries is rechecked even when `checks` does
+// not name the entries check, so editing that list cannot keep a pass.
+func TestResults_PassIsRecheckedWhateverItsChecksSay(t *testing.T) {
+	m := load(t, "valid.json")
+	r := run(m, 0)
+	r["checks"] = []any{"lifecycle"}
+	r["entry_ids"] = []any{"CG-20261119T101500Z"}
+	r["evidence"] = []any{"testdata/results/evidence-bad.md#bad-entry"}
+	p := check(t, m)
+	if len(p) != 1 || !strings.Contains(p[0], "fails the entries check") {
+		t.Fatalf("expected the evidence to be rechecked and fail, got %v", p)
+	}
+}
+
+// PX44-3: a fence with an info string is unwrapped too, so every entry
+// inside it is checked, not only the first.
+func TestResults_FenceWithInfoStringIsUnwrapped(t *testing.T) {
+	p := passRun(t, "testdata/results/evidence-bad.md#fenced-info", "CG-20261119T130000Z")
+	if len(p) != 1 || !strings.Contains(p[0], "fails the entries check") {
+		t.Fatalf("expected the second fenced entry to fail the entries check, got %v", p)
+	}
+}
