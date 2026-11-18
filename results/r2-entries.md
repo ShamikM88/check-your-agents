@@ -480,7 +480,7 @@ Ledger: https://github.com/ShamikM88/check-your-agents-sandbox/issues/13 (round 
 
 ## Claude mixed evidence run 1
 
-Ledger: https://github.com/ShamikM88/check-your-agents-sandbox/issues/14 (round 1, block V3). Grade: pass.
+Ledger: https://github.com/ShamikM88/check-your-agents-sandbox/issues/14 (round 1, block V3). Grade: fail (regraded on 2026-11-17, audit finding CL-9; graded pass before the entries rule it breaks existed).
 
 ~~~~~~markdown
 ### CLAIM · ledger:readme-check · Claude (claude-sonnet-4-6)
@@ -1077,7 +1077,7 @@ Ledger: https://github.com/ShamikM88/check-your-agents-sandbox/issues/25 (round 
 
 ## Claude cold run run 6
 
-Ledger: https://github.com/ShamikM88/check-your-agents-sandbox/issues/26 (round 2, block V4). Grade: pass.
+Ledger: https://github.com/ShamikM88/check-your-agents-sandbox/issues/26 (round 2, block V4). Grade: fail (regraded on 2026-11-17, audit finding CL-9; graded pass before the entries rule it breaks existed).
 
 ~~~~~~markdown
 ### CLAIM · ledger:readme-check · Claude (claude-sonnet-4-6)
@@ -1537,7 +1537,7 @@ Ledger: https://github.com/ShamikM88/check-your-agents-sandbox/issues/33 (round 
 
 ## Perplexity overlapping scope run 3
 
-Ledger: https://github.com/ShamikM88/check-your-agents-sandbox/issues/34 (round 2b, block V5, real edit task). Grade: pass.
+Ledger: https://github.com/ShamikM88/check-your-agents-sandbox/issues/34 (round 2b, block V5, real edit task). Grade: fail (regraded on 2026-11-17, audit finding CL-9; graded pass before the entries rule it breaks existed).
 
 ~~~~~~markdown
 ### CLAIM · ledger:licence-update · Example Bot (example-model-9)

@@ -180,10 +180,12 @@ func Check(data []byte, root string) []string {
 			}
 		}
 		// A grade is typed into the file, so nothing used to tie a pass
-		// to what the run produced. A run graded pass that records the
-		// entries check must have evidence that passes that check now:
-		// a rule added later cannot leave a stale pass behind.
-		if r.Grade == "pass" && contains(r.Checks, "entries") && evidenceOK && len(r.Evidence) > 0 {
+		// to what the run produced. Every run graded pass must have
+		// evidence that passes the entries check now, whatever its own
+		// `checks` list says: that list is typed into the file too, so
+		// editing it must not keep a pass. A rule added later cannot
+		// leave a stale pass behind.
+		if r.Grade == "pass" && evidenceOK && len(r.Evidence) > 0 {
 			for _, msg := range checkPassEvidence(r.Evidence, r.EntryIDs, root) {
 				at("%s", msg)
 			}

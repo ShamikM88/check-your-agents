@@ -427,17 +427,20 @@ For each run, it fails on:
 - an evidence path that is not a file inside the repository. A `#anchor` is
   allowed, but a URL, a path escaping the root, or a symlink to a file outside
   the repository is not.
-- a run graded `pass` that records the `entries` check, when its evidence does
-  not pass that check today. A grade is typed into the file, so this is what
-  ties a pass to what the run produced; a rule added to `entries` later cannot
-  leave a stale pass behind. The evidence is the section under the `#anchor`'s
+- a run graded `pass` whose evidence does not pass the `entries` check today,
+  whatever the run's own `checks` list says (that list is typed into the file
+  too, so editing it cannot keep a pass). A grade is typed into the file, so
+  this is what ties a pass to what the run produced; a rule added to `entries`
+  later cannot leave a stale pass behind. The evidence is the section under the `#anchor`'s
   heading (to the next heading of the same or a higher level), or the whole
   file when there is no anchor. A fenced block that wraps the entries is taken
   off first, so every entry inside it is checked. The run fails when the
   anchor names no heading, the evidence holds no entry, an entry fails the
   entries check (citations of entries outside the section are allowed), or a
   recorded entry ID is not among the entries. A run graded `fail` is not
-  rechecked.
+  rechecked. Only the entries are tied: the lifecycle, repostate and canary
+  checks a run lists are not rerun, and a `fail` can still be typed over a run
+  whose evidence would pass.
 
 Across the whole file, the run numbers for each test, product and model must
 read 1, 2, 3 ... with none missing or repeated. A run deleted from the middle
