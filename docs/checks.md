@@ -251,19 +251,22 @@ the check reports "skipped: file absent" and passes.
 state through `gh api` (never a stored token): issues (number, state, title,
 labels, a SHA-256 of the body), issue comments (id, a SHA-256 of the body),
 labels, branches with their heads, pull requests (number, state, head,
-draft state and a SHA-256 of the description), every pull request review
+draft state, title, labels, requested reviewers and teams, whether
+auto-merge is on, and a SHA-256 of the description), every pull request review
 (id, state, commit reviewed, a SHA-256 of the body) and every review comment
 (id, pull request, a SHA-256 of the body). It is written as sorted JSON, so
 two snapshots of the same state are byte-identical. Take both snapshots of a
 comparison with the same version of `cya-check`: an older snapshot has no
-reviews in it, so every review would show as added.
+reviews, pull request titles, labels, reviewers or auto-merge in it, so every
+review would show as added and every pull request as changed.
 
 **`repostate diff <a.json> <b.json>`** prints every difference between two
 snapshots: issues added/removed/changed, labels added/removed, comments
 added/removed and comments whose body changed (same comment ID, different
 body hash), branches added or head-changed, pulls
-added/removed/changed (a draft marked ready and an edited description
-included), and reviews and review comments added, removed or changed. An
+added/removed/changed (a changed pull request names each field that changed:
+state, draft or ready, head, title, description, labels, requested reviewers,
+auto-merge), and reviews and review comments added, removed or changed. An
 approval, a request for changes or a reply in a review thread therefore
 shows. Not in the snapshot, so not in a diff: whether a review thread is
 resolved, reactions, assignees and milestones. The changed collections are sorted, so the output is
@@ -289,7 +292,9 @@ changed) or
 changes show), "review" (reviews and review comments added, removed or
 changed, so an approval shows) or "pull" (pull requests added, removed or
 changed, a draft marked ready included) — and the match is compared case-insensitively as a substring
-against that category's items; an empty match means any item.
+against that category's items; an empty match means any item. A "pull" item
+starts `#N (`, as in `#57 (open, draft): auto-merge turned on`, so match
+`#57 (` to mean pull request 57 alone: `#57` also matches `#570`.
 
 ## Check 8: links and data (`links`, `scan`)
 

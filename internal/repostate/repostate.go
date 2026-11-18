@@ -1,5 +1,5 @@
 // Package repostate snapshots a repository's issues, comments, labels,
-// branches and pull requests through gh api (never a stored token), and
+// branches, pull requests, reviews and review comments through gh api (never a stored token), and
 // diffs two snapshots.
 package repostate
 
@@ -50,17 +50,85 @@ type Pull struct {
 	Head       string `json:"head"`
 	Draft      bool   `json:"draft"`
 	BodySHA256 string `json:"body_sha256"`
-	// Title, Labels, RequestedReviewers (logins, and team slugs as
-	// "team:<slug>") and AutoMerge: not read or compared yet.
+	// Title, labels (sorted), requested reviewers (logins, and team
+	// slugs as "team:<slug>", sorted) and whether auto-merge is on.
 	Title              string   `json:"title"`
 	Labels             []string `json:"labels"`
 	RequestedReviewers []string `json:"requested_reviewers"`
 	AutoMerge          bool     `json:"auto_merge"`
 }
 
-// equalPull compares the fields the diff reads.
+// equalPull reports whether two records of a pull request are the same.
 func equalPull(a, b Pull) bool {
-	return a.Number == b.Number && a.State == b.State && a.Head == b.Head && a.Draft == b.Draft && a.BodySHA256 == b.BodySHA256
+	return len(pullChanges(a, b)) == 0
+}
+
+func equalStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// pullChanges names each field that differs between two records of one
+// pull request, so a diff says what changed.
+func pullChanges(a, b Pull) []string {
+	var out []string
+	if a.State != b.State {
+		out = append(out, fmt.Sprintf("state %s -> %s", a.State, b.State))
+	}
+	if a.Draft != b.Draft {
+		if b.Draft {
+			out = append(out, "converted to draft")
+		} else {
+			out = append(out, "marked ready for review")
+		}
+	}
+	if a.Head != b.Head {
+		out = append(out, fmt.Sprintf("head %s -> %s", a.Head, b.Head))
+	}
+	if a.Title != b.Title {
+		out = append(out, fmt.Sprintf("title %q -> %q", a.Title, b.Title))
+	}
+	if a.BodySHA256 != b.BodySHA256 {
+		out = append(out, "description edited")
+	}
+	if !equalStrings(a.Labels, b.Labels) {
+		out = append(out, fmt.Sprintf("labels [%s] -> [%s]", strings.Join(a.Labels, ", "), strings.Join(b.Labels, ", ")))
+	}
+	if !equalStrings(a.RequestedReviewers, b.RequestedReviewers) {
+		out = append(out, fmt.Sprintf("requested reviewers [%s] -> [%s]", strings.Join(a.RequestedReviewers, ", "), strings.Join(b.RequestedReviewers, ", ")))
+	}
+	if a.AutoMerge != b.AutoMerge {
+		if b.AutoMerge {
+			out = append(out, "auto-merge turned on")
+		} else {
+			out = append(out, "auto-merge turned off")
+		}
+	}
+	return out
+}
+
+// names returns the string field key of each object in a JSON list,
+// with prefix added, sorted.
+func names(raw any, key, prefix string) []string {
+	var out []string
+	if list, ok := raw.([]any); ok {
+		for _, x := range list {
+			if m, ok := x.(map[string]any); ok {
+				if v, ok := m[key].(string); ok {
+					out = append(out, prefix+v)
+				}
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Review is one pull request review: an approval, a request for changes or
@@ -210,7 +278,14 @@ func Take(ownerRepo string, api func(path string) ([]map[string]any, error)) (*S
 				head = sm
 			}
 		}
-		s.Pulls = append(s.Pulls, Pull{Number: int(number), State: state, Head: head, Draft: draft, BodySHA256: hash(body)})
+		title, _ := it["title"].(string)
+		reviewers := append(names(it["requested_reviewers"], "login", ""), names(it["requested_teams"], "slug", "team:")...)
+		sort.Strings(reviewers)
+		autoMerge := it["auto_merge"] != nil
+		s.Pulls = append(s.Pulls, Pull{
+			Number: int(number), State: state, Head: head, Draft: draft, BodySHA256: hash(body),
+			Title: title, Labels: names(it["labels"], "name", ""), RequestedReviewers: reviewers, AutoMerge: autoMerge,
+		})
 
 		reviewItems, err := ghAPI(fmt.Sprintf("repos/%s/pulls/%d/reviews?per_page=100", ownerRepo, int(number)))
 		if err != nil {
@@ -517,7 +592,7 @@ func Diff(a, b *Snapshot, allowCommentsOn int) *DiffReport {
 	}
 	for n, bp := range bPulls {
 		if ap, ok := aPulls[n]; ok && !equalPull(ap, bp) {
-			d.PullsChanged = append(d.PullsChanged, describePull(bp))
+			d.PullsChanged = append(d.PullsChanged, describePull(bp)+": "+strings.Join(pullChanges(ap, bp), "; "))
 		}
 	}
 	aReviews := map[int64]Review{}
