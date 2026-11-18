@@ -20,6 +20,50 @@ import (
 // that needs the maintainer's approval; only then does this value change.
 const Protocol01SHA256 = "b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42f1ffe5bf42"
 
+// Protocol01Heading is the heading line of Appendix A, pinned with the text.
+const Protocol01Heading = "## Appendix A: protocol"
+
+var (
+	atxRe    = regexp.MustCompile(`^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$`)
+	setextRe = regexp.MustCompile(`^ {0,3}(?:=+|-+)[ \t]*$`)
+	fenceRe  = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
+)
+
+// countHeadings counts the Markdown headings whose text starts with name:
+// ATX headings of any level, indented up to three spaces, and setext
+// headings (a line underlined with = or -). Lines inside fenced code blocks
+// are not headings.
+func countHeadings(text, name string) int {
+	lines := strings.Split(text, "\n")
+	n := 0
+	fence := ""
+	for i, line := range lines {
+		if m := fenceRe.FindStringSubmatch(line); m != nil {
+			switch {
+			case fence == "":
+				fence = m[1]
+			case m[1][0] == fence[0] && len(m[1]) >= len(fence) && strings.TrimSpace(line[strings.Index(line, m[1])+len(m[1]):]) == "":
+				fence = ""
+			}
+			continue
+		}
+		if fence != "" {
+			continue
+		}
+		if m := atxRe.FindStringSubmatch(line); m != nil {
+			if strings.HasPrefix(m[1], name) {
+				n++
+			}
+			continue
+		}
+		t := strings.TrimSpace(line)
+		if t != "" && len(line)-len(strings.TrimLeft(line, " ")) <= 3 && i+1 < len(lines) && setextRe.MatchString(lines[i+1]) && strings.HasPrefix(t, name) {
+			n++
+		}
+	}
+	return n
+}
+
 // Hash returns the SHA-256, in hexadecimal, of a block after Normalise.
 func Hash(block string) string {
 	sum := sha256.Sum256([]byte(Normalise(block)))
@@ -120,6 +164,15 @@ func CheckFiles(protocolPath, prdPath string) ([]string, error) {
 	if p := single(prdPath, prdText, countLines, "## Appendix A", "## Appendix B"); p != nil {
 		return p, nil
 	}
+	// GitHub renders other spellings as headings too: indented up to three
+	// spaces, more spaces after the hashes, another level, or a setext
+	// underline. A second Appendix A in any of them would show a reader two
+	// protocols, only one of them pinned.
+	for _, name := range []string{"Appendix A", "Appendix B"} {
+		if n := countHeadings(prdText, name); n != 1 {
+			return []string{fmt.Sprintf("%s: %d Markdown headings start with %q; exactly one must, so that the frozen check reads the only copy", prdPath, n, name)}, nil
+		}
+	}
 	protoBlock, ok := ExtractMarkers(protoText)
 	if !ok {
 		return []string{fmt.Sprintf("%s: the normative markers were not found", protocolPath)}, nil
@@ -170,6 +223,11 @@ func CheckPinned(protocolPath, prdPath, want string) ([]string, error) {
 	if !ok {
 		// CheckFiles has already reported the missing headings.
 		return problems, nil
+	}
+	// The heading line is outside the hashed block, so it is pinned on its
+	// own: renaming the appendix is a change to the frozen text too.
+	if h := headingLine("## Appendix A").FindString(strings.ReplaceAll(string(prdBytes), "\r\n", "\n")); strings.TrimRight(h, " \t") != Protocol01Heading {
+		problems = append(problems, fmt.Sprintf("the Appendix A heading of %s is %q; the pinned heading is %q", prdPath, strings.TrimRight(h, " \t"), Protocol01Heading))
 	}
 	if got := Hash(block); got != want {
 		problems = append(problems, fmt.Sprintf("Appendix A of %s is not the frozen protocol text: its SHA-256 is %s, and the pinned value is %s. A change to the protocol is a versioned protocol change that needs the maintainer's approval", prdPath, got, want))

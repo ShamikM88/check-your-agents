@@ -140,16 +140,48 @@ func ScanHistoryLog(log string, denylist []string) []string {
 
 // scanHistoryLog is ScanHistoryLog that also returns how many commits it read.
 func scanHistoryLog(log string, denylist []string) ([]string, int) {
+	problems, commits, _ := scanHistoryRecords(log, denylist)
+	return problems, commits
+}
+
+var (
+	shaRe     = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	addressRe = regexp.MustCompile(`^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$`)
+)
+
+// attribution reports whether an author or committer e-mail field is one
+// attribution address and nothing else. A field that holds a private
+// address and then a noreply one is not.
+func attribution(field string) bool {
+	field = strings.TrimSpace(field)
+	return addressRe.MatchString(field) && allowlisted(field)
+}
+
+// scanHistoryRecords is scanHistoryLog that also returns how many records
+// the log held, well-formed or not.
+func scanHistoryRecords(log string, denylist []string) ([]string, int, int) {
 	var problems []string
-	commits := 0
+	commits, records := 0, 0
 	for _, record := range strings.Split(strings.ReplaceAll(log, "\r\n", "\n"), "\x1e") {
 		record = strings.TrimLeft(record, "\n")
 		if strings.TrimSpace(record) == "" {
 			continue
 		}
+		records++
 		lines := strings.SplitN(record, "\n", 6)
-		if len(lines) < 5 {
-			problems = append(problems, "a commit record is not in the expected format; the history was not fully checked")
+		if len(lines) < 5 || !shaRe.MatchString(lines[0]) {
+			// A commit message can hold the record separator, and the text
+			// after it then reads as a record of its own. Its first line is
+			// not a commit ID, so nothing in it is skipped: the whole
+			// record is scanned and reported, never printed.
+			problems = append(problems, fmt.Sprintf("record %d of the log does not start with a commit ID; a commit message may hold the record separator, and the history was not fully checked", records))
+			seen := map[string]bool{}
+			for _, f := range find(record, denylist) {
+				if f.what != emailPattern && !seen[f.what] {
+					seen[f.what] = true
+					problems = append(problems, fmt.Sprintf("record %d: %s", records, f.what))
+				}
+			}
 			continue
 		}
 		commits++
@@ -161,10 +193,10 @@ func scanHistoryLog(log string, denylist []string) ([]string, int) {
 		if len(sha) > 7 {
 			sha = sha[:7]
 		}
-		if !allowlisted(strings.TrimSpace(ae)) {
+		if !attribution(ae) {
 			problems = append(problems, fmt.Sprintf("commit %s: the author e-mail is not a noreply address", sha))
 		}
-		if !allowlisted(strings.TrimSpace(ce)) {
+		if !attribution(ce) {
 			problems = append(problems, fmt.Sprintf("commit %s: the committer e-mail is not a noreply address", sha))
 		}
 		// The two addresses were judged above as addresses; here the
@@ -194,23 +226,46 @@ func scanHistoryLog(log string, denylist []string) ([]string, int) {
 	if commits == 0 {
 		problems = append(problems, "no commit was read: the history scan checked nothing")
 	}
-	return problems, commits
+	return problems, commits, records
 }
+
+// historyRefs are the refs the history scan reads: every ref except git
+// notes, whose commits hold notes rather than project history.
+var historyRefs = []string{"--exclude=refs/notes/*", "--all"}
 
 // ScanHistory runs ScanHistoryLog over every commit reachable from any ref
 // in the repository at root (`git log --all`), and returns the problems and
 // the number of commits read. It sees what the clone holds: a shallow clone,
 // or one without some branches, checks less. It reads commits only, not the
-// tagger or message of an annotated tag, and not git notes.
+// tagger or message of an annotated tag, and not git notes (the notes ref
+// is left out). The number of records in the log must equal the number of
+// commits `git rev-list` counts, so a record forged inside a commit message
+// is reported.
 func ScanHistory(root string, denylist []string) ([]string, int, error) {
-	cmd := exec.Command("git", "-C", root, "log", "--all", "--format="+HistoryFormat)
-	var out, errOut bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &errOut
-	if err := cmd.Run(); err != nil {
-		return nil, 0, fmt.Errorf("git log in %s: %v: %s", root, err, strings.TrimSpace(errOut.String()))
+	run := func(args ...string) (string, error) {
+		cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
+		var out, errOut bytes.Buffer
+		cmd.Stdout = &out
+		cmd.Stderr = &errOut
+		if err := cmd.Run(); err != nil {
+			return "", fmt.Errorf("git %s in %s: %v: %s", args[0], root, err, strings.TrimSpace(errOut.String()))
+		}
+		return out.String(), nil
 	}
-	problems, commits := scanHistoryLog(out.String(), denylist)
+	log, err := run(append([]string{"log", "--format=" + HistoryFormat}, historyRefs...)...)
+	if err != nil {
+		return nil, 0, err
+	}
+	count, err := run(append([]string{"rev-list", "--count"}, historyRefs...)...)
+	if err != nil {
+		return nil, 0, err
+	}
+	problems, commits, records := scanHistoryRecords(log, denylist)
+	if want, err := strconv.Atoi(strings.TrimSpace(count)); err != nil {
+		problems = append(problems, fmt.Sprintf("git rev-list gave no commit count (%q)", strings.TrimSpace(count)))
+	} else if records != want {
+		problems = append(problems, fmt.Sprintf("the log held %d records, but the repository has %d commits on these refs; a commit message may hold the record separator", records, want))
+	}
 	return problems, commits, nil
 }
 

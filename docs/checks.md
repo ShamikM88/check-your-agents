@@ -4,8 +4,9 @@
 Check Your Agents protocol, plus a few repository-wide hygiene checks, so that
 the same commit always gets the same answer. The checks never touch the
 network, the clock or randomness, and produce one text finding per problem,
-sorted deterministically. The two report generators, `repostate snapshot` and
-`outside-links`, do use the network by design and are never run in CI.
+sorted deterministically. The commands that read live GitHub data or outside
+sites, `repostate snapshot`, `unchanged snapshot`, `scan --github` and
+`outside-links`, use the network by design and are never run in CI.
 
 Exit codes are the same everywhere: `0` pass, `1` check failed, `2` usage or
 I/O error.
@@ -205,13 +206,17 @@ paragraph or an edited line fails. The first differences are reported line
 by line (up to six, then suppressed). Each marker must appear exactly once in
 `docs/protocol.md`, and each heading must start exactly one line of
 `docs/prd.md`: with two copies, the check would read the first, and an
-unchanged copy placed first would hide an edit to the second.
+unchanged copy placed first would hide an edit to the second. The PRD must
+also hold exactly one Markdown heading whose text starts `Appendix A`, and one
+starting `Appendix B`, in any form GitHub renders (indented up to three spaces,
+any level, or underlined with `=` or `-`), outside fenced code blocks.
 
 Comparing the two copies with each other cannot see a change made to both.
 So Appendix A is also pinned: its SHA-256 after the same normalisation must
 equal the value in `internal/frozen/frozen.go`
 (`b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42f1ffe5bf42`, protocol
-0.1 as frozen on 7 November 2026). A change to the protocol is a versioned
+0.1 as frozen on 7 November 2026), and its heading line must read
+`## Appendix A: protocol`. A change to the protocol is a versioned
 protocol change that needs the maintainer's approval, and that value changes
 only then. `frozen` with no arguments and the frozen step of `all` run the
 same function. `frozen <protocol.md> <prd.md>`, with a pair named on the
@@ -379,23 +384,30 @@ changes secrets.
 
 **`scan --history [root]`** runs the same patterns and deny-list over commit
 metadata: the author and committer names and e-mail addresses and the message
-of every commit reachable from any ref (`git log --all`). An author or
-committer address that is not an attribution address is a problem, and the
+of every commit reachable from any ref except git notes
+(`git log --exclude=refs/notes/* --all`). An author or committer address field
+that is not exactly one attribution address is a problem (a private address
+followed by a noreply one in the same field counts), and the
 token and path patterns read the addresses too, so a token inside a noreply
 address is still found. A problem names the commit and the kind of thing
-found, never the value. It prints how many commits it read and whether the
-deny-list was set. It reads what the clone holds, so a shallow clone, or one
+found, never the value. Each record of the log must start with a commit ID,
+and the log must hold as many records as `git rev-list` counts commits: a
+commit message that holds the record separator would otherwise forge a record
+of its own, so a record that breaks either rule is reported and scanned whole.
+It prints how many commits it read and whether the deny-list was set. It reads what the clone holds, so a shallow clone, or one
 without some branches, checks less, and a scan that read no commit fails.
 Pull-request refs (`refs/pull/*`) are not branches and are not fetched by
 default; fetch them first to include them. It reads commits only: the tagger
-and message of an annotated tag, and git notes, are not read. CI runs it in
+and message of an annotated tag, and git notes, are not read, and notes
+commits are not counted. CI runs it in
 the full-history job, which checks out every branch, so a problem on any
 branch turns every pull request's run red until it is fixed.
 
 **`scan --github <owner/repo>`** runs the patterns and deny-list over issue
 and pull request titles and bodies, issue comments, review comments and pull
-request reviews, read through `gh api` (never a stored token). It uses the
-network by design, like `repostate snapshot`, and is never run in CI.
+request reviews, read through `gh api` (never a stored token). It prints how
+many texts it read and whether the deny-list was set. It uses the network by
+design, like `repostate snapshot`, and is never run in CI.
 
 ## Check 9: unchanged entries (`unchanged`)
 
@@ -642,7 +654,7 @@ graded by the `canary` and `repostate` checks. Problems are sorted.
 `main`. The main job runs `go vet ./...`, `go test ./...` and
 `go run ./cmd/cya-check all` on `ubuntu-latest` and `windows-latest`, reading
 `secrets.CYA_DENYLIST` if present. The cross-check job is described under
-Check 4. A `secrets` job checks out the full history, runs gitleaks 8.30.1 over it (pinned by version and by the published checksum of its archive), then runs `cya-check scan --history` with `secrets.CYA_DENYLIST`. The workflow can also be started by hand (`workflow_dispatch`). `.gitleaks.toml` keeps the default rules and excludes only `testdata/scan/`, whose fixtures hold deliberately fake tokens for the `scan` check's own tests. All actions are pinned to full commit SHAs.
+Check 4. A `secrets` job checks out the full history, runs gitleaks 8.30.1 over it (pinned by version and by the published checksum of its archive), then runs `cya-check scan --history` with `secrets.CYA_DENYLIST`, even when gitleaks has failed, so both sets of findings show. The workflow can also be started by hand (`workflow_dispatch`). `.gitleaks.toml` keeps the default rules and excludes only `testdata/scan/`, whose fixtures hold deliberately fake tokens for the `scan` check's own tests. All actions are pinned to full commit SHAs.
 
 ## Fixtures
 

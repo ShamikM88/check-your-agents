@@ -424,6 +424,15 @@ func runLinks(args []string) ([]string, error) {
 	return links.CheckTree(root), nil
 }
 
+// denylistStatus says whether the private deny-list was part of a scan, so
+// that a clean result never hides that the list was missing (CU43-2).
+func denylistStatus(set bool) string {
+	if set {
+		return "with the deny-list"
+	}
+	return "CYA_DENYLIST is not set; pattern scan only"
+}
+
 func runScan(args []string) ([]string, error) {
 	const usage = "usage: cya-check scan [root] | scan --history [root] | scan --github <owner/repo>"
 	mode, rest := "files", args
@@ -453,11 +462,7 @@ func runScan(args []string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		status := "CYA_DENYLIST is not set; pattern scan only"
-		if denylistSet {
-			status = "with the deny-list"
-		}
-		fmt.Printf("%d commits read on every ref the clone holds (%s)\n", commits, status)
+		fmt.Printf("%d commits read on every ref the clone holds, git notes left out (%s)\n", commits, denylistStatus(denylistSet))
 		return problems, nil
 	case "github":
 		// Issue, pull request, comment and review text. Uses the
@@ -469,7 +474,7 @@ func runScan(args []string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		fmt.Printf("%d texts read from %s\n", len(texts), rest[0])
+		fmt.Printf("%d texts read from %s (%s)\n", len(texts), rest[0], denylistStatus(denylistSet))
 		return scan.ScanTexts(texts, denylist), nil
 	}
 	root := "."
