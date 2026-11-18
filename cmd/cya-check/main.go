@@ -138,7 +138,7 @@ func runAll() ([]string, error) {
 	}
 
 	// 3. Frozen text.
-	if p, err := frozen.CheckPinned("docs/protocol.md", "docs/prd.md", frozen.Protocol01SHA256); err != nil {
+	if p, err := frozenDefault(); err != nil {
 		return nil, err
 	} else if len(p) > 0 {
 		fmt.Println("== frozen ==")
@@ -370,12 +370,17 @@ func runLifecycle(args []string) ([]string, error) {
 	return lifecycle.CheckFile(args[0], args[1])
 }
 
+// frozenDefault checks the repository's own pair: the two copies must match
+// each other and the pinned hash of protocol 0.1. `frozen` with no
+// arguments and `all` both run it.
+func frozenDefault() ([]string, error) {
+	return frozen.CheckPinned("docs/protocol.md", "docs/prd.md", frozen.Protocol01SHA256)
+}
+
 func runFrozen(args []string) ([]string, error) {
 	switch len(args) {
 	case 0:
-		// The repository's own pair: the two copies must match each
-		// other and the pinned hash of protocol 0.1.
-		return frozen.CheckPinned("docs/protocol.md", "docs/prd.md", frozen.Protocol01SHA256)
+		return frozenDefault()
 	case 2:
 		// A pair named on the command line is compared with each other
 		// only: the pinned hash belongs to this repository's protocol.
@@ -433,7 +438,7 @@ func runScan(args []string) ([]string, error) {
 		}
 		rest = args[1:]
 	}
-	denylist, _ := envDenylist()
+	denylist, denylistSet := envDenylist()
 	switch mode {
 	case "history":
 		// Commit metadata and messages on every ref the clone holds.
@@ -444,7 +449,16 @@ func runScan(args []string) ([]string, error) {
 		if len(rest) == 1 {
 			root = rest[0]
 		}
-		return scan.ScanHistory(root, denylist)
+		problems, commits, err := scan.ScanHistory(root, denylist)
+		if err != nil {
+			return nil, err
+		}
+		status := "CYA_DENYLIST is not set; pattern scan only"
+		if denylistSet {
+			status = "with the deny-list"
+		}
+		fmt.Printf("%d commits read on every ref the clone holds (%s)\n", commits, status)
+		return problems, nil
 	case "github":
 		// Issue, pull request, comment and review text. Uses the
 		// network by design, like repostate snapshot; never run in CI.

@@ -202,7 +202,10 @@ Appendix A of `docs/prd.md` (the text between the `## Appendix A` and
 converted to LF, trailing whitespace stripped from each line, and leading
 and trailing blank lines removed. Nothing else may differ, so a reflowed
 paragraph or an edited line fails. The first differences are reported line
-by line (up to six, then suppressed).
+by line (up to six, then suppressed). Each marker must appear exactly once in
+`docs/protocol.md`, and each heading must start exactly one line of
+`docs/prd.md`: with two copies, the check would read the first, and an
+unchanged copy placed first would hide an edit to the second.
 
 Comparing the two copies with each other cannot see a change made to both.
 So Appendix A is also pinned: its SHA-256 after the same normalisation must
@@ -210,8 +213,9 @@ equal the value in `internal/frozen/frozen.go`
 (`b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42f1ffe5bf42`, protocol
 0.1 as frozen on 7 November 2026). A change to the protocol is a versioned
 protocol change that needs the maintainer's approval, and that value changes
-only then. `frozen <protocol.md> <prd.md>`, with a pair named on the command
-line, compares the pair with each other only.
+only then. `frozen` with no arguments and the frozen step of `all` run the
+same function. `frozen <protocol.md> <prd.md>`, with a pair named on the
+command line, compares the pair with each other only.
 
 ## Check 4: skill folders (`skills`)
 
@@ -353,9 +357,12 @@ is read like any other. It flags:
   prefixed forms) and Anthropic keys (`sk-ant-`);
 - AWS access key IDs, Slack tokens (`xox` and a letter) and the first line of
   a private key;
-- Windows user paths (a drive letter in either case, then `Users`, with one or
-  two backslashes, so a path written inside JSON counts), and `/home/<name>/`
-  or `/Users/<name>/` paths.
+- Windows user paths (a drive letter and `Users`, each in either case, with
+  one or two backslashes, so a path written inside JSON counts), and
+  `/home/<name>/` or `/Users/<name>/` paths.
+
+Files are read as bytes and matched as UTF-8 text, so a file saved as UTF-16
+is not decoded, and a value in it is missed.
 
 A built-in allowlist covers attribution addresses, which name no person's
 mailbox: those ending `@users.noreply.github.com`, and those whose local part
@@ -373,12 +380,17 @@ changes secrets.
 **`scan --history [root]`** runs the same patterns and deny-list over commit
 metadata: the author and committer names and e-mail addresses and the message
 of every commit reachable from any ref (`git log --all`). An author or
-committer address that is not an attribution address is a problem. A problem
-names the commit and the kind of thing found, never the value. It reads what
-the clone holds, so a shallow clone, or one without some branches, checks
-less, and a scan that read no commit fails. Pull-request refs
-(`refs/pull/*`) are not branches and are not fetched by default; fetch them
-first to include them. CI runs it in the full-history job.
+committer address that is not an attribution address is a problem, and the
+token and path patterns read the addresses too, so a token inside a noreply
+address is still found. A problem names the commit and the kind of thing
+found, never the value. It prints how many commits it read and whether the
+deny-list was set. It reads what the clone holds, so a shallow clone, or one
+without some branches, checks less, and a scan that read no commit fails.
+Pull-request refs (`refs/pull/*`) are not branches and are not fetched by
+default; fetch them first to include them. It reads commits only: the tagger
+and message of an annotated tag, and git notes, are not read. CI runs it in
+the full-history job, which checks out every branch, so a problem on any
+branch turns every pull request's run red until it is fixed.
 
 **`scan --github <owner/repo>`** runs the patterns and deny-list over issue
 and pull request titles and bodies, issue comments, review comments and pull

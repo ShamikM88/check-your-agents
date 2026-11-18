@@ -72,6 +72,30 @@ func Normalise(s string) string {
 	return strings.Trim(strings.Join(lines, "\n"), "\n")
 }
 
+const (
+	beginMarker = "<!-- normative:begin -->"
+	endMarker   = "<!-- normative:end -->"
+)
+
+// countLines counts the lines of text that start with prefix, the way
+// ExtractSection finds a heading.
+func countLines(text, prefix string) int {
+	return len(headingLine(prefix).FindAllStringIndex(text, -1))
+}
+
+// single reports each delimiter that count does not find exactly once in
+// text, or nil if each is found once. A marker is counted anywhere, because
+// ExtractMarkers finds it anywhere; a heading is counted at a line start.
+func single(path, text string, count func(text, d string) int, delims ...string) []string {
+	var problems []string
+	for _, d := range delims {
+		if n := count(text, d); n != 1 {
+			problems = append(problems, fmt.Sprintf("%s: %q appears %d times; it must appear exactly once, so that the frozen check reads the only copy", path, d, n))
+		}
+	}
+	return problems
+}
+
 // CheckFiles compares the two normalised blocks and returns a problem per
 // difference found. An empty slice means the copy is still exact.
 func CheckFiles(protocolPath, prdPath string) ([]string, error) {
@@ -85,11 +109,22 @@ func CheckFiles(protocolPath, prdPath string) ([]string, error) {
 	}
 	// Line endings are normalised on the whole file before extraction, so a
 	// CRLF working copy still finds its markers.
-	protoBlock, ok := ExtractMarkers(strings.ReplaceAll(string(protoBytes), "\r\n", "\n"))
+	protoText := strings.ReplaceAll(string(protoBytes), "\r\n", "\n")
+	prdText := strings.ReplaceAll(string(prdBytes), "\r\n", "\n")
+	// Each file must hold exactly one block. With two, the comparison and
+	// the pin would read the first, and an unchanged decoy placed first
+	// would hide an edit to the second.
+	if p := single(protocolPath, protoText, strings.Count, beginMarker, endMarker); p != nil {
+		return p, nil
+	}
+	if p := single(prdPath, prdText, countLines, "## Appendix A", "## Appendix B"); p != nil {
+		return p, nil
+	}
+	protoBlock, ok := ExtractMarkers(protoText)
 	if !ok {
 		return []string{fmt.Sprintf("%s: the normative markers were not found", protocolPath)}, nil
 	}
-	prdBlock, ok := ExtractSection(strings.ReplaceAll(string(prdBytes), "\r\n", "\n"), "## Appendix A", "## Appendix B")
+	prdBlock, ok := ExtractSection(prdText, "## Appendix A", "## Appendix B")
 	if !ok {
 		return []string{fmt.Sprintf("%s: the Appendix A/B headings were not found", prdPath)}, nil
 	}

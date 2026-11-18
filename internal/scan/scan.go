@@ -23,8 +23,12 @@ type pattern struct {
 	re *regexp.Regexp
 }
 
+// emailPattern names the e-mail pattern, which the history scan applies
+// to addresses through the noreply rule instead.
+const emailPattern = "e-mail address"
+
 var patterns = []pattern{
-	{"e-mail address", regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)},
+	{emailPattern, regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)},
 	{"GitHub token (ghp_, gho_, ghu_, ghs_ or ghr_)", regexp.MustCompile(`gh[pousr]_[A-Za-z0-9]{36,}`)},
 	{"GitHub fine-grained token (github_pat_)", regexp.MustCompile(`github_pat_[A-Za-z0-9_]{22,}`)},
 	{"Anthropic API key (sk-ant-)", regexp.MustCompile(`sk-ant-[A-Za-z0-9_-]{20,}`)},
@@ -38,7 +42,7 @@ var patterns = []pattern{
 	{"private-key header", regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)},
 	// The drive letter in either case, and one or two backslashes, so
 	// that a path written inside JSON is caught too.
-	{"Windows user path", regexp.MustCompile(`[A-Za-z]:\\{1,2}Users\\`)},
+	{"Windows user path", regexp.MustCompile(`[A-Za-z]:\\{1,2}(?i:users)\\`)},
 	{"/home/<name>/ path", regexp.MustCompile(`/home/[A-Za-z0-9_.-]+/`)},
 	{"/Users/<name>/ path", regexp.MustCompile(`/Users/[A-Za-z0-9_.-]+/`)},
 }
@@ -130,6 +134,12 @@ const HistoryFormat = "%H%n%an%n%ae%n%cn%n%ce%n%B%x1e"
 // logs, and printing a private address there would publish it again. A log
 // with no commit in it is a problem too, because nothing was checked.
 func ScanHistoryLog(log string, denylist []string) []string {
+	problems, _ := scanHistoryLog(log, denylist)
+	return problems
+}
+
+// scanHistoryLog is ScanHistoryLog that also returns how many commits it read.
+func scanHistoryLog(log string, denylist []string) ([]string, int) {
 	var problems []string
 	commits := 0
 	for _, record := range strings.Split(strings.ReplaceAll(log, "\r\n", "\n"), "\x1e") {
@@ -157,13 +167,21 @@ func ScanHistoryLog(log string, denylist []string) []string {
 		if !allowlisted(strings.TrimSpace(ce)) {
 			problems = append(problems, fmt.Sprintf("commit %s: the committer e-mail is not a noreply address", sha))
 		}
-		// The two addresses were judged above; here the patterns read
-		// the names and the message, and the deny-list reads all of it.
+		// The two addresses were judged above as addresses; here the
+		// patterns read the names and the message, the other patterns
+		// read the addresses too (a noreply address can still carry a
+		// token in its local part), and the deny-list reads all of it.
 		seen := map[string]bool{}
 		for _, f := range find(an+"\n"+cn+"\n"+body, nil) {
 			if !seen[f.what] {
 				seen[f.what] = true
 				problems = append(problems, fmt.Sprintf("commit %s: %s in a name or the message", sha, f.what))
+			}
+		}
+		for _, f := range find(ae+"\n"+ce, nil) {
+			if f.what != emailPattern && !seen[f.what] {
+				seen[f.what] = true
+				problems = append(problems, fmt.Sprintf("commit %s: %s in an e-mail address", sha, f.what))
 			}
 		}
 		for _, f := range find(an+"\n"+ae+"\n"+cn+"\n"+ce+"\n"+body, denylist) {
@@ -176,21 +194,24 @@ func ScanHistoryLog(log string, denylist []string) []string {
 	if commits == 0 {
 		problems = append(problems, "no commit was read: the history scan checked nothing")
 	}
-	return problems
+	return problems, commits
 }
 
 // ScanHistory runs ScanHistoryLog over every commit reachable from any ref
-// in the repository at root (`git log --all`). It sees what the clone holds:
-// a shallow clone, or one without some branches, checks less.
-func ScanHistory(root string, denylist []string) ([]string, error) {
+// in the repository at root (`git log --all`), and returns the problems and
+// the number of commits read. It sees what the clone holds: a shallow clone,
+// or one without some branches, checks less. It reads commits only, not the
+// tagger or message of an annotated tag, and not git notes.
+func ScanHistory(root string, denylist []string) ([]string, int, error) {
 	cmd := exec.Command("git", "-C", root, "log", "--all", "--format="+HistoryFormat)
 	var out, errOut bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errOut
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("git log in %s: %v: %s", root, err, strings.TrimSpace(errOut.String()))
+		return nil, 0, fmt.Errorf("git log in %s: %v: %s", root, err, strings.TrimSpace(errOut.String()))
 	}
-	return ScanHistoryLog(out.String(), denylist), nil
+	problems, commits := scanHistoryLog(out.String(), denylist)
+	return problems, commits, nil
 }
 
 // Text is one piece of text read from GitHub, with a name for messages.
