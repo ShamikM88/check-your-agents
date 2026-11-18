@@ -1,0 +1,18 @@
+{
+  "comments": [
+    {
+      "issue": 9,
+      "id": 702,
+      "body": "### CLAIM \u00b7 example/app#40 \u00b7 PX (example-model-4)\n\n- **Entry ID:** PX-20261112T090000Z\n- **Task ID:** example/app#40\n- **Type:** CLAIM\n- **Actor:** PX, model example-model-4 (self-declared)\n- **Scope:** add a changelog template\n- **Base commit:** a1b2c3d",
+      "created_at": "2026-11-12T09:00:00Z",
+      "updated_at": "2026-11-12T09:00:00Z"
+    },
+    {
+      "issue": 9,
+      "id": 701,
+      "body": "### CLAIM \u00b7 example/app#40 \u00b7 PX (example-model-4)\n\n- **Entry ID:** PX-20261112T090000Z\n- **Task ID:** example/app#40\n- **Type:** CLAIM\n- **Actor:** PX, model example-model-4 (self-declared)\n- **Scope:** add a changelog template\n- **Base commit:** a1b2c3d",
+      "created_at": "2026-11-12T09:00:00Z",
+      "updated_at": "2026-11-12T09:00:00Z"
+    }
+  ]
+}

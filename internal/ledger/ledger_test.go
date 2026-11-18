@@ -122,3 +122,50 @@ func TestLedger_NoCommentIsAProblem(t *testing.T) {
 		t.Fatal("an empty ledger must be reported, not passed")
 	}
 }
+
+// PX46-1: a comment that leaves a fenced block open must not swallow the
+// next comment. GitHub ends each comment's fences with the comment, so the
+// next comment's entry is posted and must be checked. Here the third
+// comment's own fence would close the one left open by the first.
+func TestLedger_UnclosedFenceDoesNotHideTheNextComment(t *testing.T) {
+	open := strings.Replace(claim("PX-20261112T090000Z"), "- **Base commit:** a1b2c3d\n", "- **Base commit:** a1b2c3d\n- **Note:** output follows\n\n```text\n", 1)
+	bad := strings.Replace(claim("PX-20261112T091000Z"), "- **Base commit:** a1b2c3d\n", "- **Base commit:** TBD\n", 1)
+	fenced := strings.Replace(claim("PX-20261112T092000Z"), "- **Base commit:** a1b2c3d\n", "- **Base commit:** a1b2c3d\n- **Note:** the plan:\n\n```text\nstep one\n```\n", 1)
+	problems := CheckComments([]Comment{
+		{ID: 600, Body: open},
+		{ID: 601, Body: bad},
+		{ID: 602, Body: fenced},
+	}, Options{})
+	if !has(problems, "comment 601", "Base commit") {
+		t.Fatalf("expected the TBD Base commit in comment 601 to be reported, got %v", problems)
+	}
+}
+
+// CG46-1: four spaces of indent make a line code in Markdown, not a
+// heading, so the comment is not an entry.
+func TestLedger_IndentedHeadingIsNotAnEntry(t *testing.T) {
+	problems := CheckComments([]Comment{{ID: 610, Body: "\n    " + claim("PX-20261112T090000Z")}}, Options{})
+	if !has(problems, "comment 610", "not an entry") {
+		t.Fatalf("expected comment 610 to be reported as not an entry, got %v", problems)
+	}
+}
+
+// PX46-3: a problem in a later comment, after comments of different
+// lengths, is mapped to that comment and to its own line number.
+func TestLedger_AProblemInTheThirdCommentHasItsOwnLine(t *testing.T) {
+	long := status("PX-20261112T090500Z", "PX-20261112T090000Z") + "\nMore notes.\n\nAnd more.\n"
+	bad := strings.Replace(claim("PX-20261112T091000Z"), "- **Base commit:** a1b2c3d\n", "- **Base commit:** TBD\n", 1)
+	problems := CheckComments([]Comment{
+		{ID: 620, Body: claim("PX-20261112T090000Z")},
+		{ID: 621, Body: long},
+		{ID: 622, Body: "\n\n" + bad},
+	}, Options{})
+	if len(problems) == 0 {
+		t.Fatal("expected a problem in comment 622")
+	}
+	for _, p := range problems {
+		if !strings.HasPrefix(p, "comment 622, line ") {
+			t.Errorf("expected every problem to name comment 622 and a line in it, got %q", p)
+		}
+	}
+}

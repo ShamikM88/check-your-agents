@@ -167,3 +167,15 @@ func TestEntry_EveryEntryInAFencedBlockIsChecked(t *testing.T) {
 	}
 	wantProblem(t, md, "E6", "Head commit")
 }
+
+// PX46-2: an entry may quote a malformed heading inside a fenced block (a
+// CORRECTION showing what was wrong, say). A quoted line is not a heading,
+// so it is not an E1 problem.
+func TestEntry_E1_QuotedHeadingInAFenceIsNotReported(t *testing.T) {
+	md := strings.Replace(claimA, "- **Base commit:** a1b2c3d", "- **Base commit:** a1b2c3d\n- **Note:** the earlier heading was:\n\n```\n## CLAIM - example/app#12 - Claude Code (m1)\n```", 1)
+	for _, p := range Check(md, Options{}) {
+		if strings.Contains(p, "E1") {
+			t.Errorf("a heading quoted inside a fence must not be an E1 problem, got %q", p)
+		}
+	}
+}
