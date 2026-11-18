@@ -15,40 +15,55 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 )
 
 var (
 	commandRowRe = regexp.MustCompile("^\\|\\s*`([^`]+)`\\s*\\|")
-	// allowedRe is the allowed-tools line of a SKILL.md's front matter.
-	allowedRe = regexp.MustCompile(`(?m)^allowed-tools:[ \t]*(.+?)[ \t]*$`)
-	// toolSpanRe is a code span that lists tools, `Bash(...), ...`.
-	toolSpanRe = regexp.MustCompile("`(Bash\\([^`]*)`")
+	// codeSpanRe is one code span on a page.
+	codeSpanRe = regexp.MustCompile("`([^`]+)`")
+	// toolListRe is a code span that lists tools with their arguments,
+	// such as `Bash(git log:*), Read`: tool names, at least one with an
+	// argument in parentheses, separated by commas or spaces.
+	toolListRe = regexp.MustCompile(`^[A-Z][A-Za-z]*(?:\([^()]*\))?(?:(?:,\s*|\s+)[A-Z][A-Za-z]*(?:\([^()]*\))?)*$`)
 )
 
-// allowedTools returns the allowed-tools value in a SKILL.md's front
-// matter, or "" when it has none.
-func allowedTools(skill string) string {
-	text := strings.ReplaceAll(skill, "\r\n", "\n")
-	if !strings.HasPrefix(text, "---\n") {
-		return ""
+// collapse turns every run of whitespace into one space, as Markdown does
+// inside a code span that wraps onto the next line.
+func collapse(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// allowedTools reads the allowed-tools field of a SKILL.md's front matter as
+// YAML. It returns the value, whether the field is there at all, and whether
+// its value is one line of text; a list or a mapping is not.
+func allowedTools(skill string) (value string, present, text bool) {
+	t := strings.ReplaceAll(skill, "\r\n", "\n")
+	if !strings.HasPrefix(t, "---\n") {
+		return "", false, false
 	}
-	end := strings.Index(text[4:], "\n---")
+	end := strings.Index(t[4:], "\n---")
 	if end < 0 {
-		return ""
+		return "", false, false
 	}
-	if m := allowedRe.FindStringSubmatch(text[4 : 4+end]); m != nil {
-		return m[1]
+	var fm map[string]any
+	if err := yaml.Unmarshal([]byte(t[4:4+end]), &fm); err != nil {
+		return "", false, false
 	}
-	return ""
+	v, ok := fm["allowed-tools"]
+	if !ok {
+		return "", false, false
+	}
+	s, isText := v.(string)
+	return collapse(s), true, isText
 }
 
-// toolSpans returns every code span on a page, outside fences, that lists
-// tools. A span may wrap onto the next line, as in Markdown, so the lines
-// are joined with a space first.
-func toolSpans(md string) []string {
+// codeSpans returns every code span on a page, outside fences, with its
+// whitespace collapsed. A span may wrap onto the next line, as in
+// Markdown, so the lines are joined first.
+func codeSpans(md string) []string {
 	var out []string
-	for _, m := range toolSpanRe.FindAllStringSubmatch(strings.Join(pageLines(md), " "), -1) {
-		out = append(out, m[1])
+	for _, m := range codeSpanRe.FindAllStringSubmatch(strings.Join(pageLines(md), "\n"), -1) {
+		out = append(out, collapse(m[1]))
 	}
 	return out
 }
@@ -135,20 +150,24 @@ func Compare(skill, docs, name string) []string {
 			p = append(p, fmt.Sprintf("%s: the docs page lists the command `%s`, which SKILL.md does not", name, c))
 		}
 	}
-	if want := allowedTools(skill); want != "" {
-		spans := toolSpans(docs)
+	switch want, present, text := allowedTools(skill); {
+	case present && !text:
+		p = append(p, fmt.Sprintf("%s: the allowed-tools field of SKILL.md is not one line of text, so it was not compared with the docs page", name))
+	case present && want != "":
+		// The page must show the value, and every other tool list it
+		// shows must be the same list: a second, wider list would tell a
+		// reader to allow more than the skill does.
 		found := false
-		for _, s := range spans {
-			if s == want {
+		for _, s := range codeSpans(docs) {
+			switch {
+			case s == want:
 				found = true
+			case strings.Contains(s, "(") && toolListRe.MatchString(s):
+				p = append(p, fmt.Sprintf("%s: allowed-tools differs: SKILL.md says `%s`, the docs page also shows `%s`", name, want, s))
 			}
 		}
-		switch {
-		case found:
-		case len(spans) == 0:
+		if !found {
 			p = append(p, fmt.Sprintf("%s: the docs page does not show the allowed-tools list; SKILL.md says `%s`", name, want))
-		default:
-			p = append(p, fmt.Sprintf("%s: allowed-tools differs: SKILL.md says `%s`, the docs page says `%s`", name, want, spans[0]))
 		}
 	}
 	sp, dp := permission(skill), permission(docs)

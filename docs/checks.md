@@ -438,9 +438,10 @@ counts.
 
 Every `skills/<name>/SKILL.md` needs a docs page at `docs/skills/<name>.md`,
 and the page must list the same commands, permission and allowed-tools list
-as the skill. This
-is #8's criterion: the docs page lists every command and the permission,
-matching `SKILL.md`.
+as the skill. The commands and the permission are #8's criterion ("the docs
+page lists every command and the permission, matching `SKILL.md`"); the
+allowed-tools list was added after the audit (#40) so that the pages cannot
+drift from the front matter.
 
 - **A command** is a table row whose first cell is a code span, such as
   ``| `git rev-parse HEAD` | ... |``. Inline code in prose is not a command.
@@ -448,10 +449,15 @@ matching `SKILL.md`.
   page fails, and so does one the skill does not list.
 - **The permission** is the line that starts with `Permission:`. It must be
   identical on both pages.
-- **The allowed-tools list**: when the skill's front matter has an
-  `allowed-tools` line, the docs page must show that value, character for
-  character, in a code span that starts `Bash(`. A page that shows another
-  list, or none, fails.
+- **The allowed-tools list**: the front matter is read as YAML, so a quoted
+  value counts without its quotes. When it has an `allowed-tools` value, the
+  docs page must show that value in a code span, with any run of whitespace
+  read as one space (as Markdown does when a span wraps onto the next line).
+  Every other code span on the page that lists tools with an argument in
+  parentheses, such as `Bash(rm:*)`, must be the same list: a page that also
+  shows a wider list fails, and so does a page that shows none. An
+  `allowed-tools` value that is not one line of text (a YAML list, say) is
+  reported rather than skipped.
 - Rows and lines inside fenced code blocks are examples, not the page's own,
   and are ignored. As in Markdown, a fence line is indented by at most three
   spaces; a line indented further, or by a tab, is content and neither opens
