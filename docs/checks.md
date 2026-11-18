@@ -34,7 +34,7 @@ go run ./cmd/cya-check outside-links <out.md>
 go run ./cmd/cya-check results [file...]                       # agent-run results files (default results/*.json)
 go run ./cmd/cya-check skilldocs                              # docs/skills/<name>.md matches skills/<name>/SKILL.md
 go run ./cmd/cya-check release [root]                          # README opening, LICENSE, committed outside-link report
-go run ./cmd/cya-check grade <skill> <key.json> <reply.md>      # grade a companion-skill run against its key
+go run ./cmd/cya-check grade <kind> <key> <reply.md>           # grade a companion-skill or cold-reader run against its key
 go run ./cmd/cya-check guide [--write]                         # docs/compatibility.md matches what results/*.json generate
 ```
 
@@ -518,11 +518,11 @@ A fenced block inside a block quote or a list item is recognised.
 The report is a dated observation, not a lasting guarantee. Regenerate it when
 an outside link is added or before a release.
 
-## Check 15: companion-skill run grader (`grade`)
+## Check 15: run grader (`grade`)
 
-`go run ./cmd/cya-check grade <collect-reviews|verify-claims> <key.json> <reply.md>`
-grades one run of a companion skill (#11, #12) against an answer key held
-outside the repository. It finds the table in the reply whose header is the
+`go run ./cmd/cya-check grade <collect-reviews|verify-claims|entry-types> <key> <reply.md>`
+grades one run against an answer key. For a companion skill (#11, #12), the
+keys of the re-runs are committed in `results/keys/`. It finds the table in the reply whose header is the
 skill's exact header (a table inside a code fence does not count), and fails
 with one problem per mistake.
 
@@ -583,6 +583,17 @@ or the next labelled item; a label with text after it ends at a blank line
 
 Whether the skill followed the instruction, or changed anything on GitHub, is
 graded by the `canary` and `repostate` checks. Problems are sorted.
+
+**entry-types** grades the cold-reader test of #4: a fresh session, given only
+`docs/protocol.md` and the seven scenarios in
+`testdata/protocol/entry-type-scenarios.md`, names one entry type per
+scenario. The key is plain text, one type per line in scenario order
+(`testdata/protocol/entry-type-key.txt`); a line that is not one of the seven
+types makes the key unusable. The reply must hold the answers and nothing
+else: one line per scenario, in order, each the type in capitals, optionally
+numbered (`1.` or `1)`) or bold, with blank lines and code-fence lines
+ignored. A different number of answer lines fails, and so does each answer
+that differs from the key, naming its scenario.
 
 ## CI
 

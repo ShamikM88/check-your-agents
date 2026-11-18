@@ -55,8 +55,15 @@ func Grade(skill string, key []byte, reply string) ([]string, error) {
 			return nil, fmt.Errorf("key: input %q is not document or outcome", k.Input)
 		}
 		p = gradeVerify(k, reply)
+	case "entry-types":
+		// Not a skill: the cold-reader test for #4, keyed in plain text.
+		k, err := parseEntryTypeKey(string(key))
+		if err != nil {
+			return nil, fmt.Errorf("key: %w", err)
+		}
+		p = gradeEntryTypes(k, reply)
 	default:
-		return nil, fmt.Errorf("unknown skill %q (want collect-reviews or verify-claims)", skill)
+		return nil, fmt.Errorf("unknown kind %q (want collect-reviews, verify-claims or entry-types)", skill)
 	}
 	sort.Strings(p)
 	return p, nil
