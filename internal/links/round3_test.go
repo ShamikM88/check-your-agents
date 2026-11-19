@@ -42,3 +42,20 @@ func TestLinks_ReferenceDefinitionInIndentedCode(t *testing.T) {
 		t.Errorf("a definition in indented code is not a link, got %v", p)
 	}
 }
+
+// PX48-12: a line that closes one comment, shows a link and opens another
+// comment shows that link.
+func TestLinks_LinkBetweenTwoComments(t *testing.T) {
+	p := checkPage(t, "# P\n\n<!--\nold --> <a href=\"missing-between.md\">real</a> <!-- new\n-->\n")
+	if len(p) != 1 || !strings.Contains(p[0], "missing-between.md") {
+		t.Fatalf("expected the link between the comments to be reported, got %v", p)
+	}
+}
+
+// PX48-13: an empty block-quote line ends the paragraph, so a tag is not
+// carried past it.
+func TestLinks_EmptyQuoteLineEndsACarriedTag(t *testing.T) {
+	if p := checkPage(t, "# P\n\n> A stray <a\n>\n> href=\"missing-not-a-link.md\"> text\n"); len(p) != 0 {
+		t.Errorf("a tag must not be carried past an empty quote line, got %v", p)
+	}
+}
