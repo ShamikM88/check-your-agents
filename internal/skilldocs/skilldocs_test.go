@@ -33,6 +33,14 @@ func TestSkillDocs_Fixtures(t *testing.T) {
 		{"tools-noparen", ""},
 		{"tools-wider", "Bash(rm:*)"},
 		{"tools-yaml-list", "allowed-tools"},
+		// Round 3: a second list with a bare tool name (PX45-8) or with no
+		// parentheses at all (CG45-2) fails; a list shown only inside an
+		// HTML comment is not shown (PX45-9); other code spans, such as
+		// `CLAIM`, are not tool lists.
+		{"tools-unrestricted", "`Bash`"},
+		{"tools-wider-noparen", "Read Grep Write"},
+		{"tools-in-comment", "does not show"},
+		{"tools-other-spans", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.fixture, func(t *testing.T) {
