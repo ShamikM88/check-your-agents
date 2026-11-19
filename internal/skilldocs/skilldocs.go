@@ -3,7 +3,7 @@
 // listed by a table row whose first cell is a code span; the permission is
 // the line that starts with "Permission:"; the allowed-tools list is a code
 // span that holds the front matter's allowed-tools value. All three are read
-// outside fenced code blocks only. Every
+// outside fenced code blocks and HTML comments only. Every
 // skills/<name>/SKILL.md needs a page at docs/skills/<name>.md, and every
 // page there needs its skill.
 package skilldocs
@@ -55,43 +55,17 @@ func allowedTools(skill string) (value string, present, text bool) {
 // visibleSpans.
 func codeSpans(md string) []string { return visibleSpans(md) }
 
-// pageLines returns a page's lines outside fenced code blocks, so that an
-// example inside a fence is never taken for the page's own table or
-// Permission line. As in Markdown, a fence line is indented by at most three
-// spaces: a fence opens with three or more backticks or tildes and closes with
-// at least as many of the same character. A line indented further, or by a
-// tab, is content, and so is a line of backticks followed by text containing
-// a backtick, which is inline code.
+// pageLines returns a page's lines outside fenced code blocks, with what
+// HTML comments hold removed, so that an example inside a fence or a
+// comment is never taken for the page's own table or Permission line; see
+// visible. As in Markdown, a fence line is indented by at most three spaces:
+// a fence opens with three or more backticks or tildes and closes with at
+// least as many of the same character. A line indented further, or by a tab,
+// is content, and so is a line of backticks followed by text containing a
+// backtick, which is inline code.
 func pageLines(md string) []string {
-	var out []string
-	var fence string
-	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
-		t := strings.TrimSpace(line)
-		if len(line)-len(strings.TrimLeft(line, " ")) > 3 || strings.HasPrefix(strings.TrimLeft(line, " "), "\t") {
-			t = "" // too indented to be a fence line
-		}
-		if fence != "" {
-			if t != "" && strings.HasPrefix(t, fence) && strings.Trim(t, fence[:1]) == "" {
-				fence = ""
-			}
-			continue
-		}
-		for _, c := range []string{"`", "~"} {
-			if strings.HasPrefix(t, c+c+c) {
-				n := len(t) - len(strings.TrimLeft(t, c))
-				// A backtick fence's info string may not contain a backtick;
-				// such a line is inline code, not a fence.
-				if c == "`" && strings.Contains(t[n:], "`") {
-					continue
-				}
-				fence = strings.Repeat(c, n)
-			}
-		}
-		if fence == "" {
-			out = append(out, line)
-		}
-	}
-	return out
+	lines, _ := visible(md)
+	return lines
 }
 
 // commands returns the commands a page lists, sorted and de-duplicated.

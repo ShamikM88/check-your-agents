@@ -62,21 +62,23 @@ func splitTools(s string) []string {
 	return out
 }
 
-// visibleSpans returns every code span a reader sees on a page, in one pass
-// that keeps Markdown's order: a fence line opens a fence only outside an
-// HTML comment, `<!--` opens a comment only outside a code span, and a code
-// span is closed by a backtick run of the same length (PX45-10). A span may
-// wrap onto the next line; a blank line ends an unclosed one, which is
-// then literal text. Whitespace in a span is collapsed.
-func visibleSpans(md string) []string {
-	var out []string
+// visible reads a page as a reader sees it, in one pass that keeps
+// Markdown's order: a fence line opens a fence only outside an HTML comment,
+// `<!--` opens a comment only outside a code span, and a code span is closed
+// by a backtick run of the same length (PX45-10). It returns the page's
+// lines outside fences, with what comments hold removed, and every code
+// span. The table, the Permission line and the tool lists are all read from
+// it, so they see the same page (PX45-10). A span may wrap onto the next
+// line; a blank line ends an unclosed one, which is then literal text.
+// Whitespace in a span is collapsed.
+func visible(md string) (lines, spans []string) {
 	inComment := false
 	fence := ""
 	span := -1 // the open span's backtick run length, or -1
 	var cur strings.Builder
 	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
 		if fence != "" {
-			if t := strings.TrimSpace(line); t != "" && strings.HasPrefix(t, fence) && strings.Trim(t, fence[:1]) == "" {
+			if closesFence(line, fence) {
 				fence = ""
 			}
 			continue
@@ -90,8 +92,10 @@ func visibleSpans(md string) []string {
 		if strings.TrimSpace(line) == "" {
 			span = -1
 			cur.Reset()
+			lines = append(lines, line)
 			continue
 		}
+		var shown strings.Builder
 		for i := 0; i < len(line); {
 			switch {
 			case inComment:
@@ -111,26 +115,47 @@ func visibleSpans(md string) []string {
 					span = n
 					cur.Reset()
 				case n == span:
-					out = append(out, collapse(cur.String()))
+					spans = append(spans, collapse(cur.String()))
 					span = -1
 				default:
 					cur.WriteString(line[i : i+n])
 				}
+				shown.WriteString(line[i : i+n])
 				i += n
 			case span >= 0:
 				cur.WriteByte(line[i])
+				shown.WriteByte(line[i])
 				i++
 			case strings.HasPrefix(line[i:], "<!--"):
 				inComment, i = true, i+4
 			default:
+				shown.WriteByte(line[i])
 				i++
 			}
 		}
+		lines = append(lines, shown.String())
 		if span >= 0 {
 			cur.WriteByte(' ')
 		}
 	}
-	return out
+	return lines, spans
+}
+
+// visibleSpans returns every code span a reader sees on a page; see visible.
+func visibleSpans(md string) []string {
+	_, spans := visible(md)
+	return spans
+}
+
+// closesFence reports whether line closes the fence: indented at most three
+// spaces (PX45-12, CG45-5), a run of the fence's character at least as long,
+// and nothing after it but spaces.
+func closesFence(line, fence string) bool {
+	if len(line)-len(strings.TrimLeft(line, " ")) > 3 {
+		return false
+	}
+	t := strings.TrimSpace(line)
+	return t != "" && strings.HasPrefix(t, fence) && strings.Trim(t, fence[:1]) == ""
 }
 
 // fenceOf returns the fence a line opens, or "" if it opens none: three or

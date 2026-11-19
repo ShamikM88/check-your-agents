@@ -466,8 +466,9 @@ drift from the front matter.
   not count. An
   `allowed-tools` value that is not one line of text (a YAML list, say) is
   reported rather than skipped.
-- Rows and lines inside fenced code blocks are examples, not the page's own,
-  and are ignored. As in Markdown, a fence line is indented by at most three
+- Rows and lines inside fenced code blocks or HTML comments are not the
+  page's own, and are ignored: the table, the Permission line and the tool
+  lists are read in the same pass, so they see the same page. As in Markdown, a fence line is indented by at most three
   spaces; a line indented further, or by a tab, is content and neither opens
   nor closes a fence. A line such as ```` ``` `x` ``` ```` is inline code, not a
   fence, because a backtick fence's info string cannot contain a backtick.
