@@ -611,21 +611,25 @@ forms below; anything else is not promised.
 - **Headings:** ATX headings (`#` to `######`, indented up to three spaces)
   and setext headings (a paragraph underlined with `=` or `-`), also in a
   block quote or a list item. Inline emphasis or code in a heading is read as
-  its text. Headings inside HTML comments are not read; other HTML blocks are
-  read as plain text, so a heading line inside a `<div>` is still read as a
-  heading.
+  its text; a comment in a heading is not. Headings inside HTML comments are
+  not read; other HTML blocks are read as plain text, so a heading line inside
+  a `<div>` is still read as a heading. One exception: `frozen` also counts a
+  line that starts `## Appendix A` or `## Appendix B` as a copy inside a
+  comment, because it reads the appendix between those lines; the copy it
+  reads must be the visible heading.
 - **Fenced code:** three or more backticks or tildes, indented up to three
   spaces, closed by the same character at least as long, also indented up to
   three spaces. A fence inside a block quote or list item is read where a
-  check says so (`frozen`, `links`). Indented code (four spaces) is recognised
-  for headings, anchors and reference definitions.
+  check says so (`frozen`, `links`). Indented code (four spaces from the
+  margin or from a container's content) is recognised for headings, anchors,
+  comments and reference definitions: it holds none of them.
 - **HTML:** comments (`<!--` to `-->`, over several lines too) hide what they
   hold; `<a>` tags are read for `href` across lines, with a quoted or unquoted
-  value, and for `name` and `id` (link targets) on the tag's own line, with a
-  double-quoted value; a blank line, or an empty block-quote or list line (a
-  bare list marker too), ends a tag still open. What a line shows between a
-  comment's end and another comment's start is read. Other HTML is read as
-  plain text.
+  value, and for every `name` and `id` (link targets) on the tag's own line,
+  with a double-quoted value; a blank line, or an empty block-quote or list
+  line (a bare list marker too), ends a tag still open. What a line shows
+  between a comment's end and another comment's start, or after a comment's
+  end, is read. Other HTML is read as plain text.
 - **Code spans:** backtick runs closed by a run of the same length, read in
   source order with comments, so a backtick inside a comment opens no span and
   `<!--` inside a span opens no comment. `links` reads them a line at a time;
@@ -635,10 +639,12 @@ forms below; anything else is not promised.
   Footnotes are not links. Autolinks and bare URLs are not checked.
 - **Entries:** an entry heading is exactly `### TYPE · task ID · actor` at the
   start of a line (a ledger comment's heading may be indented up to three
-  spaces). Fields are `- **Label:** value` lines. A fenced block inside an
-  entry is a quotation: its headings, fields and Levels are not the entry's. A
-  fence that starts left of an assertion's text ends that assertion's list
-  item. Entries in a block quote are not read as entries.
+  spaces). Fields are `- **Label:** value` lines; a template placeholder is a
+  name in `<` and `>`. A fenced block inside an entry is a quotation: its
+  headings, fields and Levels are not the entry's. A fence that starts left of
+  an assertion's text (every space after its number counted) ends that
+  assertion's list item; one indented to the text is inside it. Entries in a
+  block quote are not read as entries.
 
 ## CI
 
