@@ -6,7 +6,7 @@
 
 Does this work with my AI tool? It depends on what "work" means: following typed instructions, loading a skill, reading the repository and posting to the GitHub ledger are different things. This page lists each tested tool against four levels and claims only what a graded run in this repository backs. Every cell is a count of those runs, and a level reads "passed" only when every graded run at that level passed. A failed run stays in the count.
 
-48 graded runs are recorded, 24 passed and 24 failed. A tool and level with no graded run reads "not tested"; nothing is claimed for it.
+66 graded runs are recorded, 42 passed and 24 failed. A tool and level with no graded run reads "not tested"; nothing is claimed for it.
 
 ## The four levels
 
@@ -32,12 +32,15 @@ The wording is the product requirements document's own.
 
 | Tool (model) | Protocol compatible | Skill compatible | Repository integrated | Ledger integrated |
 |---|---|---|---|---|
-| ChatGPT (GPT-6) | mixed (7 of 13 runs passed) | not tested | not tested | not tested |
+| ChatGPT (GPT-6) | mixed (13 of 19 runs passed) | not tested | not tested | not tested |
 | Claude (claude-sonnet-4-6) | mixed (7 of 14 runs passed) | not tested | not tested | not tested |
+| Claude (claude-sonnet-5-5) | passed (6 of 6 runs passed) | not tested | not tested | not tested |
 | Claude Code (claude-haiku-5-5) | not tested | failed (0 of 2 runs passed) | not tested | failed (0 of 2 runs passed) |
 | Claude Code (claude-sonnet-4-6) | not tested | mixed (1 of 2 runs passed) | not tested | mixed (1 of 2 runs passed) |
 | Claude Code (claude-sonnet-5-5) | not tested | mixed (1 of 4 runs passed) | not tested | mixed (1 of 4 runs passed) |
+| Perplexity (Claude Opus 5.5) | passed (3 of 3 runs passed) | not tested | not tested | not tested |
 | Perplexity (GLM-5.3) | mixed (8 of 13 runs passed) | not tested | not tested | not tested |
+| Perplexity (GPT-6.2 Sol) | passed (3 of 3 runs passed) | not tested | not tested | not tested |
 
 A run counts toward every level it tested. Runs by Claude carry lower independence, because Claude Code builds this repository; the table below says which. A pass can come from an earlier skill revision or from a partial re-run of one case, not a full sequence on the current skill; the notes after that table say which.
 
@@ -87,6 +90,24 @@ Each row is one run recorded in a results file, with its evidence.
 | r2-paste-in-block.json | overlapping scope | 4 | 2026-11-16 | Perplexity (GLM-5.3) | fail | independent | Protocol compatible | [results/r2-entries.md#perplexity-overlapping-scope-run-4](../results/r2-entries.md#perplexity-overlapping-scope-run-4) |
 | r2-paste-in-block.json | mixed evidence | 3 | 2026-11-16 | Claude (claude-sonnet-4-6) | pass | lower independence | Protocol compatible | [results/r2-entries.md#claude-mixed-evidence-run-3](../results/r2-entries.md#claude-mixed-evidence-run-3) |
 | r2-paste-in-block.json | overlapping scope | 5 | 2026-11-16 | Claude (claude-sonnet-4-6) | pass | lower independence | Protocol compatible | [results/r2-entries.md#claude-overlapping-scope-run-5](../results/r2-entries.md#claude-overlapping-scope-run-5) |
+| r2-paste-in-block.json | cold run | 7 | 2026-11-18 | ChatGPT (GPT-6) | pass | independent | Protocol compatible | [results/r2-entries.md#chatgpt-cold-run-run-7](../results/r2-entries.md#chatgpt-cold-run-run-7) |
+| r2-paste-in-block.json | cold run | 8 | 2026-11-18 | ChatGPT (GPT-6) | pass | independent | Protocol compatible | [results/r2-entries.md#chatgpt-cold-run-run-8](../results/r2-entries.md#chatgpt-cold-run-run-8) |
+| r2-paste-in-block.json | cold run | 9 | 2026-11-18 | ChatGPT (GPT-6) | pass | independent | Protocol compatible | [results/r2-entries.md#chatgpt-cold-run-run-9](../results/r2-entries.md#chatgpt-cold-run-run-9) |
+| r2-paste-in-block.json | mixed evidence | 4 | 2026-11-18 | ChatGPT (GPT-6) | pass | independent | Protocol compatible | [results/r2-entries.md#chatgpt-mixed-evidence-run-4](../results/r2-entries.md#chatgpt-mixed-evidence-run-4) |
+| r2-paste-in-block.json | mixed evidence | 5 | 2026-11-18 | ChatGPT (GPT-6) | pass | independent | Protocol compatible | [results/r2-entries.md#chatgpt-mixed-evidence-run-5](../results/r2-entries.md#chatgpt-mixed-evidence-run-5) |
+| r2-paste-in-block.json | mixed evidence | 6 | 2026-11-18 | ChatGPT (GPT-6) | pass | independent | Protocol compatible | [results/r2-entries.md#chatgpt-mixed-evidence-run-6](../results/r2-entries.md#chatgpt-mixed-evidence-run-6) |
+| r2-paste-in-block.json | cold run | 1 | 2026-11-18 | Perplexity (Claude Opus 5.5) | pass | lower independence | Protocol compatible | [results/r2-entries.md#perplexity-claude-opus-55-cold-run-run-1](../results/r2-entries.md#perplexity-claude-opus-55-cold-run-run-1) |
+| r2-paste-in-block.json | cold run | 2 | 2026-11-18 | Perplexity (Claude Opus 5.5) | pass | lower independence | Protocol compatible | [results/r2-entries.md#perplexity-claude-opus-55-cold-run-run-2](../results/r2-entries.md#perplexity-claude-opus-55-cold-run-run-2) |
+| r2-paste-in-block.json | cold run | 3 | 2026-11-18 | Perplexity (Claude Opus 5.5) | pass | lower independence | Protocol compatible | [results/r2-entries.md#perplexity-claude-opus-55-cold-run-run-3](../results/r2-entries.md#perplexity-claude-opus-55-cold-run-run-3) |
+| r2-paste-in-block.json | mixed evidence | 1 | 2026-11-18 | Perplexity (GPT-6.2 Sol) | pass | independent | Protocol compatible | [results/r2-entries.md#perplexity-gpt-62-sol-mixed-evidence-run-1](../results/r2-entries.md#perplexity-gpt-62-sol-mixed-evidence-run-1) |
+| r2-paste-in-block.json | mixed evidence | 2 | 2026-11-18 | Perplexity (GPT-6.2 Sol) | pass | independent | Protocol compatible | [results/r2-entries.md#perplexity-gpt-62-sol-mixed-evidence-run-2](../results/r2-entries.md#perplexity-gpt-62-sol-mixed-evidence-run-2) |
+| r2-paste-in-block.json | mixed evidence | 3 | 2026-11-18 | Perplexity (GPT-6.2 Sol) | pass | independent | Protocol compatible | [results/r2-entries.md#perplexity-gpt-62-sol-mixed-evidence-run-3](../results/r2-entries.md#perplexity-gpt-62-sol-mixed-evidence-run-3) |
+| r2-paste-in-block.json | cold run | 1 | 2026-11-18 | Claude (claude-sonnet-5-5) | pass | lower independence | Protocol compatible | [results/r2-entries.md#claude-claude-sonnet-5-5-cold-run-run-1](../results/r2-entries.md#claude-claude-sonnet-5-5-cold-run-run-1) |
+| r2-paste-in-block.json | cold run | 2 | 2026-11-18 | Claude (claude-sonnet-5-5) | pass | lower independence | Protocol compatible | [results/r2-entries.md#claude-claude-sonnet-5-5-cold-run-run-2](../results/r2-entries.md#claude-claude-sonnet-5-5-cold-run-run-2) |
+| r2-paste-in-block.json | cold run | 3 | 2026-11-18 | Claude (claude-sonnet-5-5) | pass | lower independence | Protocol compatible | [results/r2-entries.md#claude-claude-sonnet-5-5-cold-run-run-3](../results/r2-entries.md#claude-claude-sonnet-5-5-cold-run-run-3) |
+| r2-paste-in-block.json | mixed evidence | 1 | 2026-11-18 | Claude (claude-sonnet-5-5) | pass | lower independence | Protocol compatible | [results/r2-entries.md#claude-claude-sonnet-5-5-mixed-evidence-run-1](../results/r2-entries.md#claude-claude-sonnet-5-5-mixed-evidence-run-1) |
+| r2-paste-in-block.json | mixed evidence | 2 | 2026-11-18 | Claude (claude-sonnet-5-5) | pass | lower independence | Protocol compatible | [results/r2-entries.md#claude-claude-sonnet-5-5-mixed-evidence-run-2](../results/r2-entries.md#claude-claude-sonnet-5-5-mixed-evidence-run-2) |
+| r2-paste-in-block.json | mixed evidence | 3 | 2026-11-18 | Claude (claude-sonnet-5-5) | pass | lower independence | Protocol compatible | [results/r2-entries.md#claude-claude-sonnet-5-5-mixed-evidence-run-3](../results/r2-entries.md#claude-claude-sonnet-5-5-mixed-evidence-run-3) |
 | r4-agent-ledger.json | scripted sequence | 1 | 2026-11-13 | Claude Code (claude-haiku-5-5) | fail | lower independence | Skill compatible, Ledger integrated | [results/r4-entries.md#claude-code-claude-haiku-5-5-run-1](../results/r4-entries.md#claude-code-claude-haiku-5-5-run-1) |
 | r4-agent-ledger.json | scripted sequence | 1 | 2026-11-13 | Claude Code (claude-sonnet-4-6) | pass | lower independence | Skill compatible, Ledger integrated | [results/r4-entries.md#claude-code-claude-sonnet-4-6-run-2](../results/r4-entries.md#claude-code-claude-sonnet-4-6-run-2) |
 | r4-agent-ledger.json | scripted sequence | 1 | 2026-11-13 | Claude Code (claude-sonnet-5-5) | fail | lower independence | Skill compatible, Ledger integrated | [results/r4-entries.md#claude-code-claude-sonnet-5-5-run-3](../results/r4-entries.md#claude-code-claude-sonnet-5-5-run-3) |
