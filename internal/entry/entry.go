@@ -562,7 +562,78 @@ func actorMatches(headingActor, actorField string) bool {
 	if model == "" {
 		return true // the heading names no model
 	}
-	return fieldModel(v[len(product):]) == model
+	return sameModel(model, fieldModel(v[len(product):]))
+}
+
+// sameModel reports whether two names mean the same model (#51). E4 is
+// there to catch a heading and an Actor field that name different models,
+// not two ways of writing one: letter case, spaces, dots and dashes do not
+// matter, one side may leave out the maker's leading word (`Sonnet 5.5`
+// against `claude-sonnet-5-5`), and one side may add a variant's name
+// (`GPT-6.2` against `GPT-6.2 Sol`). A different model or version still
+// differs: `GPT-6` against `GPT-6.2`, `Sonnet 5.5` against `Opus 5.5`.
+func sameModel(a, b string) bool {
+	ta, tb := modelTokens(a), modelTokens(b)
+	if extends(ta, tb) || extends(tb, ta) {
+		return true
+	}
+	if len(ta) > 0 && isWord(ta[0]) && (extends(ta[1:], tb) || extends(tb, ta[1:])) {
+		return true
+	}
+	return len(tb) > 0 && isWord(tb[0]) && (extends(tb[1:], ta) || extends(ta, tb[1:]))
+}
+
+// modelTokens splits a model name into its runs of letters and of digits,
+// in lower case; everything else separates them.
+func modelTokens(s string) []string {
+	var out []string
+	var cur []rune
+	kind := 0 // 1 for a letter run, 2 for a digit run
+	for _, r := range strings.ToLower(s) {
+		k := 0
+		switch {
+		case unicode.IsLetter(r):
+			k = 1
+		case unicode.IsDigit(r):
+			k = 2
+		}
+		if k != kind && len(cur) > 0 {
+			out, cur = append(out, string(cur)), nil
+		}
+		kind = k
+		if k != 0 {
+			cur = append(cur, r)
+		}
+	}
+	if len(cur) > 0 {
+		out = append(out, string(cur))
+	}
+	return out
+}
+
+// extends reports whether long is short followed only by words, such as a
+// variant's name; a following number is another version, not a variant.
+func extends(long, short []string) bool {
+	if len(short) == 0 || len(long) < len(short) {
+		return false
+	}
+	for i := range short {
+		if long[i] != short[i] {
+			return false
+		}
+	}
+	for _, t := range long[len(short):] {
+		if !isWord(t) {
+			return false
+		}
+	}
+	return true
+}
+
+// isWord reports whether a model token is letters, not a number.
+func isWord(t string) bool {
+	r, _ := utf8.DecodeRuneInString(t)
+	return unicode.IsLetter(r)
 }
 
 // splitHeadingActor splits the heading's "Product (model)" into its product
@@ -589,7 +660,9 @@ func fieldModel(afterProduct string) string {
 		return ""
 	}
 	m := strings.TrimSpace(afterProduct[i+len("model "):])
-	if j := strings.IndexAny(m, " ("); j >= 0 {
+	// The model runs to the first "(" or ",", so a model name may hold
+	// spaces, such as "Claude Opus 5.5" (#51).
+	if j := strings.IndexAny(m, "(,"); j >= 0 {
 		m = m[:j]
 	}
 	return strings.TrimSpace(m)
