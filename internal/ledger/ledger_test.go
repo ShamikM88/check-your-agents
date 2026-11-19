@@ -202,3 +202,17 @@ func TestLedger_NearMissInAnUnclosedFence(t *testing.T) {
 		t.Fatalf("expected E1 for the near-miss in comment 650's unclosed fence, got %v", problems)
 	}
 }
+
+// PX46-14: one problem is reported once, even when the comment pass and the
+// joined pass both find it.
+func TestLedger_NoDuplicateProblems(t *testing.T) {
+	body := claim("PX-20261112T090000Z") + "\n```\n" + claim("PX-20261112T091000Z") + "\n## STATUS · example/app#40 · PX (example-model-4)\n"
+	problems := CheckComments([]Comment{{ID: 660, Body: body}}, Options{})
+	seen := map[string]bool{}
+	for _, p := range problems {
+		if seen[p] {
+			t.Errorf("problem reported twice: %q", p)
+		}
+		seen[p] = true
+	}
+}
