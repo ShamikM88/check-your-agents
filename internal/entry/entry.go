@@ -581,10 +581,12 @@ func sameModel(a, b string) bool {
 		return true
 	}
 	// One side may leave out the maker's leading word, as long as a word,
-	// the model family, is left on both sides (CU52-1, CG52-1, PX52-1).
+	// the model family, starts what is left on both sides (CU52-1, CG52-1,
+	// PX52-1); a variant word or a letter after the version is not the
+	// family (PX52-7).
 	for _, p := range [][2][]modelToken{{ta, tb}, {tb, ta}} {
 		long, other := p[0], p[1]
-		if len(long) > 1 && long[0].word() && hasWord(long[1:]) && hasWord(other) && (extends(long[1:], other) || extends(other, long[1:])) {
+		if len(long) > 1 && len(other) > 0 && long[0].word() && long[1].word() && other[0].word() && (extends(long[1:], other) || extends(other, long[1:])) {
 			return true
 		}
 	}
@@ -603,7 +605,8 @@ type modelToken struct {
 
 func (t modelToken) word() bool { return t.kind == 1 }
 
-// modelTokens splits a model name at spaces, dots and dashes, and between
+// modelTokens splits a model name at spaces, dots and dashes (any Unicode
+// space or dash), and between
 // runs of letters and of digits. Any other character is a token of its own,
 // so it must match as written (CG52-2, PX52-4).
 func modelTokens(s string) []modelToken {
@@ -619,7 +622,10 @@ func modelTokens(s string) []modelToken {
 	for _, r := range s {
 		k := 3
 		switch {
-		case r == ' ' || r == '\t' || r == '.' || r == '-':
+		case r == '\t' || r == '.' || unicode.Is(unicode.Zs, r) || unicode.Is(unicode.Pd, r):
+			// Any Unicode space or dash, a non-breaking one included
+			// (PX52-10); not a format character such as a zero-width
+			// space.
 			flush()
 			kind, apart = 0, true
 			continue
@@ -655,6 +661,16 @@ func extends(long, short []modelToken) bool {
 		if !t.word() || !t.apart {
 			return false
 		}
+	}
+	// A variant names a model, so there must be one before it: a letter or
+	// a digit, not punctuation alone (PX52-13).
+	if len(long) > len(short) {
+		for _, t := range short {
+			if t.kind == 1 || t.kind == 2 {
+				return true
+			}
+		}
+		return false
 	}
 	return true
 }
