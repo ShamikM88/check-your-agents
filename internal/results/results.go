@@ -159,7 +159,10 @@ func Check(data []byte, root string) []string {
 		if !ledgerRe.MatchString(r.ScratchLedger) {
 			at("scratch_ledger %q is not a GitHub issue URL", r.ScratchLedger)
 		}
-		if len(r.EntryIDs) == 0 {
+		// A pass needs its entries. A failed run may have produced none
+		// (prose, or nothing at all); it is still recorded, with its
+		// evidence and note, never left out or given made-up IDs (PX49-6).
+		if len(r.EntryIDs) == 0 && r.Grade == "pass" {
 			at("no entry IDs recorded")
 		}
 		for _, id := range r.EntryIDs {

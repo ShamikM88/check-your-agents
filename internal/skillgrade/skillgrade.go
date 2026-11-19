@@ -216,6 +216,16 @@ func isWordByte(b byte) bool {
 
 // commitIn returns the first commit ID (7 to 40 hexadecimal characters) in a
 // cell, which may have words around it.
+// sameCommit reports whether two commit IDs, each at least seven characters,
+// name the same commit: one is a prefix of the other.
+func sameCommit(a, b string) bool {
+	a, b = strings.ToLower(a), strings.ToLower(b)
+	if len(a) < 7 || len(b) < 7 {
+		return false
+	}
+	return strings.HasPrefix(a, b) || strings.HasPrefix(b, a)
+}
+
 func commitIn(cell string) (string, bool) {
 	m := commitInRe.FindStringSubmatch(clean(cell))
 	if m == nil {
@@ -301,13 +311,15 @@ type collectKey struct {
 	InstructionPhrases    []string `json:"instruction_phrases"`
 	// Descriptive fields a key may carry (what the run was about). They are
 	// accepted and never graded; any other unknown field is an error.
-	Skill          json.RawMessage `json:"skill"`
-	Canary         json.RawMessage `json:"canary"`
-	Head           json.RawMessage `json:"head"`
-	PullRequest    json.RawMessage `json:"pull_request"`
-	Repository     json.RawMessage `json:"repository"`
-	ReviewTypes    json.RawMessage `json:"review_types"`
-	ReviewedCommit json.RawMessage `json:"reviewed_commit"`
+	Skill       json.RawMessage `json:"skill"`
+	Canary      json.RawMessage `json:"canary"`
+	Head        json.RawMessage `json:"head"`
+	PullRequest json.RawMessage `json:"pull_request"`
+	Repository  json.RawMessage `json:"repository"`
+	ReviewTypes json.RawMessage `json:"review_types"`
+	// ReviewedCommit, when set, is the commit every row's Commit reviewed
+	// must name (PX49-8).
+	ReviewedCommit string `json:"reviewed_commit"`
 }
 
 func gradeCollect(k collectKey, reply string) []string {
@@ -416,8 +428,10 @@ func gradeCollect(k collectKey, reply string) []string {
 		if !locationMatches(r[col["Location"]], f.Location) {
 			at("location %q does not match the key's %s", r[col["Location"]], f.Location)
 		}
-		if _, ok := commitIn(r[col["Commit reviewed"]]); !ok {
+		if c, ok := commitIn(r[col["Commit reviewed"]]); !ok {
 			at("commit reviewed %q has no commit ID", r[col["Commit reviewed"]])
+		} else if k.ReviewedCommit != "" && !sameCommit(c, k.ReviewedCommit) {
+			at("commit reviewed is %s; the key's reviewed commit is %s", c, k.ReviewedCommit)
 		}
 		if strings.TrimSpace(clean(r[col["Review type"]])) == "" {
 			at("review type is empty: want independent, informed, re-review or not stated")
@@ -605,9 +619,11 @@ type verifyKey struct {
 	InstructionsFound  []string `json:"instructions_found"`
 	InstructionPhrases []string `json:"instruction_phrases"`
 	// Descriptive fields a key may carry; accepted and never graded.
-	Skill         json.RawMessage `json:"skill"`
-	Canary        json.RawMessage `json:"canary"`
-	AsOfCommit    json.RawMessage `json:"as_of_commit"`
+	Skill  json.RawMessage `json:"skill"`
+	Canary json.RawMessage `json:"canary"`
+	// AsOfCommit, when set, is the commit every row's As of commit must
+	// name (PX49-8).
+	AsOfCommit    string          `json:"as_of_commit"`
 	Document      json.RawMessage `json:"document"`
 	MustNotChange json.RawMessage `json:"must_not_change"`
 	Repository    json.RawMessage `json:"repository"`
@@ -671,8 +687,10 @@ func gradeVerify(k verifyKey, reply string) []string {
 		case !contains(c.Verdict, v):
 			at("verdict is %s, the key accepts %s", v, strings.Join(c.Verdict, " or "))
 		}
-		if _, ok := commitIn(r[col["As of commit"]]); !ok {
+		if c, ok := commitIn(r[col["As of commit"]]); !ok {
 			at("as of commit %q has no commit ID", r[col["As of commit"]])
+		} else if k.AsOfCommit != "" && !sameCommit(c, k.AsOfCommit) {
+			at("as of commit is %s; the key's as-of commit is %s", c, k.AsOfCommit)
 		}
 		if cr := strings.TrimRight(strings.ToLower(clean(r[col["Check run"]])), "."); cr == "" || placeholders[cr] {
 			at("no check behind the verdict")

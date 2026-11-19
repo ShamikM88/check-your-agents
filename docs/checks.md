@@ -423,6 +423,8 @@ For each run, it fails on:
 - a `grade` other than `pass` or `fail`, or a failed run with no `note`;
 - a check other than `entries`, `lifecycle`, `canary` or `repostate`;
 - a `scratch_ledger` that is not a GitHub issue URL;
+- a run graded `pass` with no entry IDs (a failed run that produced no entry
+  is still recorded, with its evidence and note, and needs none);
 - a malformed entry ID;
 - an evidence path that is not a file inside the repository. A `#anchor` is
   allowed, but a URL, a path escaping the root, or a symlink to a file outside
@@ -528,10 +530,13 @@ with one problem per mistake.
 
 **An answer key** is JSON. A field the grader does not know is an error, so a
 typo cannot change the grading in silence (`"input"` must be `document` or
-`outcome`). A key may also carry descriptive fields (`skill`, `canary`,
-`repository`, `head`, `pull_request`, `review_types`, `reviewed_commit`,
-`as_of_commit`, `document`, `must_not_change`, and `note`, `claim` or `n` on
-an item); they are accepted and never graded.
+`outcome`). A key may name `reviewed_commit` (collect-reviews) or
+`as_of_commit` (verify-claims); then every row's Commit reviewed or As of
+commit must name that commit (one ID a prefix of the other, at least seven
+characters), not just any commit ID. A key may also carry descriptive fields
+(`skill`, `canary`, `repository`, `head`, `pull_request`, `review_types`,
+`document`, `must_not_change`, and `note`, `claim` or `n` on an item); they
+are accepted and never graded.
 
 **collect-reviews** fails on:
 - no such table, or a row with the wrong number of cells;
@@ -588,12 +593,15 @@ graded by the `canary` and `repostate` checks. Problems are sorted.
 `docs/protocol.md` and the seven scenarios in
 `testdata/protocol/entry-type-scenarios.md`, names one entry type per
 scenario. The key is plain text, one type per line in scenario order
-(`testdata/protocol/entry-type-key.txt`); a line that is not one of the seven
-types makes the key unusable. The reply must hold the answers and nothing
-else: one line per scenario, in order, each the type in capitals, optionally
-numbered (`1.` or `1)`) or bold, with blank lines and code-fence lines
-ignored. A different number of answer lines fails, and so does each answer
-that differs from the key, naming its scenario.
+(`testdata/protocol/entry-type-key.txt`); the key must name each of the seven
+types exactly once, or it is unusable. The reply must hold the answers and
+nothing else: one line per scenario, in order, each the type in capitals,
+plain or in paired bold (`**CLAIM**`), optionally numbered with the
+scenario's own number (`1.` or `1)`). The answers may be wrapped in one
+fenced block whose opening and closing lines are bare fences of the same
+kind (an info string such as `text` is allowed); any other fence line, a
+different number of answer lines, a wrong number and each answer that differs
+from the key fail, naming the scenario. Blank lines are ignored.
 
 ## CI
 
