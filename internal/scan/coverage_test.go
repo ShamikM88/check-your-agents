@@ -206,7 +206,8 @@ func TestScanHistory_TokenInNoreplyAddress(t *testing.T) {
 // PX43-18: a repository in SHA-256 object format has 64-character commit
 // IDs; a record that starts with one is well formed.
 func TestScanHistory_SHA256CommitIDs(t *testing.T) {
-	log := strings.Repeat("a", 64) + "\nbuilder\nbuilder@users.noreply.github.com\nGitHub\nnoreply@github.com\nmsg\n\x1e"
+	// Each address is on a line of its own, so the file scan reads it whole.
+	log := strings.Join([]string{strings.Repeat("a", 64), "builder", "builder@users.noreply.github.com", "GitHub", "noreply@github.com", "msg", "\x1e"}, "\n")
 	if p := ScanHistoryLog(log, nil); len(p) != 0 {
 		t.Errorf("a SHA-256 commit record must pass, got %v", p)
 	}

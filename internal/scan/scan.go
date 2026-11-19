@@ -145,7 +145,9 @@ func scanHistoryLog(log string, denylist []string) ([]string, int) {
 }
 
 var (
-	shaRe     = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	// shaRe is a full commit ID: 40 hexadecimal characters, or 64 in a
+	// repository in SHA-256 object format (PX43-18).
+	shaRe     = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 	addressRe = regexp.MustCompile(`^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$`)
 )
 
@@ -175,9 +177,11 @@ func scanHistoryRecords(log string, denylist []string) ([]string, int, int) {
 			// not a commit ID, so nothing in it is skipped: the whole
 			// record is scanned and reported, never printed.
 			problems = append(problems, fmt.Sprintf("record %d of the log does not start with a commit ID; a commit message may hold the record separator, and the history was not fully checked", records))
+			// Every pattern reads it, the e-mail pattern included, since
+			// nothing in it is known to be an address field (PX43-15).
 			seen := map[string]bool{}
 			for _, f := range find(record, denylist) {
-				if f.what != emailPattern && !seen[f.what] {
+				if !seen[f.what] {
 					seen[f.what] = true
 					problems = append(problems, fmt.Sprintf("record %d: %s", records, f.what))
 				}
@@ -244,6 +248,7 @@ var historyRefs = []string{"--exclude=refs/notes/*", "--all"}
 func ScanHistory(root string, denylist []string) ([]string, int, error) {
 	run := func(args ...string) (string, error) {
 		cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
+		cmd.Env = gitEnv()
 		var out, errOut bytes.Buffer
 		cmd.Stdout = &out
 		cmd.Stderr = &errOut
@@ -359,4 +364,31 @@ func GhAPI(path string) ([]map[string]any, error) {
 		items = append(items, p...)
 	}
 	return items, nil
+}
+
+// repoSelectors are the git environment variables that choose a repository,
+// a work tree or an object store. Any of them would win over `-C root`, so
+// the history scan could read another repository (PX43-17, CG43-3).
+var repoSelectors = []string{
+	"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
+	"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE",
+}
+
+// gitEnv returns the environment for the scan's git commands, without the
+// variables that choose a repository.
+func gitEnv() []string {
+	var env []string
+	for _, kv := range os.Environ() {
+		name := strings.SplitN(kv, "=", 2)[0]
+		drop := false
+		for _, s := range repoSelectors {
+			if strings.EqualFold(name, s) {
+				drop = true
+			}
+		}
+		if !drop {
+			env = append(env, kv)
+		}
+	}
+	return env
 }

@@ -9,10 +9,11 @@ import (
 )
 
 // gitRepo makes a repository in a temporary folder and returns it with a
-// function that runs git there. The environment is cleaned of every
-// GIT_AUTHOR_*, GIT_COMMITTER_* and GIT_CONFIG_* variable, so the address
-// set here is the one recorded whatever the machine running the test has
-// set (PX43-11).
+// function that runs git there. The environment is cleaned of every GIT_*
+// variable (identity, config, and the ones that choose a repository, such
+// as GIT_DIR), so the address set here is the one recorded, in this
+// repository, whatever the machine running the test has set (PX43-11,
+// PX43-17).
 func gitRepo(t *testing.T, email string) (string, func(args ...string)) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -22,7 +23,7 @@ func gitRepo(t *testing.T, email string) (string, func(args ...string)) {
 	var env []string
 	for _, kv := range os.Environ() {
 		k := strings.ToUpper(strings.SplitN(kv, "=", 2)[0])
-		if strings.HasPrefix(k, "GIT_AUTHOR_") || strings.HasPrefix(k, "GIT_COMMITTER_") || strings.HasPrefix(k, "GIT_CONFIG") {
+		if strings.HasPrefix(k, "GIT_") {
 			continue
 		}
 		env = append(env, kv)

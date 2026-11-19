@@ -209,7 +209,8 @@ by line (up to six, then suppressed). Each marker must appear exactly once in
 unchanged copy placed first would hide an edit to the second. The PRD must
 also hold exactly one Markdown heading whose text starts `Appendix A`, and one
 starting `Appendix B`, in any form GitHub renders (indented up to three spaces,
-any level, or underlined with `=` or `-`), outside fenced code blocks.
+any level, or underlined with `=` or `-`, in a block quote or list item too),
+outside fenced code blocks.
 
 Comparing the two copies with each other cannot see a change made to both.
 So Appendix A is also pinned: its SHA-256 after the same normalisation must
@@ -390,10 +391,13 @@ that is not exactly one attribution address is a problem (a private address
 followed by a noreply one in the same field counts), and the
 token and path patterns read the addresses too, so a token inside a noreply
 address is still found. A problem names the commit and the kind of thing
-found, never the value. Each record of the log must start with a commit ID,
+found, never the value. Each record of the log must start with a full commit ID (40 hexadecimal
+characters, or 64 in a repository in SHA-256 object format),
 and the log must hold as many records as `git rev-list` counts commits: a
 commit message that holds the record separator would otherwise forge a record
-of its own, so a record that breaks either rule is reported and scanned whole.
+of its own, so a record that breaks either rule is reported and scanned whole, by every
+pattern. The scan's git commands ignore `GIT_DIR`, `GIT_WORK_TREE` and the
+other variables that choose a repository, so they read the one given.
 It prints how many commits it read and whether the deny-list was set. It reads what the clone holds, so a shallow clone, or one
 without some branches, checks less, and a scan that read no commit fails.
 Pull-request refs (`refs/pull/*`) are not branches and are not fetched by

@@ -27,6 +27,8 @@ var (
 	atxRe    = regexp.MustCompile(`^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$`)
 	setextRe = regexp.MustCompile(`^ {0,3}(?:=+|-+)[ \t]*$`)
 	fenceRe  = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
+	// containerRe is the block-quote and list-item markers at a line's start.
+	containerRe = regexp.MustCompile(`^(?:(?: {0,3}>[ ]?)|(?: {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ ]{1,4}))+`)
 )
 
 // countHeadings counts the Markdown headings whose text starts with name:
@@ -50,14 +52,17 @@ func countHeadings(text, name string) int {
 		if fence != "" {
 			continue
 		}
-		if m := atxRe.FindStringSubmatch(line); m != nil {
+		// A heading in a block quote or a list item is rendered too
+		// (PX43-16, CG43-4), so the container markers are read past.
+		content := containerRe.ReplaceAllString(line, "")
+		if m := atxRe.FindStringSubmatch(content); m != nil {
 			if strings.HasPrefix(m[1], name) {
 				n++
 			}
 			continue
 		}
-		t := strings.TrimSpace(line)
-		if t != "" && len(line)-len(strings.TrimLeft(line, " ")) <= 3 && i+1 < len(lines) && setextRe.MatchString(lines[i+1]) && strings.HasPrefix(t, name) {
+		t := strings.TrimSpace(content)
+		if t != "" && len(content)-len(strings.TrimLeft(content, " ")) <= 3 && i+1 < len(lines) && setextRe.MatchString(containerRe.ReplaceAllString(lines[i+1], "")) && strings.HasPrefix(t, name) {
 			n++
 		}
 	}
