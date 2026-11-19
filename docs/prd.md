@@ -94,7 +94,7 @@ No outside developer interviews are planned before 0.1. The release tests show t
 | Tool | Evidence so far | Levels to test for 0.1 |
 |---|---|---|
 | Claude Code | Followed the protocol and posted to the OpenCAM ledger; skills run there | All four |
-| ChatGPT and Codex | Followed the protocol and posted to the OpenCAM ledger. Skills use the same format ([OpenAI docs](https://learn.chatgpt.com/docs/build-skills)); plan limits unconfirmed | Protocol and ledger; skill in Codex |
+| ChatGPT and Codex | Followed the protocol and posted to the OpenCAM ledger. Skills use the same format ([OpenAI docs](https://learn.chatgpt.com/docs/build-skills)); plan limits unconfirmed | Protocol and ledger; skill in Codex (deferred to 0.2 by the maintainer, 2026-11-18) |
 | Perplexity | Followed the protocol on OpenCAM. Computer supports skills in the same format ([Perplexity help](https://www.perplexity.ai/help-center/en/articles/2026102602-what-is-a-skill)) | Protocol; skill |
 | Grok | Four entries on OpenCAM. Skill support known only from third-party reports | Protocol |
 | Gemini, Cursor, GitHub Copilot | Read `AGENTS.md` ([agents.md](https://agents.md/)); `SKILL.md` support reported | Not tested in 0.1 |
@@ -122,7 +122,7 @@ OpenCAM used an earlier form of the protocol, so these results don't yet cover t
 | R1 | Protocol | All | Defines the entry types, schema, lifecycle, evidence levels, conflict and takeover rules, decisions and rotation in Appendix A, and passes the protocol test cases below. A reader with no context can tell entry types apart. Says plainly that nothing enforces it. Isn't tied to any one project |
 | R2 | Paste-in block | 1–4 | Under 300 words. Given only the block and a task, fresh ChatGPT, Perplexity and Claude sessions each produce a valid CLAIM and OUTCOME, posted or as text |
 | R3 | Reference ledger | 1–6 | Synthetic data only. Shows two agents claiming overlapping work and the later one yielding, a takeover, a correction, two independent reviews and a person's DECISION. Every entry meets the schema |
-| R4 | Ledger skill | 1–4 | Passes the Agent Skills format. Posts valid entries to a GitHub issue in Claude Code and in Codex. Writes nothing else |
+| R4 | Ledger skill | 1–4 | Passes the Agent Skills format. Posts valid entries to a GitHub issue in Claude Code and in Codex (the Codex runs deferred to 0.2 by the maintainer, 2026-11-18). Writes nothing else |
 | R5 | Compatibility guide | All | Lists each tool by level, with the date and version tested, and keeps results from OpenCAM's earlier protocol apart from tests of the kit |
 | R6 | Public repository | All | The README opens with the definition and tagline, and links the security section. MIT licence. A scan finds no personal data or credentials |
 | C1 | `collect-reviews` | 5 | On a sample PR in a second repository, merges duplicates with every source kept, and gives each finding an evidence assessment with its reviewer, location and commit. Leaves waivers and rejections to a person. Changes nothing on GitHub |
@@ -144,7 +144,7 @@ OpenCAM used an earlier form of the protocol, so these results don't yet cover t
 
 ## Component contracts
 
-**O****f the installed skills, only the ledger skill writes to the ledger. The paste-in block is an instruction-only way for an agent to post entries itself, and the companion skills are read-only****.**
+**Of the installed skills, only the ledger skill writes to the ledger. The paste-in block is an instruction-only way for an agent to post entries itself, and the companion skills are read-only.**
 
 | Component | Input | Output | Ledger access |
 |---|---|---|---|
