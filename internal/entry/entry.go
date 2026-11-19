@@ -60,7 +60,8 @@ var (
 	// candidateHeadingRe recognises a heading shaped like an entry whose TYPE
 	// is not one of the seven, so Check can report it instead of silently
 	// skipping it. The protocol's template placeholder line
-	// ("### TYPE · <task ID> · <actor>") carries "<" markers and is excluded.
+	// ("### TYPE · <task ID> · <actor>"), whose TYPE is the word TYPE, is
+	// excluded.
 	candidateHeadingRe = regexp.MustCompile(`^### ([A-Z][A-Za-z0-9_-]{1,30}) · (.+) · (.+)$`)
 	anyHeading         = regexp.MustCompile(`^#{1,6} `)
 	// nearHeadingRe matches a heading that names an entry type first and is
@@ -190,7 +191,7 @@ func Parse(md string) []Entry {
 		}
 		// A heading shaped like an entry with an unknown TYPE is parsed too,
 		// so Check can report the unknown type (E1). The template
-		// placeholder line carries "<" markers and is not an entry.
+		// placeholder line, whose TYPE is the word TYPE, is not an entry.
 		if !isEntryHeading(lines[i]) {
 			continue
 		}
@@ -224,7 +225,7 @@ func isEntryHeading(line string) bool {
 	if headingRe.MatchString(line) {
 		return true
 	}
-	return candidateHeadingRe.MatchString(line) && !strings.Contains(line, "<")
+	return candidateHeadingRe.MatchString(line) && !isTemplateLine(line)
 }
 
 // IsHeading reports whether line is an entry heading in the template's form:
@@ -570,26 +571,7 @@ func Check(md string, opt Options) []string {
 		}
 	}
 
-	// E1: a heading laid out like an entry heading but not in the
-	// template's form is reported, because its entry is not read at all.
-	// A line inside a closed fenced block that holds no entry heading is
-	// quoted, not a heading: an entry may show a malformed heading it is
-	// reporting. A fence that wraps entries (an exported ledger, an
-	// evidence file) is read like the rest of the file, and so is a fence
-	// that never closes, because it quotes nothing.
-	mdLines := strings.Split(md, "\n")
-	quoted := quotedLines(mdLines)
-	for i, line := range mdLines {
-		if quoted[i] {
-			continue
-		}
-		if strings.Contains(line, "<") || headingRe.MatchString(line) {
-			continue
-		}
-		if m := nearHeadingRe.FindStringSubmatch(line); m != nil && (strings.Contains(m[2], " · ") || nearRestRe.MatchString(m[2])) {
-			problems = append(problems, fmt.Sprintf("line %d: E1: heading %q is not in the form `### TYPE · task ID · actor`, so its entry is not checked", i+1, strings.TrimSpace(line)))
-		}
-	}
+	problems = append(problems, NearMisses(md)...)
 
 	for _, e := range entries {
 		at := func(format string, args ...any) {
@@ -730,6 +712,12 @@ func Check(md string, opt Options) []string {
 		// it is still a well-formed entry ID, and never this entry or a
 		// later one.
 		self := strings.TrimSpace(e.Fields["Entry ID"])
+		// A value of separators only (`,;`) names no entry at all.
+		for _, f := range []string{"Cites", "Supersedes"} {
+			if v, ok := e.Fields[f]; ok && strings.TrimSpace(v) != "" && strings.Trim(v, " \t,;") == "" {
+				at("E9: %s holds no entry ID, only separators", f)
+			}
+		}
 		for _, tok := range splitIDs(e.Fields["Supersedes"]) {
 			switch {
 			case !entryIDFullRe.MatchString(tok):

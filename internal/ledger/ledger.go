@@ -91,6 +91,16 @@ func CheckComments(comments []Comment, opt Options) []string {
 		// text a fence left open would run on into the next comment and
 		// hide its entry, so it is closed here.
 		if closer := entry.UnclosedFence(body); closer != "" {
+			// The closer would make the fence look closed, and so quoted,
+			// to the near-miss rule. A fence the comment leaves open quotes
+			// nothing, so its near-miss headings are found here first, in
+			// the comment as posted (PX46-10).
+			for _, p := range entry.NearMisses(body) {
+				if m := lineRe.FindStringSubmatch(p); m != nil {
+					n, _ := strconv.Atoi(m[1])
+					problems = append(problems, fmt.Sprintf("comment %d, line %d: %s", c.ID, n+lead, m[2]))
+				}
+			}
 			body += "\n" + closer
 		}
 		spans = append(spans, span{c.ID, line, lead})
