@@ -117,7 +117,7 @@ subcommands:
   skilldocs [root]
   results [file...]
   release [root]
-  grade <collect-reviews|verify-claims> <key.json> <reply.md>
+  grade <collect-reviews|verify-claims|entry-types> <key> <reply.md>
   guide [--write]
 `)
 }
@@ -866,7 +866,7 @@ func runRelease(args []string) ([]string, error) {
 // runGrade grades a skill run's reply against the answer key.
 func runGrade(args []string) ([]string, error) {
 	if len(args) != 3 {
-		return nil, fmt.Errorf("usage: cya-check grade <collect-reviews|verify-claims> <key.json> <reply.md>")
+		return nil, fmt.Errorf("usage: cya-check grade <collect-reviews|verify-claims|entry-types> <key> <reply.md>")
 	}
 	key, err := os.ReadFile(args[1])
 	if err != nil {

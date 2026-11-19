@@ -193,6 +193,24 @@ func TestResults_TrailingData(t *testing.T) {
 	}
 }
 
+// PX49-6: a failed run that produced no entry at all is still recorded, so
+// a failure is never left out or given made-up IDs. Its evidence and note
+// say what happened. A pass still needs its entry IDs.
+func TestResults_FailedRunWithNoEntries(t *testing.T) {
+	m := load(t, "valid.json")
+	r := run(m, 1)
+	delete(r, "entry_ids")
+	r["note"] = "the session returned prose and no entry"
+	if p := check(t, m); len(p) != 0 {
+		t.Fatalf("a failed run with no entries must be recordable, got %v", p)
+	}
+	m = load(t, "valid.json")
+	delete(run(m, 0), "entry_ids")
+	if p := check(t, m); len(p) == 0 {
+		t.Fatal("a pass with no entry IDs must still be reported")
+	}
+}
+
 // A grade used to be whatever the file said. A run graded pass that
 // records the entries check must now point at entries that pass it.
 
