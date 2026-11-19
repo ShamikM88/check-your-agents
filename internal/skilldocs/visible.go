@@ -148,10 +148,11 @@ func visibleSpans(md string) []string {
 }
 
 // closesFence reports whether line closes the fence: indented at most three
-// spaces (PX45-12, CG45-5), a run of the fence's character at least as long,
-// and nothing after it but spaces.
+// spaces and by no tab (PX45-12, CG45-5, PX45-13, CG45-6), a run of the
+// fence's character at least as long, and nothing after it but white space.
 func closesFence(line, fence string) bool {
-	if len(line)-len(strings.TrimLeft(line, " ")) > 3 {
+	indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+	if len(indent) > 3 || strings.Contains(indent, "\t") {
 		return false
 	}
 	t := strings.TrimSpace(line)
