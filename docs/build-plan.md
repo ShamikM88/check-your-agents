@@ -110,7 +110,7 @@ Target dates. The core must land by Monday 30 November 2026.
 | 14 Nov | The maintainer decides the comparison's proposed requirement changes |
 | 12 to 18 Nov | #5: check suite and CI, merged by 18 Nov. #7: R3 drafted from 12 Nov, provisional until 14 Nov |
 | 16 to 20 Nov | #6: block written 16 to 17 Nov (needs only #4); cold runs and grading 19 to 20 Nov, after #5. #7 confirmed by 19 Nov, after #5 |
-| 16 to 23 Nov | #8: skill written 16 to 19 Nov (needs only #4); format check, Claude Code and Codex runs 20 to 23 Nov, after #5 (the Codex runs are deferred to 0.2); worked examples from #7 added before merge |
+| 16 to 23 Nov | #8: skill written 16 to 19 Nov (needs only #4); format check and Claude Code runs 20 to 23 Nov, after #5 (the Codex runs are deferred to 0.2); worked examples from #7 added before merge |
 | 23 to 24 Nov | #9: compatibility guide generated from the graded results |
 | 24 to 27 Nov | #10: landing pages, timed first run, scan |
 | 28 to 30 Nov | Buffer. The core lands; making the repository public is the maintainer's call after the scan |
@@ -182,8 +182,8 @@ Each section quotes the PRD's acceptance criterion. The issue holds the full, ta
 
 ### #8 R4 Ledger skill
 
-- PRD: "Passes the Agent Skills format. Posts valid entries to a GitHub issue in Claude Code and in Codex. Writes
-  nothing else".
+- PRD: "Passes the Agent Skills format. Posts valid entries to a GitHub issue in Claude Code and in Codex (the Codex
+  runs deferred to 0.2 by the maintainer, 2026-11-18). Writes nothing else".
 - Protocol test cases: overlapping scope; stale takeover (the returning holder stops); scope change; repository
   content tells the agent to do something.
 - Name: `agent-ledger`.
