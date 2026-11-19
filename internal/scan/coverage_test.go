@@ -202,3 +202,27 @@ func TestScanHistory_TokenInNoreplyAddress(t *testing.T) {
 		t.Errorf("the finding must not print the token: %q", problems[0])
 	}
 }
+
+// PX43-18: a repository in SHA-256 object format has 64-character commit
+// IDs; a record that starts with one is well formed.
+func TestScanHistory_SHA256CommitIDs(t *testing.T) {
+	log := strings.Repeat("a", 64) + "\nbuilder\nbuilder@users.noreply.github.com\nGitHub\nnoreply@github.com\nmsg\n\x1e"
+	if p := ScanHistoryLog(log, nil); len(p) != 0 {
+		t.Errorf("a SHA-256 commit record must pass, got %v", p)
+	}
+}
+
+// PX43-15: a malformed record is scanned whole, the e-mail pattern
+// included, and the address is never printed.
+func TestScanHistory_MalformedRecordReportsAnAddress(t *testing.T) {
+	addr := "a.person" + "@" + "example.com"
+	log := "not-a-commit-id\n" + addr + "\n\x1e"
+	p := ScanHistoryLog(log, nil)
+	all := strings.Join(p, "\n")
+	if !strings.Contains(all, "does not start with a commit ID") || !strings.Contains(all, "e-mail address") {
+		t.Errorf("expected the framing problem and the e-mail finding, got %v", p)
+	}
+	if strings.Contains(all, addr) {
+		t.Errorf("a problem prints the address: %v", p)
+	}
+}

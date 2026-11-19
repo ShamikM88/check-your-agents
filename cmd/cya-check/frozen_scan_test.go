@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -61,19 +60,8 @@ func TestFrozenCommand_DefaultPairIsPinned(t *testing.T) {
 // The address is built here, not written out, so the file scan does not
 // report this test file.
 func TestScanCommand_HistoryReadsCommits(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git is not installed")
-	}
-	dir := t.TempDir()
-	addr := "a.person" + "@" + "example.com"
-	git := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=A Person", "-c", "user.email=" + addr, "-c", "commit.gpgsign=false"}, args...)...)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	git("init", "-q")
+	// PX43-17: the shared helper, which cleans the git environment.
+	dir, git := gitRepo(t, "a.person"+"@"+"example.com")
 	git("commit", "-q", "--allow-empty", "-m", "first")
 	git("commit", "-q", "--allow-empty", "-m", "second")
 	problems, err := runScan([]string{"--history", dir})

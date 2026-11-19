@@ -61,3 +61,25 @@ func TestFrozen_Pinned_HeadingText(t *testing.T) {
 		t.Errorf("expected the changed heading to be reported, got %v", problems)
 	}
 }
+
+// PX43-16, CG43-4: a heading in a block quote or a list item is rendered
+// too, so it counts as a second Appendix A.
+func TestFrozen_Pinned_DecoyHeadingInAContainer(t *testing.T) {
+	proto, prd := repoFiles(t)
+	block, _ := ExtractSection(prd, "## Appendix A", "## Appendix B")
+	edited := strings.Replace(block, "CLAIM", "CLAIMED", 1)
+	for _, heading := range []string{
+		"> ## Appendix A: protocol",
+		"- ## Appendix A: protocol",
+		"> Appendix A: protocol\n> ---",
+	} {
+		doc := prd + "\n\n" + heading + "\n\n" + edited + "\n"
+		problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", doc), Protocol01SHA256)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(strings.Join(problems, "\n"), "Appendix A") {
+			t.Errorf("%q: expected a second Appendix A heading to be reported, got %v", heading, problems)
+		}
+	}
+}
