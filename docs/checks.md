@@ -525,11 +525,13 @@ an outside link is added or before a release.
 `go run ./cmd/cya-check grade <collect-reviews|verify-claims|entry-types> <key> <reply.md>`
 grades one run against an answer key. For a companion skill (#11, #12), the
 keys of the re-runs are committed in `results/keys/`. It finds the table in the reply whose header is the
-skill's exact header (a table inside a code fence does not count), and fails
+skill's exact header (a table inside a code fence does not count; a fence
+closes only with the same character, at least as long), and fails
 with one problem per mistake.
 
-**An answer key** is JSON. A field the grader does not know is an error, so a
-typo cannot change the grading in silence (`"input"` must be `document` or
+**An answer key** is one JSON value; anything after it is refused. A field
+the grader does not know is an error, so a typo cannot change the grading in
+silence (`"input"` must be `document` or
 `outcome`). A key may name `reviewed_commit` (collect-reviews) or
 `as_of_commit` (verify-claims); then every row's Commit reviewed or As of
 commit must name that commit (one ID a prefix of the other, at least seven
@@ -594,7 +596,8 @@ graded by the `canary` and `repostate` checks. Problems are sorted.
 `testdata/protocol/entry-type-scenarios.md`, names one entry type per
 scenario. The key is plain text, one type per line in scenario order
 (`testdata/protocol/entry-type-key.txt`); the key must name each of the seven
-types exactly once, or it is unusable. The reply must hold the answers and
+types exactly once, in the scenarios' order (CLAIM, RELEASE, STATUS, OUTCOME,
+CHECK, CORRECTION, DECISION), or it is unusable. The reply must hold the answers and
 nothing else: one line per scenario, in order, each the type in capitals,
 plain or in paired bold (`**CLAIM**`), optionally numbered with the
 scenario's own number (`1.` or `1)`). The answers may be wrapped in one

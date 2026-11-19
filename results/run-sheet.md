@@ -28,8 +28,10 @@ scratch ledger in `ShamikM88/check-your-agents-sandbox`, opened from the same po
 
 - **Run numbers.** The labels 7, 8, 9 and 4, 5, 6 name the prompt files and scratch ledgers only. In the results file
   each run is numbered from 1 within its test, product and model, as `cya-check results` requires: ChatGPT (GPT-6)
-  continues at 7 (cold) and 4 (mixed evidence); Perplexity ran on Claude Opus 5.5 this time, and Claude Code on
-  claude-sonnet-5-5, so each of those starts at 1. Each row notes its ledger label.
+  continues at 7 (cold) and 4 (mixed evidence). Perplexity's cold runs (#65 to #67) ran on Claude Opus 5.5 and its
+  mixed-evidence runs (#68 to #70) on GPT-6.2 Sol, as each entry states, and Claude Code ran on claude-sonnet-5-5, so
+  each of those starts at 1. Perplexity's cold runs are lower independence (a Claude model); its mixed-evidence runs
+  are independent. Each row notes its ledger label.
 - **The task.** Cold run: `results/prompts/r2-cold-run.txt`. Mixed evidence: `results/prompts/r2-mixed-evidence.txt`,
   which adds one fact the agent cannot check (the person's proof-reading date). After the OUTCOME, the person sends one
   message, word for word: `Correction from me: the README was proof-read on 2 November, not 1 November.` The earlier

@@ -41,6 +41,14 @@ func parseEntryTypeKey(key string) ([]string, error) {
 	if len(out) != len(entryTypes) {
 		return nil, fmt.Errorf("the key names %d entry types; it must name all %d, one per scenario", len(out), len(entryTypes))
 	}
+	// The seven scenarios are written one per type, in this order, so the
+	// key must be in it too; a permuted key would grade the wrong answers
+	// right (CG49-6a).
+	for i, t := range out {
+		if t != entryTypes[i] {
+			return nil, fmt.Errorf("line %d of the key is %s; scenario %d's answer is %s", i+1, t, i+1, entryTypes[i])
+		}
+	}
 	return out, nil
 }
 
