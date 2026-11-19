@@ -273,6 +273,7 @@ func readHeadings(md string) ([]heading, map[string]bool) {
 	var f fence
 	var para []string // the lines of the paragraph being read
 	paraStart := 0
+	paraInContainer := false // whether the paragraph being read is in a block quote or list item
 	for i, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
 		if f.step(line) {
 			para = nil
@@ -302,9 +303,31 @@ func readHeadings(md string) ([]heading, map[string]bool) {
 			para = nil
 			continue
 		}
-		// A list item or a block quote line is not part of a setext paragraph.
-		if inContainer {
+		// Inside a block quote or list item, a paragraph and its setext
+		// underline are both prefixed; such a paragraph is read on its own,
+		// never joined to a plain one (PX44-6).
+		if inContainer != paraInContainer {
 			para = nil
+		}
+		paraInContainer = inContainer
+		if inContainer {
+			if m := setextRe.FindStringSubmatch(content); m != nil && len(para) > 0 {
+				level := 2
+				if m[1][0] == '=' {
+					level = 1
+				}
+				hs = append(hs, heading{anchorOf(strings.Join(para, " ")), level, paraStart, i + 1})
+				para = nil
+				continue
+			}
+			if strings.TrimSpace(content) == "" {
+				para = nil
+				continue
+			}
+			if len(para) == 0 {
+				paraStart = i
+			}
+			para = append(para, strings.TrimSpace(content))
 			continue
 		}
 		// An indented line cannot start a paragraph, so it is code; inside a

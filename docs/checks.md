@@ -435,9 +435,12 @@ For each run, it fails on:
   heading (to the next heading of the same or a higher level), or the whole
   file when there is no anchor. Headings are read as the `links` check reads
   them (ATX and setext, in block quotes and list items too), and the anchor
-  is compared ignoring case and after decoding %-escapes, so any anchor
-  `links` accepts names a section. A fenced block that wraps the entries is taken
-  off first, so every entry inside it is checked. The run fails when the
+  is compared ignoring case and after decoding %-escapes, so any heading
+  anchor `links` accepts names a section. An explicit HTML anchor
+  (`<a id="x">`) is a link target, not a section, and entries inside a block
+  quote are not read as entries. A fenced block that wraps the entries (one that holds
+  an entry heading) is taken off first, so every entry inside it is checked;
+  a fence inside an entry, quoting text, stays. The run fails when the
   anchor names no heading, the evidence holds no entry, an entry fails the
   entries check (citations of entries outside the section are allowed), or a
   recorded entry ID is not among the entries. A run graded `fail` is not

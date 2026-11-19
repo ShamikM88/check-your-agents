@@ -340,8 +340,27 @@ func unwrapFences(text string) string {
 			out = append(out, lines[i])
 			continue
 		}
+		// Only a fence that presents entries is taken off. A fence that
+		// holds no entry heading quotes text inside an entry, and stays,
+		// so the entries check still reads it as a quotation (PX44-7).
+		holdsEntry := false
+		for _, l := range lines[i+1 : end] {
+			if entryHeadingRe.MatchString(l) {
+				holdsEntry = true
+				break
+			}
+		}
+		if !holdsEntry {
+			out = append(out, lines[i:end+1]...)
+			i = end
+			continue
+		}
 		out = append(out, lines[i+1:end]...)
 		i = end
 	}
 	return strings.Join(out, "\n")
 }
+
+// entryHeadingRe is an entry heading in the template's form, the mark of a
+// fence that presents entries.
+var entryHeadingRe = regexp.MustCompile(`^### (CLAIM|RELEASE|STATUS|OUTCOME|CHECK|CORRECTION|DECISION) · .+ · .+$`)
