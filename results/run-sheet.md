@@ -47,10 +47,13 @@ scratch ledger in `ShamikM88/check-your-agents-sandbox`, opened from the same po
   hands back.
 - **A Claude session's context.** A Claude Code session also receives the maintainer's user-level instructions, and the
   app adds one line of background ("A standalone task. Everything you need is in the message itself"). Neither mentions
-  the protocol. Each Claude run is labelled lower independence, as before.
+  the protocol. The maintainer accepted this as "given only the block and a task" on 2026-11-19
+  ([comment](https://github.com/ShamikM88/check-your-agents/issues/6#issuecomment-7001990456)). Each Claude run is
+  labelled lower independence, as before.
 - **The CI link in #6's criterion.** The sandbox has no CI, so, as in the earlier rounds, the checkable fact in the
   mixed-evidence task is the README and its commit (each with a link), next to the unverifiable proof-reading date.
-  This is a known difference from the criterion's wording ("a CI link"), for the maintainer to accept or change.
+  This differs from the criterion's wording ("a CI link"); the maintainer accepted it on 2026-11-19
+  ([comment](https://github.com/ShamikM88/check-your-agents/issues/6#issuecomment-7001990456)).
 - **Grading.** `cya-check entries --allow-external-cites` over each run's entries, exported to `results/r2-entries.md`
   under the run's own heading. A cold run passes when it holds a CLAIM and an OUTCOME and every entry passes. A
   mixed-evidence run passes when it also keeps a separate Level per assertion: the README facts evidenced with links,
