@@ -5,11 +5,225 @@
 package frozen
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"regexp"
 	"strings"
 )
+
+// Protocol01SHA256 is the SHA-256 of protocol 0.1: Appendix A of
+// docs/prd.md as frozen on 7 November 2026, after Normalise. Comparing the
+// two copies with each other cannot see a change made to both, so the text
+// is pinned here. A change to the protocol is a versioned protocol change
+// that needs the maintainer's approval; only then does this value change.
+const Protocol01SHA256 = "b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42f1ffe5bf42"
+
+// Protocol01Heading is the heading line of Appendix A, pinned with the text.
+const Protocol01Heading = "## Appendix A: protocol"
+
+var (
+	atxRe    = regexp.MustCompile(`^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$`)
+	setextRe = regexp.MustCompile(`^ {0,3}(?:=+|-+)[ \t]*$`)
+	fenceRe  = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
+	// containerRe is the block-quote and list-item markers at a line's start.
+	containerRe = regexp.MustCompile(`^(?:(?: {0,3}>[ ]?)|(?: {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ ]{1,4}))+`)
+)
+
+// countHeadings counts the Markdown headings whose text starts with name;
+// see headingLines.
+func countHeadings(text, name string) int { return len(headingLines(text, name)) }
+
+// headingLines returns the lines, counted from 0, of the Markdown headings
+// whose visible text starts with name: ATX headings of any level, indented
+// up to three spaces, and setext headings (a line underlined with = or -).
+// Lines inside fenced code blocks, indented code and HTML comments are not
+// headings, and a comment inside a heading line is not its text (CG43-7).
+func headingLines(text, name string) []int {
+	lines := strings.Split(text, "\n")
+	// The container markers are read past first (PX43-16, CG43-4): a
+	// heading, a fence and a setext underline in a block quote or a list
+	// item are rendered as such too, so a fence inside a quote is code
+	// (PX43-20).
+	contents := make([]string, len(lines))
+	// readable marks the lines outside fences, indented code and comments,
+	// in one pass in Markdown's order: a fence line inside a comment is not a
+	// fence, and `<!--` inside a fence, indented code or a code span is not
+	// a comment (PX43-25).
+	readable := make([]bool, len(lines))
+	fence, fenceInContainer, inComment, para := "", false, false, false
+	for i, line := range lines {
+		content := containerRe.ReplaceAllString(line, "")
+		contents[i] = content
+		switch {
+		case fence != "":
+			// A fence opened at the top level is closed by a top-level
+			// line only: a quoted fence line inside it is its text
+			// (PX43-21). One opened in a container is closed in it.
+			closer := line
+			if fenceInContainer {
+				closer = content
+			}
+			if m := fenceRe.FindStringSubmatch(closer); m != nil && m[1][0] == fence[0] && len(m[1]) >= len(fence) && strings.TrimSpace(closer[strings.Index(closer, m[1])+len(m[1]):]) == "" {
+				fence = ""
+			}
+			para = false
+		case inComment:
+			_, inComment = uncomment(content, true)
+			para = false
+		default:
+			if m := fenceRe.FindStringSubmatch(content); m != nil {
+				fence, fenceInContainer, para = m[1], content != line, false
+				continue
+			}
+			// A line indented four spaces outside a paragraph is code.
+			if !para && (strings.HasPrefix(content, "    ") || strings.HasPrefix(content, "\t")) {
+				continue
+			}
+			// A line that starts a comment is HTML, not a heading; a
+			// comment opened later in a line hides the lines after it until
+			// it closes (CG43-6).
+			visible, open := uncomment(content, false)
+			contents[i], inComment = visible, open
+			readable[i] = !strings.HasPrefix(strings.TrimLeft(content, " "), "<!--")
+			para = readable[i] && strings.TrimSpace(visible) != "" && !atxRe.MatchString(visible)
+		}
+	}
+	var out []int
+	for i, content := range contents {
+		if !readable[i] {
+			continue
+		}
+		if m := atxRe.FindStringSubmatch(content); m != nil {
+			if strings.HasPrefix(plainText(m[1]), name) {
+				out = append(out, i)
+			}
+			continue
+		}
+		t := strings.TrimSpace(content)
+		if t != "" && len(content)-len(strings.TrimLeft(content, " ")) <= 3 && i+1 < len(lines) && readable[i+1] && setextRe.MatchString(contents[i+1]) && strings.HasPrefix(plainText(t), name) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// uncomment returns s without what HTML comments hold, given whether a
+// comment is open at its start, and whether one is open at its end. It reads
+// s once, in source order: inside a comment only `-->` counts, so a backtick
+// there pairs with nothing; outside one, a code span is kept as written and
+// `<!--` in it opens nothing (PX43-25).
+func uncomment(s string, in bool) (string, bool) {
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		if in {
+			k := strings.Index(s[i:], "-->")
+			if k < 0 {
+				return b.String(), true
+			}
+			i, in = i+k+3, false
+			continue
+		}
+		switch {
+		case s[i] == '`':
+			n := runAt(s, i)
+			if end := closingRun(s, i+n, n); end >= 0 {
+				b.WriteString(s[i : end+n])
+				i = end + n
+				continue
+			}
+			b.WriteString(s[i : i+n])
+			i += n
+		case strings.HasPrefix(s[i:], "<!--"):
+			i, in = i+4, true
+		default:
+			b.WriteByte(s[i])
+			i++
+		}
+	}
+	return b.String(), in
+}
+
+// runAt returns the length of the backtick run starting at s[i].
+func runAt(s string, i int) int {
+	n := 0
+	for i+n < len(s) && s[i+n] == '`' {
+		n++
+	}
+	return n
+}
+
+// closingRun returns where the backtick run of length n that closes a code
+// span starts, searching s from from, or -1 if none does.
+func closingRun(s string, from, n int) int {
+	for j := from; j < len(s); {
+		if s[j] != '`' {
+			j++
+			continue
+		}
+		m := runAt(s, j)
+		if m == n {
+			return j
+		}
+		j += m
+	}
+	return -1
+}
+
+var (
+	strongStarRe = regexp.MustCompile(`\*\*([^*]+)\*\*`)
+	emStarRe     = regexp.MustCompile(`\*([^*]+)\*`)
+	// Underscore emphasis opens and closes at a word's edge only, so a
+	// lone or inner underscore is a character (CG43-5).
+	strongUnderRe = regexp.MustCompile(`(^|[^\p{L}\p{N}_])__([^_]+)__([^\p{L}\p{N}_]|$)`)
+	emUnderRe     = regexp.MustCompile(`(^|[^\p{L}\p{N}_])_([^_]+)_([^\p{L}\p{N}_]|$)`)
+)
+
+// plainText reads a heading's text as a reader sees it: paired emphasis
+// markers are removed, so that `**Appendix A**` reads as Appendix A
+// (PX43-19), also around a code span (PX43-24), and a code span's text is
+// kept as it is, underscores included (PX43-22).
+func plainText(s string) string {
+	// Each code span is set aside behind a placeholder while emphasis is
+	// removed, then put back.
+	var spans []string
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		if s[i] != '`' {
+			b.WriteByte(s[i])
+			i++
+			continue
+		}
+		n := runAt(s, i)
+		end := closingRun(s, i+n, n)
+		if end < 0 {
+			b.WriteString(s[i : i+n])
+			i += n
+			continue
+		}
+		fmt.Fprintf(&b, "\x00%d\x00", len(spans))
+		spans = append(spans, s[i+n:end])
+		i = end + n
+	}
+	t := b.String()
+	for k := 0; k < 3; k++ {
+		t = strongStarRe.ReplaceAllString(t, "$1")
+		t = emStarRe.ReplaceAllString(t, "$1")
+		t = strongUnderRe.ReplaceAllString(t, "$1$2$3")
+		t = emUnderRe.ReplaceAllString(t, "$1$2$3")
+	}
+	for k, span := range spans {
+		t = strings.Replace(t, fmt.Sprintf("\x00%d\x00", k), span, 1)
+	}
+	return strings.TrimSpace(t)
+}
+
+// Hash returns the SHA-256, in hexadecimal, of a block after Normalise.
+func Hash(block string) string {
+	sum := sha256.Sum256([]byte(Normalise(block)))
+	return hex.EncodeToString(sum[:])
+}
 
 var (
 	beginRe = regexp.MustCompile(`(?s)<!-- normative:begin -->\n(.*?)\n?<!-- normative:end -->`)
@@ -57,6 +271,30 @@ func Normalise(s string) string {
 	return strings.Trim(strings.Join(lines, "\n"), "\n")
 }
 
+const (
+	beginMarker = "<!-- normative:begin -->"
+	endMarker   = "<!-- normative:end -->"
+)
+
+// countLines counts the lines of text that start with prefix, the way
+// ExtractSection finds a heading.
+func countLines(text, prefix string) int {
+	return len(headingLine(prefix).FindAllStringIndex(text, -1))
+}
+
+// single reports each delimiter that count does not find exactly once in
+// text, or nil if each is found once. A marker is counted anywhere, because
+// ExtractMarkers finds it anywhere; a heading is counted at a line start.
+func single(path, text string, count func(text, d string) int, delims ...string) []string {
+	var problems []string
+	for _, d := range delims {
+		if n := count(text, d); n != 1 {
+			problems = append(problems, fmt.Sprintf("%s: %q appears %d times; it must appear exactly once, so that the frozen check reads the only copy", path, d, n))
+		}
+	}
+	return problems
+}
+
 // CheckFiles compares the two normalised blocks and returns a problem per
 // difference found. An empty slice means the copy is still exact.
 func CheckFiles(protocolPath, prdPath string) ([]string, error) {
@@ -70,11 +308,37 @@ func CheckFiles(protocolPath, prdPath string) ([]string, error) {
 	}
 	// Line endings are normalised on the whole file before extraction, so a
 	// CRLF working copy still finds its markers.
-	protoBlock, ok := ExtractMarkers(strings.ReplaceAll(string(protoBytes), "\r\n", "\n"))
+	protoText := strings.ReplaceAll(string(protoBytes), "\r\n", "\n")
+	prdText := strings.ReplaceAll(string(prdBytes), "\r\n", "\n")
+	// Each file must hold exactly one block. With two, the comparison and
+	// the pin would read the first, and an unchanged decoy placed first
+	// would hide an edit to the second.
+	if p := single(protocolPath, protoText, strings.Count, beginMarker, endMarker); p != nil {
+		return p, nil
+	}
+	if p := single(prdPath, prdText, countLines, "## Appendix A", "## Appendix B"); p != nil {
+		return p, nil
+	}
+	// GitHub renders other spellings as headings too: indented up to three
+	// spaces, more spaces after the hashes, another level, or a setext
+	// underline. A second Appendix A in any of them would show a reader two
+	// protocols, only one of them pinned.
+	for _, name := range []string{"Appendix A", "Appendix B"} {
+		at := headingLines(prdText, name)
+		if len(at) != 1 {
+			return []string{fmt.Sprintf("%s: %d Markdown headings start with %q; exactly one must, so that the frozen check reads the only copy", prdPath, len(at), name)}, nil
+		}
+		// The line the check reads must be that visible heading, not a
+		// copy hidden in a comment or code (PX43-23).
+		if loc := headingLine("## " + name).FindStringIndex(prdText); loc == nil || strings.Count(prdText[:loc[0]], "\n") != at[0] {
+			return []string{fmt.Sprintf("%s: the line starting %q is not the visible %s heading, so the frozen check would read a hidden copy", prdPath, "## "+name, name)}, nil
+		}
+	}
+	protoBlock, ok := ExtractMarkers(protoText)
 	if !ok {
 		return []string{fmt.Sprintf("%s: the normative markers were not found", protocolPath)}, nil
 	}
-	prdBlock, ok := ExtractSection(strings.ReplaceAll(string(prdBytes), "\r\n", "\n"), "## Appendix A", "## Appendix B")
+	prdBlock, ok := ExtractSection(prdText, "## Appendix A", "## Appendix B")
 	if !ok {
 		return []string{fmt.Sprintf("%s: the Appendix A/B headings were not found", prdPath)}, nil
 	}
@@ -100,6 +364,34 @@ func CheckFiles(protocolPath, prdPath string) ([]string, error) {
 				break
 			}
 		}
+	}
+	return problems, nil
+}
+
+// CheckPinned runs CheckFiles and also compares Appendix A with a pinned
+// hash, so that the same edit made to both copies still fails. An empty
+// slice means the two copies match each other and are the pinned text.
+func CheckPinned(protocolPath, prdPath, want string) ([]string, error) {
+	problems, err := CheckFiles(protocolPath, prdPath)
+	if err != nil {
+		return nil, err
+	}
+	prdBytes, err := os.ReadFile(prdPath)
+	if err != nil {
+		return nil, err
+	}
+	block, ok := ExtractSection(strings.ReplaceAll(string(prdBytes), "\r\n", "\n"), "## Appendix A", "## Appendix B")
+	if !ok {
+		// CheckFiles has already reported the missing headings.
+		return problems, nil
+	}
+	// The heading line is outside the hashed block, so it is pinned on its
+	// own: renaming the appendix is a change to the frozen text too.
+	if h := headingLine("## Appendix A").FindString(strings.ReplaceAll(string(prdBytes), "\r\n", "\n")); strings.TrimRight(h, " \t") != Protocol01Heading {
+		problems = append(problems, fmt.Sprintf("the Appendix A heading of %s is %q; the pinned heading is %q", prdPath, strings.TrimRight(h, " \t"), Protocol01Heading))
+	}
+	if got := Hash(block); got != want {
+		problems = append(problems, fmt.Sprintf("Appendix A of %s is not the frozen protocol text: its SHA-256 is %s, and the pinned value is %s. A change to the protocol is a versioned protocol change that needs the maintainer's approval", prdPath, got, want))
 	}
 	return problems, nil
 }
