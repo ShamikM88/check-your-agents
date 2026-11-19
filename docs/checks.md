@@ -211,9 +211,11 @@ also hold exactly one Markdown heading whose text starts `Appendix A`, and one
 starting `Appendix B`, in any form GitHub renders (indented up to three spaces,
 any level, or underlined with `=` or `-`, in a block quote or list item too,
 and with paired emphasis markers in its text, such as `**Appendix A**`; a
-code span's text is read as written), outside fenced code blocks (a fence
-inside a block quote included) and HTML comments. A line that starts
-`## Appendix A` counts as a copy wherever it is, in a comment too.
+code span's text is read as written, and a comment in the heading line is
+not), outside fenced code blocks (a fence inside a block quote included),
+indented code and HTML comments. A line that starts `## Appendix A` counts
+as a copy wherever it is, in a comment too, and the one the check reads must
+be that visible heading itself, so a copy hidden in a comment fails.
 
 Comparing the two copies with each other cannot see a change made to both.
 So Appendix A is also pinned: its SHA-256 after the same normalisation must

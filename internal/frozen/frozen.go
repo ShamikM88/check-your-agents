@@ -31,22 +31,28 @@ var (
 	containerRe = regexp.MustCompile(`^(?:(?: {0,3}>[ ]?)|(?: {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ ]{1,4}))+`)
 )
 
-// countHeadings counts the Markdown headings whose text starts with name:
-// ATX headings of any level, indented up to three spaces, and setext
-// headings (a line underlined with = or -). Lines inside fenced code blocks
-// and HTML comments are not headings.
-func countHeadings(text, name string) int {
+// countHeadings counts the Markdown headings whose text starts with name;
+// see headingLines.
+func countHeadings(text, name string) int { return len(headingLines(text, name)) }
+
+// headingLines returns the lines, counted from 0, of the Markdown headings
+// whose visible text starts with name: ATX headings of any level, indented
+// up to three spaces, and setext headings (a line underlined with = or -).
+// Lines inside fenced code blocks, indented code and HTML comments are not
+// headings, and a comment inside a heading line is not its text (CG43-7).
+func headingLines(text, name string) []int {
 	lines := strings.Split(text, "\n")
 	// The container markers are read past first (PX43-16, CG43-4): a
 	// heading, a fence and a setext underline in a block quote or a list
 	// item are rendered as such too, so a fence inside a quote is code
 	// (PX43-20).
 	contents := make([]string, len(lines))
-	// readable marks the lines outside fences and comments, in one pass in
-	// Markdown's order: a fence line inside a comment is not a fence, and
-	// `<!--` inside a fence is not a comment.
+	// readable marks the lines outside fences, indented code and comments,
+	// in one pass in Markdown's order: a fence line inside a comment is not a
+	// fence, and `<!--` inside a fence, indented code or a code span is not
+	// a comment (PX43-25).
 	readable := make([]bool, len(lines))
-	fence, fenceInContainer, inComment := "", false, false
+	fence, fenceInContainer, inComment, para := "", false, false, false
 	for i, line := range lines {
 		content := containerRe.ReplaceAllString(line, "")
 		contents[i] = content
@@ -62,103 +68,107 @@ func countHeadings(text, name string) int {
 			if m := fenceRe.FindStringSubmatch(closer); m != nil && m[1][0] == fence[0] && len(m[1]) >= len(fence) && strings.TrimSpace(closer[strings.Index(closer, m[1])+len(m[1]):]) == "" {
 				fence = ""
 			}
+			para = false
 		case inComment:
-			inComment = commentOpenAfter(content, true)
+			_, inComment = uncomment(content, true)
+			para = false
 		default:
 			if m := fenceRe.FindStringSubmatch(content); m != nil {
-				fence, fenceInContainer = m[1], content != line
+				fence, fenceInContainer, para = m[1], content != line, false
+				continue
+			}
+			// A line indented four spaces outside a paragraph is code.
+			if !para && (strings.HasPrefix(content, "    ") || strings.HasPrefix(content, "\t")) {
 				continue
 			}
 			// A line that starts a comment is HTML, not a heading; a
 			// comment opened later in a line hides the lines after it until
 			// it closes (CG43-6).
+			visible, open := uncomment(content, false)
+			contents[i], inComment = visible, open
 			readable[i] = !strings.HasPrefix(strings.TrimLeft(content, " "), "<!--")
-			inComment = commentOpenAfter(content, false)
+			para = readable[i] && strings.TrimSpace(visible) != "" && !atxRe.MatchString(visible)
 		}
 	}
-	n := 0
+	var out []int
 	for i, content := range contents {
 		if !readable[i] {
 			continue
 		}
 		if m := atxRe.FindStringSubmatch(content); m != nil {
 			if strings.HasPrefix(plainText(m[1]), name) {
-				n++
+				out = append(out, i)
 			}
 			continue
 		}
 		t := strings.TrimSpace(content)
 		if t != "" && len(content)-len(strings.TrimLeft(content, " ")) <= 3 && i+1 < len(lines) && readable[i+1] && setextRe.MatchString(contents[i+1]) && strings.HasPrefix(plainText(t), name) {
-			n++
+			out = append(out, i)
 		}
 	}
-	return n
+	return out
 }
 
-// commentOpenAfter reports whether an HTML comment is open at the end of s,
-// given whether one was open at its start. Outside a comment, `<!--` in a
-// code span opens nothing.
-func commentOpenAfter(s string, in bool) bool {
-	for {
+// uncomment returns s without what HTML comments hold, given whether a
+// comment is open at its start, and whether one is open at its end. It reads
+// s once, in source order: inside a comment only `-->` counts, so a backtick
+// there pairs with nothing; outside one, a code span is kept as written and
+// `<!--` in it opens nothing (PX43-25).
+func uncomment(s string, in bool) (string, bool) {
+	var b strings.Builder
+	for i := 0; i < len(s); {
 		if in {
-			k := strings.Index(s, "-->")
+			k := strings.Index(s[i:], "-->")
 			if k < 0 {
-				return true
+				return b.String(), true
 			}
-			s, in = s[k+3:], false
+			i, in = i+k+3, false
 			continue
 		}
-		t := withoutCodeSpans(s)
-		k := strings.Index(t, "<!--")
-		if k < 0 {
-			return false
-		}
-		s, in = t[k+4:], true
-	}
-}
-
-// withoutCodeSpans blanks each code span in s (a backtick run closed by a
-// run of the same length), keeping the other text where it was.
-func withoutCodeSpans(s string) string {
-	b := []byte(s)
-	for i := 0; i < len(b); {
-		if b[i] != '`' {
-			i++
-			continue
-		}
-		n := runAt(b, i)
-		end := -1
-		for j := i + n; j < len(b); {
-			if b[j] == '`' {
-				m := runAt(b, j)
-				if m == n {
-					end = j + m
-					break
-				}
-				j += m
+		switch {
+		case s[i] == '`':
+			n := runAt(s, i)
+			if end := closingRun(s, i+n, n); end >= 0 {
+				b.WriteString(s[i : end+n])
+				i = end + n
 				continue
 			}
-			j++
-		}
-		if end < 0 {
+			b.WriteString(s[i : i+n])
 			i += n
-			continue
+		case strings.HasPrefix(s[i:], "<!--"):
+			i, in = i+4, true
+		default:
+			b.WriteByte(s[i])
+			i++
 		}
-		for k := i; k < end; k++ {
-			b[k] = ' '
-		}
-		i = end
 	}
-	return string(b)
+	return b.String(), in
 }
 
-// runAt returns the length of the backtick run starting at b[i].
-func runAt(b []byte, i int) int {
+// runAt returns the length of the backtick run starting at s[i].
+func runAt(s string, i int) int {
 	n := 0
-	for i+n < len(b) && b[i+n] == '`' {
+	for i+n < len(s) && s[i+n] == '`' {
 		n++
 	}
 	return n
+}
+
+// closingRun returns where the backtick run of length n that closes a code
+// span starts, searching s from from, or -1 if none does.
+func closingRun(s string, from, n int) int {
+	for j := from; j < len(s); {
+		if s[j] != '`' {
+			j++
+			continue
+		}
+		m := runAt(s, j)
+		if m == n {
+			return j
+		}
+		j += m
+	}
+	return -1
 }
 
 var (
@@ -172,51 +182,41 @@ var (
 
 // plainText reads a heading's text as a reader sees it: paired emphasis
 // markers are removed, so that `**Appendix A**` reads as Appendix A
-// (PX43-19), and a code span's text is kept as it is, underscores included
-// (PX43-22).
+// (PX43-19), also around a code span (PX43-24), and a code span's text is
+// kept as it is, underscores included (PX43-22).
 func plainText(s string) string {
-	var out strings.Builder
-	b := []byte(s)
-	text := func(t string) {
-		for k := 0; k < 3; k++ {
-			t = strongStarRe.ReplaceAllString(t, "$1")
-			t = emStarRe.ReplaceAllString(t, "$1")
-			t = strongUnderRe.ReplaceAllString(t, "$1$2$3")
-			t = emUnderRe.ReplaceAllString(t, "$1$2$3")
-		}
-		out.WriteString(t)
-	}
-	start := 0
-	for i := 0; i < len(b); {
-		if b[i] != '`' {
+	// Each code span is set aside behind a placeholder while emphasis is
+	// removed, then put back.
+	var spans []string
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		if s[i] != '`' {
+			b.WriteByte(s[i])
 			i++
 			continue
 		}
-		n := runAt(b, i)
-		end := -1
-		for j := i + n; j < len(b); {
-			if b[j] == '`' {
-				m := runAt(b, j)
-				if m == n {
-					end = j
-					break
-				}
-				j += m
-				continue
-			}
-			j++
-		}
+		n := runAt(s, i)
+		end := closingRun(s, i+n, n)
 		if end < 0 {
+			b.WriteString(s[i : i+n])
 			i += n
 			continue
 		}
-		text(s[start:i])
-		out.WriteString(s[i+n : end])
+		fmt.Fprintf(&b, "\x00%d\x00", len(spans))
+		spans = append(spans, s[i+n:end])
 		i = end + n
-		start = i
 	}
-	text(s[start:])
-	return strings.TrimSpace(out.String())
+	t := b.String()
+	for k := 0; k < 3; k++ {
+		t = strongStarRe.ReplaceAllString(t, "$1")
+		t = emStarRe.ReplaceAllString(t, "$1")
+		t = strongUnderRe.ReplaceAllString(t, "$1$2$3")
+		t = emUnderRe.ReplaceAllString(t, "$1$2$3")
+	}
+	for k, span := range spans {
+		t = strings.Replace(t, fmt.Sprintf("\x00%d\x00", k), span, 1)
+	}
+	return strings.TrimSpace(t)
 }
 
 // Hash returns the SHA-256, in hexadecimal, of a block after Normalise.
@@ -324,8 +324,14 @@ func CheckFiles(protocolPath, prdPath string) ([]string, error) {
 	// underline. A second Appendix A in any of them would show a reader two
 	// protocols, only one of them pinned.
 	for _, name := range []string{"Appendix A", "Appendix B"} {
-		if n := countHeadings(prdText, name); n != 1 {
-			return []string{fmt.Sprintf("%s: %d Markdown headings start with %q; exactly one must, so that the frozen check reads the only copy", prdPath, n, name)}, nil
+		at := headingLines(prdText, name)
+		if len(at) != 1 {
+			return []string{fmt.Sprintf("%s: %d Markdown headings start with %q; exactly one must, so that the frozen check reads the only copy", prdPath, len(at), name)}, nil
+		}
+		// The line the check reads must be that visible heading, not a
+		// copy hidden in a comment or code (PX43-23).
+		if loc := headingLine("## " + name).FindStringIndex(prdText); loc == nil || strings.Count(prdText[:loc[0]], "\n") != at[0] {
+			return []string{fmt.Sprintf("%s: the line starting %q is not the visible %s heading, so the frozen check would read a hidden copy", prdPath, "## "+name, name)}, nil
 		}
 	}
 	protoBlock, ok := ExtractMarkers(protoText)
