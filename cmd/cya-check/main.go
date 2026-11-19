@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/entry"
 	"github.com/ShamikM88/check-your-agents/internal/frozen"
 	"github.com/ShamikM88/check-your-agents/internal/guide"
+	"github.com/ShamikM88/check-your-agents/internal/ledger"
 	"github.com/ShamikM88/check-your-agents/internal/links"
 	"github.com/ShamikM88/check-your-agents/internal/lifecycle"
 	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
@@ -99,6 +101,7 @@ func usage() {
 subcommands:
   all                                   run the repository's own checks (see docs/checks.md)
   entries <file> [--exported] [--allow-external-cites]
+  entries --comments <comments.json> --issue <N> [--allow-external-cites]
   lifecycle <ledger.md> <expected.json>
   frozen [protocol.md] [prd.md]
   skills [path...]
@@ -341,20 +344,66 @@ func envDenylist() ([]string, bool) {
 }
 
 func runEntries(args []string) ([]string, error) {
+	const usage = "usage: cya-check entries <file> [--exported] [--allow-external-cites] | entries --comments <comments.json> --issue <N> [--allow-external-cites]"
 	var opt entry.Options
 	var files []string
+	var comments string
+	issue := 0
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--exported":
 			opt.Exported = true
 		case "--allow-external-cites":
 			opt.AllowExternalCites = true
+		case "--comments", "--issue":
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("%s needs a value; %s", args[i], usage)
+			}
+			if args[i] == "--comments" {
+				comments = args[i+1]
+			} else {
+				n, err := strconv.Atoi(args[i+1])
+				if err != nil || n < 1 {
+					return nil, fmt.Errorf("--issue needs an issue number; %s", usage)
+				}
+				issue = n
+			}
+			i++
 		default:
 			files = append(files, args[i])
 		}
 	}
-	if len(files) != 1 {
-		return nil, fmt.Errorf("usage: cya-check entries <file> [--exported] [--allow-external-cites]")
+	if comments != "" {
+		// A ledger as GitHub stores it: the comments of one issue, from a
+		// snapshot taken with `unchanged snapshot` (the check stays offline).
+		if issue == 0 || len(files) != 0 || opt.Exported {
+			return nil, fmt.Errorf(usage)
+		}
+		data, err := os.ReadFile(comments)
+		if err != nil {
+			return nil, err
+		}
+		var snap unchanged.Snapshot
+		if err := json.Unmarshal(data, &snap); err != nil {
+			return nil, fmt.Errorf("parse %s: %w", comments, err)
+		}
+		var list []unchanged.Comment
+		for _, c := range snap.Comments {
+			if c.Issue == issue {
+				list = append(list, c)
+			}
+		}
+		// Comment IDs grow with time, so their order is the posting order.
+		sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
+		var lc []ledger.Comment
+		for _, c := range list {
+			lc = append(lc, ledger.Comment{ID: c.ID, Body: c.Body})
+		}
+		fmt.Printf("%d comments read on issue %d\n", len(lc), issue)
+		return ledger.CheckComments(lc, ledger.Options{AllowExternalCites: opt.AllowExternalCites}), nil
+	}
+	if len(files) != 1 || issue != 0 {
+		return nil, fmt.Errorf(usage)
 	}
 	data, err := os.ReadFile(files[0])
 	if err != nil {

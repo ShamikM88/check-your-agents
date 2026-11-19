@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -59,25 +60,33 @@ var (
 	// candidateHeadingRe recognises a heading shaped like an entry whose TYPE
 	// is not one of the seven, so Check can report it instead of silently
 	// skipping it. The protocol's template placeholder line
-	// ("### TYPE · <task ID> · <actor>") carries "<" markers and is excluded.
+	// ("### TYPE · <task ID> · <actor>"), whose TYPE is the word TYPE, is
+	// excluded.
 	candidateHeadingRe = regexp.MustCompile(`^### ([A-Z][A-Za-z0-9_-]{1,30}) · (.+) · (.+)$`)
-	anyHeading = regexp.MustCompile(`^#{1,6} `)
+	anyHeading         = regexp.MustCompile(`^#{1,6} `)
+	// nearHeadingRe matches a heading that names an entry type first and is
+	// laid out like an entry heading, but not in the template's form: two or
+	// four hashes, or hyphens in place of the middle dots. Such an entry is
+	// not parsed, so it is reported (E1) instead of being skipped.
+	nearHeadingRe = regexp.MustCompile(`^ {0,3}#{1,6}[ \t]*(CLAIM|RELEASE|STATUS|OUTCOME|CHECK|CORRECTION|DECISION)\b(.*)$`)
+	nearRestRe    = regexp.MustCompile(`^\s*[·\-–—|:]\s*\S.*\s[·\-–—|:]\s*\S`)
+	personRe      = regexp.MustCompile(`\*\*Person:\*\*\s*([^,*]*)`)
 	// commitIDRe matches a value that starts with a commit ID: 7 to 40
 	// hexadecimal characters, followed by the end of the value or anything
 	// that is not a further hexadecimal character or letter or digit. The ID
 	// may be wrapped in one pair of backticks, so a commit ID written as code
 	// passes; an unclosed backtick does not.
-	commitIDRe = regexp.MustCompile("^(?:`[0-9a-fA-F]{7,40}`|[0-9a-fA-F]{7,40})(?:[^0-9A-Za-z]|$)")
-	fieldRe    = regexp.MustCompile(`^- \*\*([^*]+):\*\* ?(.*)$`)
-	entryIDRe  = regexp.MustCompile(`[A-Z]{2}-[0-9]{8}T[0-9]{6}Z`)
-	entryIDFullRe = regexp.MustCompile(`^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$`)
-	taskIDRe   = regexp.MustCompile(`^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|ledger:[a-z0-9-]+)$`)
-	numRe      = regexp.MustCompile(`^(\d+)\. (.*)$`)
-	levelRe    = regexp.MustCompile(`^\s+- \*\*Level:\*\* ?(.*)$`)
-	evidenceRe = regexp.MustCompile(`^\s+- \*\*Evidence:\*\* ?(.*)$`)
-	assertionsRe = regexp.MustCompile(`^\*\*Assertions\*\*`)
+	commitIDRe      = regexp.MustCompile("^(?:`[0-9a-fA-F]{7,40}`|[0-9a-fA-F]{7,40})(?:[^0-9A-Za-z]|$)")
+	fieldRe         = regexp.MustCompile(`^- \*\*([^*]+):\*\* ?(.*)$`)
+	entryIDRe       = regexp.MustCompile(`[A-Z]{2}-[0-9]{8}T[0-9]{6}Z`)
+	entryIDFullRe   = regexp.MustCompile(`^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$`)
+	taskIDRe        = regexp.MustCompile(`^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|ledger:[a-z0-9-]+)$`)
+	numRe           = regexp.MustCompile(`^(\d+)\. (.*)$`)
+	levelRe         = regexp.MustCompile(`^\s+- \*\*Level:\*\* ?(.*)$`)
+	evidenceRe      = regexp.MustCompile(`^\s+- \*\*Evidence:\*\* ?(.*)$`)
+	assertionsRe    = regexp.MustCompile(`^\*\*Assertions\*\*`)
 	openDecisionsRe = regexp.MustCompile(`^\*\*Open decisions\*\*`)
-	fenceRe    = regexp.MustCompile("^(```|~~~)")
+	fenceRe         = regexp.MustCompile("^(```|~~~)")
 )
 
 // knownLabels are the field labels of the entry template. A "- **Label:**"
@@ -161,34 +170,36 @@ func entryEnd(lines []string, i int) int {
 	return len(lines)
 }
 
-// Parse returns every entry found in md, in file order.
+// Parse returns every entry found in md, in file order. Inside a fenced
+// block, an entry ends at the closing fence or at the next entry heading,
+// so a block that holds several entries yields every one of them.
 func Parse(md string) []Entry {
 	lines := strings.Split(md, "\n")
 	var entries []Entry
 	inFence := false
-	var i int
-	for i = 0; i < len(lines); i++ {
-		if fenceRe.MatchString(lines[i]) {
-			inFence = !inFence
-			continue
-		}
-		m := headingRe.FindStringSubmatch(lines[i])
-		if m == nil {
-			// A heading shaped like an entry with an unknown TYPE is parsed
-			// too, so Check can report the unknown type (E1). The template
-			// placeholder line carries "<" markers and is not an entry.
-			if c := candidateHeadingRe.FindStringSubmatch(lines[i]); c != nil && !strings.Contains(lines[i], "<") {
-				m = c
-			} else {
+	var fch byte
+	var fn int
+	for i := 0; i < len(lines); i++ {
+		if inFence {
+			if fenceCloses(lines[i], fch, fn) {
+				inFence = false
 				continue
 			}
+		} else if c, k, ok := fenceOpen(lines[i]); ok {
+			inFence, fch, fn = true, c, k
+			continue
+		}
+		// A heading shaped like an entry with an unknown TYPE is parsed too,
+		// so Check can report the unknown type (E1). The template
+		// placeholder line, whose TYPE is the word TYPE, is not an entry.
+		if !isEntryHeading(lines[i]) {
+			continue
 		}
 		start := i
 		end := len(lines)
 		if inFence {
-			// The entry ends at the closing fence line.
 			for j := i + 1; j < len(lines); j++ {
-				if fenceRe.MatchString(lines[j]) {
+				if fenceCloses(lines[j], fch, fn) || isEntryHeading(lines[j]) {
 					end = j
 					break
 				}
@@ -201,12 +212,108 @@ func Parse(md string) []Entry {
 			end = entryEnd(lines, i)
 		}
 		entries = append(entries, parseEntry(lines[start:end], start+1))
-		i = end - 1
-		if end <= i {
-			i = start // defensive: never rewind before the heading
+		if end > i+1 {
+			i = end - 1
 		}
 	}
 	return entries
+}
+
+// isEntryHeading reports whether line starts an entry: the template's
+// heading, or one of its shape with an unknown TYPE (reported as E1).
+func isEntryHeading(line string) bool {
+	if headingRe.MatchString(line) {
+		return true
+	}
+	return candidateHeadingRe.MatchString(line) && !isTemplateLine(line)
+}
+
+// IsHeading reports whether line is an entry heading in the template's form:
+// `### TYPE · task ID · actor` with one of the seven types.
+func IsHeading(line string) bool {
+	return headingRe.MatchString(line)
+}
+
+// TopLevelHeadings counts the entry headings in md that are outside any
+// fenced block: the entries a comment posts, not the ones it quotes.
+func TopLevelHeadings(md string) int {
+	n := 0
+	inFence := false
+	var fch byte
+	var fn int
+	for _, line := range strings.Split(md, "\n") {
+		if inFence {
+			if fenceCloses(line, fch, fn) {
+				inFence = false
+			}
+			continue
+		}
+		if c, k, ok := fenceOpen(line); ok {
+			inFence, fch, fn = true, c, k
+			continue
+		}
+		if isEntryHeading(line) {
+			n++
+		}
+	}
+	return n
+}
+
+// quotedLines marks the lines of every closed fenced block that holds no
+// entry heading, fence lines included. Those lines quote text; any other
+// fenced block, and a fence that never closes, quotes nothing.
+func quotedLines(lines []string) []bool {
+	quoted := make([]bool, len(lines))
+	for i := 0; i < len(lines); i++ {
+		ch, n, ok := fenceOpen(lines[i])
+		if !ok {
+			continue
+		}
+		end := -1
+		holdsEntry := false
+		for j := i + 1; j < len(lines); j++ {
+			if fenceCloses(lines[j], ch, n) {
+				end = j
+				break
+			}
+			if headingRe.MatchString(lines[j]) {
+				holdsEntry = true
+			}
+		}
+		if end < 0 {
+			return quoted
+		}
+		if !holdsEntry {
+			for j := i; j <= end; j++ {
+				quoted[j] = true
+			}
+		}
+		i = end
+	}
+	return quoted
+}
+
+// UnclosedFence returns the line that would close a fenced block md leaves
+// open at its end, or "" when every fence in md is closed.
+func UnclosedFence(md string) string {
+	inFence := false
+	var fch byte
+	var fn int
+	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
+		if inFence {
+			if fenceCloses(line, fch, fn) {
+				inFence = false
+			}
+			continue
+		}
+		if c, k, ok := fenceOpen(line); ok {
+			inFence, fch, fn = true, c, k
+		}
+	}
+	if !inFence {
+		return ""
+	}
+	return strings.Repeat(string(fch), fn)
 }
 
 func parseEntry(lines []string, lineNo int) Entry {
@@ -220,7 +327,41 @@ func parseEntry(lines []string, lineNo int) Entry {
 
 	inAssertions := false
 	var current *Assertion
+	itemCol := 0 // the content column of the current assertion's list item
+	// A fenced block inside an entry quotes text: a field or a Level line
+	// written in it is not the entry's own (PX44-9).
+	inFence := false
+	var fch byte
+	var fn int
+	fenceOff := 0 // the column a fence inside an assertion's item is read from
 	for _, line := range lines[1:] {
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		if inFence {
+			closer := line
+			if fenceOff > 0 && indent >= fenceOff {
+				closer = line[fenceOff:]
+			}
+			if fenceCloses(closer, fch, fn) {
+				inFence = false
+			}
+			continue
+		}
+		// A fence inside an assertion's item is indented from the item's
+		// text, so it is read from that column (PX46-17).
+		off := 0
+		if current != nil && indent >= itemCol {
+			off = itemCol
+		}
+		if c, k, ok := fenceOpen(line[off:]); ok {
+			inFence, fch, fn, fenceOff = true, c, k, off
+			// A fence that starts left of the assertion's text is outside
+			// its list item and ends it (PX46-16); one indented to the text
+			// is inside the item.
+			if current != nil && indent < itemCol {
+				current = nil
+			}
+			continue
+		}
 		if fm := fieldRe.FindStringSubmatch(line); fm != nil && !inAssertions {
 			label := strings.TrimSpace(fm[1])
 			if knownLabels[label] {
@@ -248,13 +389,21 @@ func parseEntry(lines []string, lineNo int) Entry {
 			fmt.Sscanf(nm[1], "%d", &n)
 			e.Assertions = append(e.Assertions, Assertion{N: n, Text: strings.TrimSpace(nm[2])})
 			current = &e.Assertions[len(e.Assertions)-1]
+			// The column of the text after "N." and its spaces, every space
+			// counted (PX46-17); five or more start indented code, so the
+			// text then starts one space after the marker.
+			spaces := 1 + len(nm[2]) - len(strings.TrimLeft(nm[2], " "))
+			if spaces > 4 {
+				spaces = 1
+			}
+			itemCol = len(nm[1]) + 1 + spaces
 			continue
 		}
 		if current == nil {
 			continue
 		}
 		if lm := levelRe.FindStringSubmatch(line); lm != nil {
-			current.Level = strings.TrimSpace(lm[1])
+			current.Level = strings.ToLower(strings.TrimSpace(lm[1]))
 			continue
 		}
 		if em := evidenceRe.FindStringSubmatch(line); em != nil {
@@ -452,11 +601,19 @@ func Check(md string, opt Options) []string {
 	var problems []string
 	entries := Parse(md)
 	ids := map[string]bool{}
+	byID := map[string]Entry{}
+	firstLine := map[string]int{}
 	for _, e := range entries {
 		if v, ok := e.Fields["Entry ID"]; ok {
 			ids[v] = true
+			if _, seen := byID[v]; !seen {
+				byID[v] = e
+				firstLine[v] = e.Line
+			}
 		}
 	}
+
+	problems = append(problems, NearMisses(md)...)
 
 	for _, e := range entries {
 		at := func(format string, args ...any) {
@@ -470,9 +627,16 @@ func Check(md string, opt Options) []string {
 			}
 		}
 
-		// E2: entry-ID form.
+		// E2: entry-ID form, a time that exists, and one entry per ID.
 		if v, ok := e.Fields["Entry ID"]; ok && !entryIDFullRe.MatchString(v) {
 			at("E2: entry ID %q does not match ^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$", v)
+		} else if ok {
+			if _, err := time.Parse("20060102T150405", v[3:18]); err != nil {
+				at("E2: entry ID %q is not a real date and time", v)
+			}
+			if firstLine[v] != e.Line {
+				at("E2: entry ID %s is used by more than one entry (first at line %d)", v, firstLine[v])
+			}
 		}
 
 		// E3: task-ID form.
@@ -534,6 +698,14 @@ func Check(md string, opt Options) []string {
 			} else if !enumValue(e.Fields["Decision"], decisionValues, []string{"Person", "Posted by", "Reason"}) {
 				at("E6: Decision %q is not one of the six values followed only by its Person, Posted by and Reason fields", e.Fields["Decision"])
 			}
+			// Only a person decides, so a DECISION names the person.
+			person := strings.TrimSpace(e.Fields["Person"])
+			if m := personRe.FindStringSubmatch(e.Fields["Decision"]); person == "" && m != nil {
+				person = strings.TrimSpace(m[1])
+			}
+			if person == "" {
+				at("E6: a DECISION requires Person: only a person decides, and the entry names them")
+			}
 		}
 		if e.Type == "CHECK" {
 			if _, ok := e.Fields["Method"]; !ok {
@@ -557,6 +729,52 @@ func Check(md string, opt Options) []string {
 			}
 		}
 
+		// E7: an author cannot check its own assertion. A CHECK whose actor
+		// is the actor of an OUTCOME or STATUS it cites is that author.
+		if e.Type == "CHECK" {
+			for _, tok := range splitIDs(e.Fields["Cites"]) {
+				if c, ok := byID[tok]; ok && (c.Type == "OUTCOME" || c.Type == "STATUS") &&
+					strings.EqualFold(strings.TrimSpace(c.Actor), strings.TrimSpace(e.Actor)) {
+					at("E7: a CHECK of %s by its own author: an author cannot mark its own assertion as checked", tok)
+				}
+			}
+		}
+
+		// E9: an entry never cites itself.
+		if self := strings.TrimSpace(e.Fields["Entry ID"]); self != "" {
+			for _, tok := range splitIDs(e.Fields["Cites"]) {
+				if tok == self {
+					at("E9: entry %s cites itself", self)
+				}
+			}
+		}
+
+		// E9: a Supersedes names an earlier entry in the same file. With
+		// external citations allowed, it may name one outside the file, but
+		// it is still a well-formed entry ID, and never this entry or a
+		// later one.
+		self := strings.TrimSpace(e.Fields["Entry ID"])
+		// A value of separators only (`,;`), with any white space between
+		// them, a non-breaking space included, names no entry at all
+		// (PX46-13).
+		for _, f := range []string{"Cites", "Supersedes"} {
+			if v, ok := e.Fields[f]; ok && v != "" && strings.TrimFunc(v, func(r rune) bool { return unicode.IsSpace(r) || r == ',' || r == ';' }) == "" {
+				at("E9: %s holds no entry ID, only separators", f)
+			}
+		}
+		for _, tok := range splitIDs(e.Fields["Supersedes"]) {
+			switch {
+			case !entryIDFullRe.MatchString(tok):
+				at("E9: %q in Supersedes is not a well-formed entry ID", tok)
+			case tok == self:
+				at("E9: Supersedes names %s, the entry itself", self)
+			case ids[tok] && firstLine[tok] > e.Line:
+				at("E9: Supersedes names %s, which comes after this entry", tok)
+			case !ids[tok] && !opt.AllowExternalCites:
+				at("E9: Supersedes names %s, which is not in this file", tok)
+			}
+		}
+
 		// E8: exported copies carry Source URI and Time, non-empty.
 		if opt.Exported {
 			for _, f := range []string{"Source URI", "Time"} {
@@ -568,24 +786,36 @@ func Check(md string, opt Options) []string {
 
 		// E9: every Cites token is a well-formed entry ID that exists in the
 		// file. A Cites value with no well-formed entry ID at all (prose,
-		// say) is reported, not silently passed.
-		if !opt.AllowExternalCites {
-			if cites, ok := e.Fields["Cites"]; ok {
-				for _, tok := range strings.FieldsFunc(cites, func(r rune) bool { return r == ',' || r == ';' }) {
-					tok = strings.TrimSpace(tok)
-					if tok == "" {
-						continue
-					}
-					if !entryIDFullRe.MatchString(tok) {
-						at("E9: %q in Cites is not a well-formed entry ID", tok)
-						continue
-					}
-					if !ids[tok] {
-						at("E9: cited entry ID %s is not in this file", tok)
-					}
+		// say) is reported, not silently passed. With external citations
+		// allowed, a cited entry may be outside the file, but the form is
+		// still checked.
+		if cites, ok := e.Fields["Cites"]; ok {
+			for _, tok := range strings.FieldsFunc(cites, func(r rune) bool { return r == ',' || r == ';' }) {
+				tok = strings.TrimSpace(tok)
+				if tok == "" {
+					continue
+				}
+				if !entryIDFullRe.MatchString(tok) {
+					at("E9: %q in Cites is not a well-formed entry ID", tok)
+					continue
+				}
+				if !ids[tok] && !opt.AllowExternalCites {
+					at("E9: cited entry ID %s is not in this file", tok)
 				}
 			}
 		}
 	}
 	return problems
+}
+
+// splitIDs splits a Cites or Supersedes value into its comma- or
+// semicolon-separated tokens, trimmed, with empty ones left out.
+func splitIDs(v string) []string {
+	var out []string
+	for _, tok := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ';' }) {
+		if tok = strings.TrimSpace(tok); tok != "" {
+			out = append(out, tok)
+		}
+	}
+	return out
 }
