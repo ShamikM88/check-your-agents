@@ -273,7 +273,8 @@ func readHeadings(md string) ([]heading, map[string]bool) {
 	var f fence
 	var para []string // the lines of the paragraph being read
 	paraStart := 0
-	paraInContainer := false // whether the paragraph being read is in a block quote or list item
+	paraKind := "plain" // the container of the paragraph being read
+	listCol := 0        // the content column of the open list item, or 0
 	for i, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
 		if f.step(line) {
 			para = nil
@@ -291,12 +292,27 @@ func readHeadings(md string) ([]heading, map[string]bool) {
 			continue
 		}
 		content, padded := stripContainer(line)
-		inContainer := content != line
 		if padded {
 			// A list marker followed by five or more spaces: indented code.
 			para = nil
 			continue
 		}
+		// The container a line belongs to (PX44-8): a block quote of some
+		// depth, a list item (a marker line starts a new one), a list item's
+		// continuation (indented to its content), or none.
+		kind, newItem := "plain", false
+		if prefix := line[:len(line)-len(content)]; prefix != "" {
+			if listMarkerRe.MatchString(prefix) {
+				kind, newItem, listCol = fmt.Sprintf("list:%d", len(prefix)), true, len(prefix)
+			} else {
+				kind = fmt.Sprintf("quote:%d", strings.Count(prefix, ">"))
+			}
+		} else if listCol > 0 && len(line)-len(strings.TrimLeft(line, " ")) >= listCol {
+			kind, content = fmt.Sprintf("list:%d", listCol), line[listCol:]
+		} else {
+			listCol = 0
+		}
+		inContainer := kind != "plain"
 		if m := headingRe.FindStringSubmatch(content); m != nil {
 			t := strings.TrimLeft(content, " ")
 			hs = append(hs, heading{anchorOf(m[1]), len(t) - len(strings.TrimLeft(t, "#")), i, i + 1})
@@ -306,12 +322,14 @@ func readHeadings(md string) ([]heading, map[string]bool) {
 		// Inside a block quote or list item, a paragraph and its setext
 		// underline are both prefixed; such a paragraph is read on its own,
 		// never joined to a plain one (PX44-6).
-		if inContainer != paraInContainer {
+		// A paragraph and its underline must be in the same container, and a
+		// new list item starts a new paragraph.
+		if kind != paraKind || newItem {
 			para = nil
 		}
-		paraInContainer = inContainer
+		paraKind = kind
 		if inContainer {
-			if m := setextRe.FindStringSubmatch(content); m != nil && len(para) > 0 {
+			if m := setextRe.FindStringSubmatch(content); m != nil && len(para) > 0 && !newItem {
 				level := 2
 				if m[1][0] == '=' {
 					level = 1
@@ -534,3 +552,6 @@ func Section(md, frag string) (string, bool) {
 	}
 	return "", false
 }
+
+// listMarkerRe finds a list marker in a container prefix.
+var listMarkerRe = regexp.MustCompile(`(?:^|[ >])(?:[-*+]|[0-9]{1,9}[.)])[ ]`)
