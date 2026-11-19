@@ -45,3 +45,26 @@ func TestSection_EveryHeadingForm(t *testing.T) {
 		}
 	}
 }
+
+// PX44-6: a setext heading inside a block quote names a section.
+func TestSection_SetextInABlockQuote(t *testing.T) {
+	md := "# R\n\n> Evidence\n> --------\n>\n> the body\n\n## Next\n"
+	if got, ok := Section(md, "evidence"); !ok || !strings.Contains(got, "the body") {
+		t.Fatalf("expected the quoted setext heading's section, got %q, %v", got, ok)
+	}
+	if !hasAnchor(md, "evidence") {
+		t.Fatal("hasAnchor must accept it too")
+	}
+}
+
+// PX44-5: an explicit HTML anchor is a link target, not a section: Section
+// reads headings only, and the docs say so.
+func TestSection_ExplicitAnchorIsNotASection(t *testing.T) {
+	md := "# R\n\n<a id=\"run\"></a>\n\n## Evidence\n\nbody\n"
+	if !hasAnchor(md, "run") {
+		t.Fatal("test setup: hasAnchor must accept the explicit anchor")
+	}
+	if _, ok := Section(md, "run"); ok {
+		t.Error("an explicit anchor must not name a section")
+	}
+}
