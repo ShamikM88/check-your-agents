@@ -605,8 +605,8 @@ type modelToken struct {
 
 func (t modelToken) word() bool { return t.kind == 1 }
 
-// modelTokens splits a model name at spaces, dots and dashes (any Unicode
-// space or dash), and between
+// modelTokens splits a model name at spaces, dots and dashes (a tab, a dot,
+// or any character in the Unicode category Zs or Pd), and between
 // runs of letters and of digits. Any other character is a token of its own,
 // so it must match as written (CG52-2, PX52-4).
 func modelTokens(s string) []modelToken {
@@ -623,9 +623,10 @@ func modelTokens(s string) []modelToken {
 		k := 3
 		switch {
 		case r == '\t' || r == '.' || unicode.Is(unicode.Zs, r) || unicode.Is(unicode.Pd, r):
-			// Any Unicode space or dash, a non-breaking one included
-			// (PX52-10); not a format character such as a zero-width
-			// space.
+			// Unicode categories Zs and Pd, a non-breaking space or
+			// hyphen included (PX52-10); not a format character such as
+			// a zero-width space, nor a minus sign or a line separator
+			// (PX52-14, a documented limit).
 			flush()
 			kind, apart = 0, true
 			continue
