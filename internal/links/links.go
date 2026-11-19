@@ -29,6 +29,10 @@ var (
 	mdLinkRe   = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
 	// htmlAnchorRe finds <a name="x"> and <a id="x">, which GitHub honours.
 	htmlAnchorRe = regexp.MustCompile(`<a\s+(?:[^>]*?\s)?(?:name|id)\s*=\s*"([^"]+)"`)
+	// anchorTagRe finds an <a> tag on one line, and anchorAttrRe each
+	// name="x" and id="x" in it, so a tag with both gives both (PX48-18).
+	anchorTagRe  = regexp.MustCompile(`<a\s[^>]*(?:>|$)`)
+	anchorAttrRe = regexp.MustCompile(`\s(?:name|id)\s*=\s*"([^"]+)"`)
 	// htmlTagRe finds an inline HTML tag in heading text.
 	htmlTagRe = regexp.MustCompile(`</?[A-Za-z][^>]*>`)
 	// emphasisRe matches _text_ and __text__ used as emphasis: the underscores
@@ -164,26 +168,58 @@ func stripCodeSpans(line string) string {
 	return b.String()
 }
 
-// commentOpenAfter reports whether an HTML comment is open at the end of
-// line, given whether one was open at its start. Outside a comment, `<!--`
-// in a code span opens nothing.
-func commentOpenAfter(line string, in bool) bool {
-	for {
+// uncommented returns line without what HTML comments hold, given whether a
+// comment is open at its start, and whether one is open at its end. It reads
+// the line once, in source order (PX44-12): inside a comment only `-->`
+// counts, so a backtick there pairs with nothing; outside one, a code span
+// (a backtick run closed later on the line by a run of the same length) is
+// kept as written, and `<!--` in it opens nothing.
+func uncommented(line string, in bool) (string, bool) {
+	var b strings.Builder
+	for i := 0; i < len(line); {
 		if in {
-			k := strings.Index(line, "-->")
+			k := strings.Index(line[i:], "-->")
 			if k < 0 {
-				return true
+				return b.String(), true
 			}
-			line, in = line[k+3:], false
+			i, in = i+k+3, false
 			continue
 		}
-		t := stripCodeSpans(line)
-		k := strings.Index(t, "<!--")
-		if k < 0 {
-			return false
+		switch {
+		case line[i] == '`':
+			n := 0
+			for i+n < len(line) && line[i+n] == '`' {
+				n++
+			}
+			end := -1
+			for j := i + n; j < len(line); {
+				if line[j] != '`' {
+					j++
+					continue
+				}
+				m := 0
+				for j+m < len(line) && line[j+m] == '`' {
+					m++
+				}
+				if m == n {
+					end = j + m
+					break
+				}
+				j += m
+			}
+			if end < 0 {
+				end = i + n
+			}
+			b.WriteString(line[i:end])
+			i = end
+		case strings.HasPrefix(line[i:], "<!--"):
+			i, in = i+4, true
+		default:
+			b.WriteByte(line[i])
+			i++
 		}
-		line, in = t[k+4:], true
 	}
+	return b.String(), in
 }
 
 // slug turns heading text into a GitHub anchor: markup removed, lower case,
@@ -298,12 +334,25 @@ func readHeadings(md string) ([]heading, map[string]bool) {
 	paraKind := "plain" // the container of the paragraph being read
 	listCol := 0        // the content column of the open list item, or 0
 	inComment := false
+	// addAnchors records the explicit anchors in what a reader sees of a
+	// line: not inside a code span. Every name and id of a tag counts
+	// (PX48-18).
+	addAnchors := func(visible string) {
+		for _, tag := range anchorTagRe.FindAllString(stripCodeSpans(visible), -1) {
+			for _, m := range anchorAttrRe.FindAllStringSubmatch(tag, -1) {
+				explicit[strings.ToLower(m[1])] = true
+			}
+		}
+	}
 	for i, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
 		// Inside an HTML comment nothing is a heading or an anchor, and a
 		// fence line is not a fence, until the comment ends (CG48-4,
-		// PX48-16).
+		// PX48-16). The line that ends it is HTML, but an anchor after the
+		// end is read (PX44-12).
 		if inComment {
-			inComment = commentOpenAfter(line, true)
+			var rest string
+			rest, inComment = uncommented(line, true)
+			addAnchors(rest)
 			para = nil
 			continue
 		}
@@ -311,34 +360,35 @@ func readHeadings(md string) ([]heading, map[string]bool) {
 			para = nil
 			continue
 		}
-		// An explicit anchor counts only as HTML: not inside an inline code
-		// span, not in an indented code block, and not in a comment.
-		if !strings.HasPrefix(line, "    ") && !strings.HasPrefix(line, "\t") {
-			visible := htmlCommentRe.ReplaceAllString(stripCodeSpans(line), "")
-			if k := strings.Index(visible, "<!--"); k >= 0 {
-				visible = visible[:k]
-			}
-			for _, m := range htmlAnchorRe.FindAllStringSubmatch(visible, -1) {
-				explicit[strings.ToLower(m[1])] = true
-			}
-		}
-		// A comment opened on this line hides the lines after it; a line
-		// that starts with one is HTML, not a heading or a paragraph.
-		inComment = commentOpenAfter(line, false)
-		if c, _ := stripContainer(line); strings.HasPrefix(strings.TrimLeft(c, " "), "<!--") {
-			para = nil
-			continue
-		}
 		if strings.TrimSpace(line) == "" {
 			para = nil
 			continue
 		}
+		// Indented code, outside a paragraph, is code: it holds no heading,
+		// no anchor and no comment opener (PX44-10, PX44-11). Four spaces
+		// count from the container's content start.
 		content, padded := stripContainer(line)
-		if padded {
-			// A list marker followed by five or more spaces: indented code.
+		if content == line && listCol > 0 && len(line)-len(strings.TrimLeft(line, " ")) >= listCol {
+			content = line[listCol:]
+		}
+		if padded || (len(para) == 0 && (strings.HasPrefix(content, "    ") || strings.HasPrefix(content, "\t"))) {
+			// A list marker followed by five or more spaces starts
+			// indented code too.
 			para = nil
 			continue
 		}
+		// What a reader sees of the line: comments removed, read in source
+		// order with code spans (PX44-12). A comment opened here hides the
+		// lines after it; a line that starts with one is HTML, not a
+		// heading or a paragraph. A comment inside a heading is not part of
+		// its name (PX44-13, CG44-2).
+		line, inComment = uncommented(line, false)
+		addAnchors(line)
+		if strings.HasPrefix(strings.TrimLeft(content, " "), "<!--") {
+			para = nil
+			continue
+		}
+		content, _ = stripContainer(line)
 		// The container a line belongs to (PX44-8): a block quote of some
 		// depth, a list item (a marker line starts a new one), a list item's
 		// continuation (indented to its content), or none.
