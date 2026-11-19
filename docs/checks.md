@@ -43,7 +43,9 @@ go run ./cmd/cya-check guide [--write]                         # docs/compatibil
 ```
 
 `all` runs the repository's own checks: entries on `docs/protocol.md` (the
-examples in the protocol double as a conformance ledger), frozen, skills
+examples in the protocol double as a conformance ledger), on
+`docs/reference-ledger.md` with `--exported`, and on each `skills/*/SKILL.md`
+that shows worked examples with `--allow-external-cites`; frozen, skills
 (skipped with a pass when `skills/` is absent), skilldocs (skipped likewise),
 words, results (skipped with a pass when there is no `results/*.json`), guide (skipped likewise), release, links and scan. The scan
 reads `git ls-files` (excluding only `testdata/scan/`, the scan's own fixtures,
@@ -299,7 +301,10 @@ every fixture under `testdata/skillfmt/valid/` passes both validators.
 ## Check 5: paste-in word count (`words`)
 
 Counts the words of the paste-in block: the first fenced code block in
-`docs/paste-in-block.md`, counted as whitespace-separated tokens. The count
+`docs/paste-in-block.md`, counted as whitespace-separated tokens. The block
+ends only at a fence of the same character, at least as long as the one that
+opened it, so a four-backtick block can hold a three-backtick fence whose
+words still count. The count
 must be under 300. If the file does not exist yet (before issue #6 lands),
 the check reports "skipped: file absent" and passes.
 
@@ -362,6 +367,15 @@ request 57 alone: `#57` also matches `#570`.
 ### Links
 
 Every relative link in `README.md`, `docs/**` and `skills/**` must resolve
+(an inline link `[text](target)`, a reference-style definition
+`[label]: target`, also inside a block quote or list item, or an HTML link
+`<a href="target">`, whose tag may run over several lines until a blank line
+and ends at the first `>` outside a quoted attribute, with its `href` read as
+an attribute of its own, never from inside another attribute's value; a
+footnote, `[^1]: text`, is not a link, a definition in indented code is not
+one, and nothing inside an HTML comment, even one over several lines, is a
+link: a fence line inside a comment does not open a fence). Each link is reported on its own line; a tag that
+runs over lines is reported on the line where it began.
 to a file inside the repository: a link whose target escapes the repository
 root (such as `../../outside`) is reported even when the outside file exists
 on the machine running the check, and so is a link through a symlink inside
@@ -746,6 +760,54 @@ or the next labelled item; a label with text after it ends at a blank line
 
 Whether the skill followed the instruction, or changed anything on GitHub, is
 graded by the `canary` and `repostate` checks. Problems are sorted.
+
+## Markdown the checks read (a 0.1 limit)
+
+The checks read Markdown with rules written for this repository, not with a
+full CommonMark or GitHub Flavored Markdown parser. They handle the forms this
+repository's pages use, and the review rounds of the pre-release audit (#40)
+tested many edge cases against them, but a page written in other ways can
+still be read differently from how GitHub shows it. Replacing these rules with
+one parser library is planned after 0.1 (#50). Until then, write pages in the
+forms below; anything else is not promised.
+
+- **Headings:** ATX headings (`#` to `######`, indented up to three spaces)
+  and setext headings (a paragraph underlined with `=` or `-`), also in a
+  block quote or a list item. Inline emphasis or code in a heading is read as
+  its text; a comment in a heading is not. Headings inside HTML comments are
+  not read; other HTML blocks are read as plain text, so a heading line inside
+  a `<div>` is still read as a heading. One exception: `frozen` also counts a
+  line that starts `## Appendix A` or `## Appendix B` as a copy inside a
+  comment, because it reads the appendix between those lines; the copy it
+  reads must be the visible heading.
+- **Fenced code:** three or more backticks or tildes, indented up to three
+  spaces, closed by the same character at least as long, also indented up to
+  three spaces. A fence inside a block quote or list item is read where a
+  check says so (`frozen`, `links`). Indented code (four spaces from the
+  margin or from a container's content) is recognised for headings, anchors,
+  comments and reference definitions: it holds none of them.
+- **HTML:** comments (`<!--` to `-->`, over several lines too) hide what they
+  hold; `<a>` tags are read for `href` across lines, with a quoted or unquoted
+  value, and for every `name` and `id` (link targets) on the tag's own line,
+  with a double-quoted value; a blank line, or an empty block-quote or list
+  line (a bare list marker too), ends a tag still open. What a line shows
+  between a comment's end and another comment's start, or after a comment's
+  end, is read. Other HTML is read as plain text.
+- **Code spans:** backtick runs closed by a run of the same length, read in
+  source order with comments, so a backtick inside a comment opens no span and
+  `<!--` inside a span opens no comment. `links` reads them a line at a time;
+  `skilldocs` lets a span wrap onto the next line.
+- **Links:** inline links `[text](target)`, reference definitions `[label]:
+  target` on one line (in a block quote or list item too) and HTML links.
+  Footnotes are not links. Autolinks and bare URLs are not checked.
+- **Entries:** an entry heading is exactly `### TYPE · task ID · actor` at the
+  start of a line (a ledger comment's heading may be indented up to three
+  spaces). Fields are `- **Label:** value` lines; a template placeholder is a
+  name in `<` and `>`. A fenced block inside an entry is a quotation: its
+  headings, fields and Levels are not the entry's. A fence that starts left of
+  an assertion's text (every space after its number counted) ends that
+  assertion's list item; one indented to the text is inside it. Entries in a
+  block quote are not read as entries.
 
 ## CI
 

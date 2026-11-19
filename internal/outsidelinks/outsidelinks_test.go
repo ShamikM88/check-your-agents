@@ -80,3 +80,15 @@ func TestOutsideLinks_Retry(t *testing.T) {
 		t.Errorf("expected 3 attempts (1 try + 2 retries), got %d", attempts)
 	}
 }
+
+// The report is sorted by URL, so two runs over the same links give the
+// same file (#40, CL-16: nothing tested the order).
+func TestOutsideLinks_ReportIsSorted(t *testing.T) {
+	report := Report([]Result{
+		{URL: "https://example.org/b", Status: "200", FinalURL: "https://example.org/b"},
+		{URL: "https://example.org/a", Status: "200", FinalURL: "https://example.org/a"},
+	}, time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC))
+	if a, b := strings.Index(report, "/a |"), strings.Index(report, "/b |"); a < 0 || b < 0 || a > b {
+		t.Fatalf("expected /a before /b, got:\n%s", report)
+	}
+}

@@ -22,10 +22,23 @@ func CheckFile(path string) (string, bool) {
 		return fmt.Sprintf("words: %v", err), false
 	}
 	lines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
-	start := -1
+	// The block opens with three or more backticks or tildes, and closes
+	// only at a line of the same character, at least as long, with nothing
+	// after it: a four-backtick block can hold a three-backtick fence.
+	run := func(line string) (byte, int) {
+		if line == "" || (line[0] != '`' && line[0] != '~') {
+			return 0, 0
+		}
+		n := 0
+		for n < len(line) && line[n] == line[0] {
+			n++
+		}
+		return line[0], n
+	}
+	start, ch, width := -1, byte(0), 0
 	for i, line := range lines {
-		if strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~") {
-			start = i + 1
+		if c, n := run(line); n >= 3 {
+			start, ch, width = i+1, c, n
 			break
 		}
 	}
@@ -34,7 +47,7 @@ func CheckFile(path string) (string, bool) {
 	}
 	var block []string
 	for _, line := range lines[start:] {
-		if strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~") {
+		if c, n := run(line); c == ch && n >= width && strings.TrimSpace(line[n:]) == "" {
 			break
 		}
 		block = append(block, line)

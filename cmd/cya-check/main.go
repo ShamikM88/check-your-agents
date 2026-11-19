@@ -18,17 +18,17 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/frozen"
 	"github.com/ShamikM88/check-your-agents/internal/guide"
 	"github.com/ShamikM88/check-your-agents/internal/ledger"
-	"github.com/ShamikM88/check-your-agents/internal/links"
 	"github.com/ShamikM88/check-your-agents/internal/lifecycle"
+	"github.com/ShamikM88/check-your-agents/internal/links"
 	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
 	"github.com/ShamikM88/check-your-agents/internal/release"
 	"github.com/ShamikM88/check-your-agents/internal/repostate"
 	"github.com/ShamikM88/check-your-agents/internal/results"
-	"github.com/ShamikM88/check-your-agents/internal/unchanged"
 	"github.com/ShamikM88/check-your-agents/internal/scan"
 	"github.com/ShamikM88/check-your-agents/internal/skilldocs"
 	"github.com/ShamikM88/check-your-agents/internal/skillfmt"
 	"github.com/ShamikM88/check-your-agents/internal/skillgrade"
+	"github.com/ShamikM88/check-your-agents/internal/unchanged"
 	"github.com/ShamikM88/check-your-agents/internal/words"
 )
 
@@ -125,19 +125,14 @@ subcommands:
 func runAll() ([]string, error) {
 	var problems []string
 
-	// 1. Entries: the examples in docs/protocol.md are part of the input.
-	proto, err := os.ReadFile("docs/protocol.md")
-	if err != nil {
-		return nil, fmt.Errorf("reading docs/protocol.md: %w", err)
-	}
-	if p := entry.Check(string(proto), entry.Options{}); len(p) > 0 {
-		fmt.Println("== entries (docs/protocol.md) ==")
-		for _, x := range p {
-			fmt.Println(x)
-		}
-		problems = append(problems, p...)
+	// 1. Entries: every committed file that holds entries. The examples in
+	// docs/protocol.md double as a conformance ledger; the reference ledger
+	// is an exported copy, so it carries Source URI and Time; a skill's
+	// worked examples cite entries the page does not show.
+	if p, err := checkEntryFiles(entryRoot); err != nil {
+		return nil, err
 	} else {
-		fmt.Println("== entries: OK (docs/protocol.md)")
+		problems = append(problems, p...)
 	}
 
 	// 3. Frozen text.
@@ -264,6 +259,57 @@ func runAll() ([]string, error) {
 		}
 	}
 
+	return problems, nil
+}
+
+// entryFile is a committed file that holds entries, with the options its
+// entries are checked with.
+type entryFile struct {
+	path string
+	opt  entry.Options
+}
+
+// entryFiles lists the committed files under root that hold entries:
+// docs/protocol.md, the exported reference ledger, and every skill whose
+// SKILL.md shows worked examples. A file that does not exist is left out,
+// except docs/protocol.md, whose absence is an error when it is read.
+func entryFiles(root string) []entryFile {
+	files := []entryFile{{path: filepath.Join(root, "docs", "protocol.md")}}
+	if _, err := os.Stat(filepath.Join(root, "docs", "reference-ledger.md")); err == nil {
+		files = append(files, entryFile{filepath.Join(root, "docs", "reference-ledger.md"), entry.Options{Exported: true}})
+	}
+	skills, _ := filepath.Glob(filepath.Join(root, "skills", "*", "SKILL.md"))
+	sort.Strings(skills)
+	for _, sk := range skills {
+		data, err := os.ReadFile(sk)
+		if err == nil && len(entry.Parse(strings.ReplaceAll(string(data), "\r\n", "\n"))) > 0 {
+			files = append(files, entryFile{sk, entry.Options{AllowExternalCites: true}})
+		}
+	}
+	return files
+}
+
+// checkEntryFiles runs the entries check over every file entryFiles finds
+// under root, with that file's options, and prints a line per file. Each
+// problem is prefixed with the file's path. `all` runs it on ".".
+func checkEntryFiles(root string) ([]string, error) {
+	var problems []string
+	for _, f := range entryFiles(root) {
+		data, err := os.ReadFile(f.path)
+		if err != nil {
+			return nil, fmt.Errorf("reading %s: %w", f.path, err)
+		}
+		name := filepath.ToSlash(f.path)
+		if p := entry.Check(string(data), f.opt); len(p) > 0 {
+			fmt.Printf("== entries (%s) ==\n", name)
+			for _, x := range p {
+				fmt.Println(name + ": " + x)
+				problems = append(problems, name+": "+x)
+			}
+		} else {
+			fmt.Printf("== entries: OK (%s)\n", name)
+		}
+	}
 	return problems, nil
 }
 
@@ -852,3 +898,7 @@ func runGuide(args []string) ([]string, error) {
 	}
 	return guide.Check(".")
 }
+
+// entryRoot is the tree whose entry files `all` checks: the repository it
+// runs in. Tests point it elsewhere.
+var entryRoot = "."

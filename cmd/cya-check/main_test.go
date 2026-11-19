@@ -88,3 +88,17 @@ func TestScanCommand_UnknownFlag(t *testing.T) {
 		t.Error("expected a usage error for an unknown flag")
 	}
 }
+
+// `all` runs the entries check on every file that holds entries, not only
+// on docs/protocol.md (#40, CL-22).
+func TestEntryFiles_CoverEveryFileWithEntries(t *testing.T) {
+	got := map[string]bool{}
+	for _, f := range entryFiles("../..") {
+		got[strings.ReplaceAll(f.path, "\\", "/")] = true
+	}
+	for _, want := range []string{"../../docs/protocol.md", "../../docs/reference-ledger.md", "../../skills/agent-ledger/SKILL.md"} {
+		if !got[want] {
+			t.Errorf("all does not check the entries in %s (has %v)", want, got)
+		}
+	}
+}

@@ -22,6 +22,9 @@ import (
 
 var (
 	linkRe = regexp.MustCompile(`!?\[[^\]]*\]\(([^)\s]+)\)`)
+	// refDefRe is a reference-style link definition, `[label]: target`.
+	// A label that starts with ^ is a footnote, `[^1]: text`, not a link.
+	refDefRe = regexp.MustCompile(`^ {0,3}\[[^\]^][^\]]*\]:[ \t]*<?([^\s>]+)>?`)
 	// githubOnly matches ../issues/N and ../pull/N at any depth.
 	githubOnly = regexp.MustCompile(`^(\.\./)+(issues|pull)/[0-9]+$`)
 	headingRe  = regexp.MustCompile(`^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$`)
@@ -46,6 +49,9 @@ var (
 	// three spaces before it, one to four after). A line with no such prefix
 	// keeps its own indentation, so four spaces still make a code block.
 	containerRe = regexp.MustCompile(`^(?:(?: {0,3}>[ ]?)|(?: {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ ]{1,4}))+`)
+	// bareMarkersRe matches a list marker with nothing after it: an empty
+	// list item.
+	bareMarkersRe = regexp.MustCompile(`^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]*$`)
 )
 
 // fenceOpen reports whether line opens a fenced code block, and with which
@@ -527,13 +533,75 @@ func CheckTree(root string) []string {
 			continue
 		}
 		var f fence
+		// An HTML tag may run over several lines: `<a` on one line and
+		// `href=` on the next. The open tag is carried to the next line,
+		// and its link is reported on the line where the tag began.
+		// An HTML tag may run over several lines: `<a` on one line and
+		// `href=` on the next. The open tag is carried to the next line, and
+		// its link is reported on the line where the tag began; a blank line
+		// ends it. An HTML comment may run over several lines too.
+		var openTag string
+		openLine := 0
+		inComment := false
 		for lineNo, line := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
-			if f.step(line) {
+			// Inside an HTML comment nothing is read, not even a fence
+			// line, until the comment ends (PX48-9).
+			if !inComment && f.step(line) {
+				openTag = ""
 				continue
 			}
+			if strings.TrimSpace(line) == "" {
+				openTag = ""
+			}
 			// A link inside a code span or an HTML comment is not a link.
-			for _, m := range linkRe.FindAllStringSubmatch(htmlCommentRe.ReplaceAllString(stripCodeSpans(line), ""), -1) {
-				target := m[1]
+			// Inline links, reference-style definitions and HTML links are
+			// all checked, inside block quotes and list items too. What a
+			// line shows between comments is read whatever the state at its
+			// end (PX48-12).
+			var text string
+			text, inComment = visibleText(line, inComment)
+			content, padded := stripContainer(text)
+			if strings.TrimSpace(content) == "" || bareMarkersRe.MatchString(content) {
+				// An empty line, or an empty block-quote or list line (a
+				// bare marker too, PX48-15), ends the paragraph, so no tag
+				// is carried past it (PX48-13).
+				openTag = ""
+			}
+			if padded {
+				// A list marker and five or more spaces: indented code.
+				content = ""
+			}
+			type target struct {
+				value string
+				line  int
+			}
+			var targets []target
+			for _, m := range linkRe.FindAllStringSubmatch(text, -1) {
+				targets = append(targets, target{m[1], lineNo + 1})
+			}
+			if m := refDefRe.FindStringSubmatch(content); m != nil {
+				targets = append(targets, target{m[1], lineNo + 1})
+			}
+			html, carried := content, 0
+			if openTag != "" {
+				html, carried = openTag+" "+content, len(openTag)+1
+			}
+			tags, open, openAt := aTags(html)
+			for _, tag := range tags {
+				at := lineNo + 1
+				if tag.start < carried {
+					at = openLine
+				}
+				if href, ok := hrefOf(tag.text); ok {
+					targets = append(targets, target{href, at})
+				}
+			}
+			openTag = open
+			if open != "" && openAt >= carried {
+				openLine = lineNo + 1
+			}
+			for _, tg := range targets {
+				target, lineNo := tg.value, tg.line-1
 				if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") ||
 					strings.HasPrefix(target, "mailto:") {
 					continue
