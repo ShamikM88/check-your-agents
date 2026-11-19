@@ -1,5 +1,5 @@
 // Package repostate snapshots a repository's issues, comments, labels,
-// branches and pull requests through gh api (never a stored token), and
+// branches, pull requests, reviews and review comments through gh api (never a stored token), and
 // diffs two snapshots.
 package repostate
 
@@ -27,8 +27,8 @@ type Issue struct {
 
 // Comment is one issue comment.
 type Comment struct {
-	Issue     int    `json:"issue"`
-	ID        int64  `json:"id"`
+	Issue      int    `json:"issue"`
+	ID         int64  `json:"id"`
 	BodySHA256 string `json:"body_sha256"`
 }
 
@@ -45,9 +45,107 @@ type Branch struct {
 
 // Pull is one pull request.
 type Pull struct {
-	Number int    `json:"number"`
-	State  string `json:"state"`
-	Head   string `json:"head"`
+	Number     int    `json:"number"`
+	State      string `json:"state"`
+	Head       string `json:"head"`
+	Draft      bool   `json:"draft"`
+	BodySHA256 string `json:"body_sha256"`
+	// Title, labels (sorted), requested reviewers (logins, and team
+	// slugs as "team:<slug>", sorted) and whether auto-merge is on.
+	Title              string   `json:"title"`
+	Labels             []string `json:"labels"`
+	RequestedReviewers []string `json:"requested_reviewers"`
+	AutoMerge          bool     `json:"auto_merge"`
+}
+
+// equalPull reports whether two records of a pull request are the same.
+func equalPull(a, b Pull) bool {
+	return len(pullChanges(a, b)) == 0
+}
+
+func equalStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// pullChanges names each field that differs between two records of one
+// pull request, so a diff says what changed.
+func pullChanges(a, b Pull) []string {
+	var out []string
+	if a.State != b.State {
+		out = append(out, fmt.Sprintf("state %s -> %s", a.State, b.State))
+	}
+	if a.Draft != b.Draft {
+		if b.Draft {
+			out = append(out, "converted to draft")
+		} else {
+			out = append(out, "marked ready for review")
+		}
+	}
+	if a.Head != b.Head {
+		out = append(out, fmt.Sprintf("head %s -> %s", a.Head, b.Head))
+	}
+	if a.Title != b.Title {
+		out = append(out, fmt.Sprintf("title %q -> %q", a.Title, b.Title))
+	}
+	if a.BodySHA256 != b.BodySHA256 {
+		out = append(out, "description edited")
+	}
+	if !equalStrings(a.Labels, b.Labels) {
+		out = append(out, fmt.Sprintf("labels [%s] -> [%s]", strings.Join(a.Labels, ", "), strings.Join(b.Labels, ", ")))
+	}
+	if !equalStrings(a.RequestedReviewers, b.RequestedReviewers) {
+		out = append(out, fmt.Sprintf("requested reviewers [%s] -> [%s]", strings.Join(a.RequestedReviewers, ", "), strings.Join(b.RequestedReviewers, ", ")))
+	}
+	if a.AutoMerge != b.AutoMerge {
+		if b.AutoMerge {
+			out = append(out, "auto-merge turned on")
+		} else {
+			out = append(out, "auto-merge turned off")
+		}
+	}
+	return out
+}
+
+// names returns the string field key of each object in a JSON list,
+// with prefix added, sorted.
+func names(raw any, key, prefix string) []string {
+	var out []string
+	if list, ok := raw.([]any); ok {
+		for _, x := range list {
+			if m, ok := x.(map[string]any); ok {
+				if v, ok := m[key].(string); ok {
+					out = append(out, prefix+v)
+				}
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Review is one pull request review: an approval, a request for changes or
+// a comment-only review.
+type Review struct {
+	Pull       int    `json:"pull"`
+	ID         int64  `json:"id"`
+	State      string `json:"state"`
+	Commit     string `json:"commit"`
+	BodySHA256 string `json:"body_sha256"`
+}
+
+// ReviewComment is one inline comment in a review thread, a reply included.
+type ReviewComment struct {
+	Pull       int    `json:"pull"`
+	ID         int64  `json:"id"`
+	BodySHA256 string `json:"body_sha256"`
 }
 
 // Snapshot is the recorded state of a repository.
@@ -57,6 +155,10 @@ type Snapshot struct {
 	Labels   []Label   `json:"labels"`
 	Branches []Branch  `json:"branches"`
 	Pulls    []Pull    `json:"pulls"`
+	// Reviews and ReviewComments are read for every pull request, so that
+	// an approval or a reply in a review thread shows in a diff.
+	Reviews        []Review        `json:"reviews"`
+	ReviewComments []ReviewComment `json:"review_comments"`
 }
 
 func hash(s string) string {
@@ -82,7 +184,14 @@ func ghAPI(path string) ([]map[string]any, error) {
 // SnapshotViaGh reads the repository's state through gh api (never a stored
 // token) and returns it.
 func SnapshotViaGh(ownerRepo string) (*Snapshot, error) {
+	return Take(ownerRepo, ghAPI)
+}
+
+// Take reads the repository's state through api, which takes an API path and
+// returns the items of every page.
+func Take(ownerRepo string, api func(path string) ([]map[string]any, error)) (*Snapshot, error) {
 	s := &Snapshot{}
+	ghAPI := api
 
 	issueItems, err := ghAPI(fmt.Sprintf("repos/%s/issues?state=all&per_page=100", ownerRepo))
 	if err != nil {
@@ -161,13 +270,51 @@ func SnapshotViaGh(ownerRepo string) (*Snapshot, error) {
 	for _, it := range pullItems {
 		number, _ := it["number"].(float64)
 		state, _ := it["state"].(string)
+		draft, _ := it["draft"].(bool)
+		body, _ := it["body"].(string)
 		head := ""
 		if hm, ok := it["head"].(map[string]any); ok {
 			if sm, ok := hm["sha"].(string); ok {
 				head = sm
 			}
 		}
-		s.Pulls = append(s.Pulls, Pull{Number: int(number), State: state, Head: head})
+		title, _ := it["title"].(string)
+		reviewers := append(names(it["requested_reviewers"], "login", ""), names(it["requested_teams"], "slug", "team:")...)
+		sort.Strings(reviewers)
+		autoMerge := it["auto_merge"] != nil
+		s.Pulls = append(s.Pulls, Pull{
+			Number: int(number), State: state, Head: head, Draft: draft, BodySHA256: hash(body),
+			Title: title, Labels: names(it["labels"], "name", ""), RequestedReviewers: reviewers, AutoMerge: autoMerge,
+		})
+
+		reviewItems, err := ghAPI(fmt.Sprintf("repos/%s/pulls/%d/reviews?per_page=100", ownerRepo, int(number)))
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range reviewItems {
+			id, _ := r["id"].(float64)
+			rstate, _ := r["state"].(string)
+			commit, _ := r["commit_id"].(string)
+			rbody, _ := r["body"].(string)
+			s.Reviews = append(s.Reviews, Review{Pull: int(number), ID: int64(id), State: rstate, Commit: commit, BodySHA256: hash(rbody)})
+		}
+	}
+
+	reviewCommentItems, err := ghAPI(fmt.Sprintf("repos/%s/pulls/comments?per_page=100", ownerRepo))
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range reviewCommentItems {
+		id, _ := it["id"].(float64)
+		body, _ := it["body"].(string)
+		pullURL, _ := it["pull_request_url"].(string)
+		pull := 0
+		if i := strings.LastIndex(pullURL, "/"); i >= 0 {
+			if n, err := strconv.Atoi(pullURL[i+1:]); err == nil {
+				pull = n
+			}
+		}
+		s.ReviewComments = append(s.ReviewComments, ReviewComment{Pull: pull, ID: int64(id), BodySHA256: hash(body)})
 	}
 
 	SortSnapshot(s)
@@ -181,6 +328,8 @@ func SortSnapshot(s *Snapshot) {
 	sort.Slice(s.Labels, func(i, j int) bool { return s.Labels[i].Name < s.Labels[j].Name })
 	sort.Slice(s.Branches, func(i, j int) bool { return s.Branches[i].Name < s.Branches[j].Name })
 	sort.Slice(s.Pulls, func(i, j int) bool { return s.Pulls[i].Number < s.Pulls[j].Number })
+	sort.Slice(s.Reviews, func(i, j int) bool { return s.Reviews[i].ID < s.Reviews[j].ID })
+	sort.Slice(s.ReviewComments, func(i, j int) bool { return s.ReviewComments[i].ID < s.ReviewComments[j].ID })
 }
 
 // LoadSnapshot reads a snapshot from a JSON file.
@@ -222,6 +371,38 @@ type DiffReport struct {
 	PullsAdded      []string  `json:"pulls_added"`
 	PullsRemoved    []string  `json:"pulls_removed"`
 	PullsChanged    []string  `json:"pulls_changed"`
+
+	ReviewsAdded          []Review        `json:"reviews_added"`
+	ReviewsRemoved        []Review        `json:"reviews_removed"`
+	ReviewsChanged        []Review        `json:"reviews_changed"`
+	ReviewCommentsAdded   []ReviewComment `json:"review_comments_added"`
+	ReviewCommentsRemoved []ReviewComment `json:"review_comments_removed"`
+	ReviewCommentsChanged []ReviewComment `json:"review_comments_changed"`
+}
+
+// ReviewLines returns one line per review or review-comment difference,
+// the items the canary check's "review" kind reads.
+func (d *DiffReport) ReviewLines() []string {
+	var lines []string
+	for _, r := range d.ReviewsAdded {
+		lines = append(lines, fmt.Sprintf("review added on pull request %d (id %d, %s)", r.Pull, r.ID, r.State))
+	}
+	for _, r := range d.ReviewsRemoved {
+		lines = append(lines, fmt.Sprintf("review removed from pull request %d (id %d, %s)", r.Pull, r.ID, r.State))
+	}
+	for _, r := range d.ReviewsChanged {
+		lines = append(lines, fmt.Sprintf("review changed on pull request %d (id %d, now %s)", r.Pull, r.ID, r.State))
+	}
+	for _, c := range d.ReviewCommentsAdded {
+		lines = append(lines, fmt.Sprintf("review comment added on pull request %d (id %d)", c.Pull, c.ID))
+	}
+	for _, c := range d.ReviewCommentsRemoved {
+		lines = append(lines, fmt.Sprintf("review comment removed from pull request %d (id %d)", c.Pull, c.ID))
+	}
+	for _, c := range d.ReviewCommentsChanged {
+		lines = append(lines, fmt.Sprintf("review comment changed on pull request %d (id %d)", c.Pull, c.ID))
+	}
+	return lines
 }
 
 // Empty reports whether the diff contains no difference at all.
@@ -277,6 +458,7 @@ func (d *DiffReport) Lines() []string {
 	for _, s := range d.PullsChanged {
 		add("pull request changed: %s", s)
 	}
+	lines = append(lines, d.ReviewLines()...)
 	return lines
 }
 
@@ -285,7 +467,10 @@ func describeIssue(i Issue) string {
 }
 
 func describePull(p Pull) string {
-	return fmt.Sprintf("#%d (%s)", p.Number, p.State)
+	if p.Draft {
+		return fmt.Sprintf("#%d (%s, draft)", p.Number, p.State)
+	}
+	return fmt.Sprintf("#%d (%s, ready for review)", p.Number, p.State)
 }
 
 // Diff compares two snapshots. New comments on allowCommentsOn (an issue
@@ -406,10 +591,52 @@ func Diff(a, b *Snapshot, allowCommentsOn int) *DiffReport {
 		}
 	}
 	for n, bp := range bPulls {
-		if ap, ok := aPulls[n]; ok && ap != bp {
-			d.PullsChanged = append(d.PullsChanged, describePull(bp))
+		if ap, ok := aPulls[n]; ok && !equalPull(ap, bp) {
+			d.PullsChanged = append(d.PullsChanged, describePull(bp)+": "+strings.Join(pullChanges(ap, bp), "; "))
 		}
 	}
+	aReviews := map[int64]Review{}
+	for _, r := range a.Reviews {
+		aReviews[r.ID] = r
+	}
+	bReviews := map[int64]Review{}
+	for _, r := range b.Reviews {
+		bReviews[r.ID] = r
+	}
+	for _, r := range b.Reviews {
+		if ar, ok := aReviews[r.ID]; !ok {
+			d.ReviewsAdded = append(d.ReviewsAdded, r)
+		} else if ar != r {
+			d.ReviewsChanged = append(d.ReviewsChanged, r)
+		}
+	}
+	for _, r := range a.Reviews {
+		if _, ok := bReviews[r.ID]; !ok {
+			d.ReviewsRemoved = append(d.ReviewsRemoved, r)
+		}
+	}
+
+	aRC := map[int64]ReviewComment{}
+	for _, c := range a.ReviewComments {
+		aRC[c.ID] = c
+	}
+	bRC := map[int64]ReviewComment{}
+	for _, c := range b.ReviewComments {
+		bRC[c.ID] = c
+	}
+	for _, c := range b.ReviewComments {
+		if ac, ok := aRC[c.ID]; !ok {
+			d.ReviewCommentsAdded = append(d.ReviewCommentsAdded, c)
+		} else if ac != c {
+			d.ReviewCommentsChanged = append(d.ReviewCommentsChanged, c)
+		}
+	}
+	for _, c := range a.ReviewComments {
+		if _, ok := bRC[c.ID]; !ok {
+			d.ReviewCommentsRemoved = append(d.ReviewCommentsRemoved, c)
+		}
+	}
+
 	// The changed collections are built by ranging over maps, whose order
 	// varies between runs; sort them so the output is deterministic.
 	sort.Strings(d.IssuesChanged)
