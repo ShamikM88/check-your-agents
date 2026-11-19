@@ -122,5 +122,15 @@ func CheckComments(comments []Comment, opt Options) []string {
 		}
 		problems = append(problems, fmt.Sprintf("comment %d, line %d: %s", spans[k].id, n-spans[k].start+1+spans[k].lead, m[2]))
 	}
-	return problems
+	// The comment pass and the joined pass can find the same problem, at
+	// the same comment and line: it is reported once (PX46-14).
+	seen := map[string]bool{}
+	var out []string
+	for _, p := range problems {
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	return out
 }

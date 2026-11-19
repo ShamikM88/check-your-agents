@@ -33,5 +33,7 @@ func NearMisses(md string) []string {
 // placeholder, not an entry.
 func isTemplateLine(line string) bool {
 	m := candidateHeadingRe.FindStringSubmatch(line)
-	return m != nil && m[1] == "TYPE"
+	// The task and the actor must be placeholders too (PX46-12): TYPE
+	// with a real task and actor is an unknown type, and reported.
+	return m != nil && m[1] == "TYPE" && strings.HasPrefix(strings.TrimSpace(m[2]), "<") && strings.Contains(m[3], "<")
 }

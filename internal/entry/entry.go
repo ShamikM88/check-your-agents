@@ -327,7 +327,22 @@ func parseEntry(lines []string, lineNo int) Entry {
 
 	inAssertions := false
 	var current *Assertion
+	// A fenced block inside an entry quotes text: a field or a Level line
+	// written in it is not the entry's own (PX44-9).
+	inFence := false
+	var fch byte
+	var fn int
 	for _, line := range lines[1:] {
+		if inFence {
+			if fenceCloses(line, fch, fn) {
+				inFence = false
+			}
+			continue
+		}
+		if c, k, ok := fenceOpen(line); ok {
+			inFence, fch, fn = true, c, k
+			continue
+		}
 		if fm := fieldRe.FindStringSubmatch(line); fm != nil && !inAssertions {
 			label := strings.TrimSpace(fm[1])
 			if knownLabels[label] {
@@ -712,9 +727,11 @@ func Check(md string, opt Options) []string {
 		// it is still a well-formed entry ID, and never this entry or a
 		// later one.
 		self := strings.TrimSpace(e.Fields["Entry ID"])
-		// A value of separators only (`,;`) names no entry at all.
+		// A value of separators only (`,;`), with any white space between
+		// them, a non-breaking space included, names no entry at all
+		// (PX46-13).
 		for _, f := range []string{"Cites", "Supersedes"} {
-			if v, ok := e.Fields[f]; ok && strings.TrimSpace(v) != "" && strings.Trim(v, " \t,;") == "" {
+			if v, ok := e.Fields[f]; ok && v != "" && strings.TrimFunc(v, func(r rune) bool { return unicode.IsSpace(r) || r == ',' || r == ';' }) == "" {
 				at("E9: %s holds no entry ID, only separators", f)
 			}
 		}
