@@ -294,9 +294,11 @@ Every relative link in `README.md`, `docs/**` and `skills/**` must resolve
 (an inline link `[text](target)`, a reference-style definition
 `[label]: target`, also inside a block quote or list item, or an HTML link
 `<a href="target">`, whose tag may run over several lines until a blank line
-and ends at the first `>` outside a quoted attribute; a footnote,
-`[^1]: text`, is not a link, and nothing inside an HTML comment, even one over
-several lines, is a link). Each link is reported on its own line; a tag that
+and ends at the first `>` outside a quoted attribute, with its `href` read as
+an attribute of its own, never from inside another attribute's value; a
+footnote, `[^1]: text`, is not a link, a definition in indented code is not
+one, and nothing inside an HTML comment, even one over several lines, is a
+link: a fence line inside a comment does not open a fence). Each link is reported on its own line; a tag that
 runs over lines is reported on the line where it began.
 to a file inside the repository: a link whose target escapes the repository
 root (such as `../../outside`) is reported even when the outside file exists

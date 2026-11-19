@@ -370,7 +370,16 @@ func CheckTree(root string) []string {
 		openLine := 0
 		inComment := false
 		for lineNo, line := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
-			if f.step(line) {
+			// Inside an HTML comment nothing is read, not even a fence
+			// line, until the comment ends (PX48-9).
+			if inComment {
+				var rest string
+				rest, inComment = stripComments(line, true)
+				if inComment {
+					continue
+				}
+				line = rest
+			} else if f.step(line) {
 				openTag = ""
 				continue
 			}
@@ -381,8 +390,12 @@ func CheckTree(root string) []string {
 			// Inline links, reference-style definitions and HTML links are
 			// all checked, inside block quotes and list items too.
 			var text string
-			text, inComment = stripComments(stripCodeSpans(line), inComment)
-			content, _ := stripContainer(text)
+			text, inComment = stripComments(stripCodeSpans(line), false)
+			content, padded := stripContainer(text)
+			if padded {
+				// A list marker and five or more spaces: indented code.
+				content = ""
+			}
 			type target struct {
 				value string
 				line  int
@@ -404,8 +417,8 @@ func CheckTree(root string) []string {
 				if tag.start < carried {
 					at = openLine
 				}
-				if m := hrefAttrRe.FindStringSubmatch(tag.text); m != nil {
-					targets = append(targets, target{m[1], at})
+				if href, ok := hrefOf(tag.text); ok {
+					targets = append(targets, target{href, at})
 				}
 			}
 			openTag = open

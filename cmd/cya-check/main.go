@@ -126,7 +126,7 @@ func runAll() ([]string, error) {
 	// docs/protocol.md double as a conformance ledger; the reference ledger
 	// is an exported copy, so it carries Source URI and Time; a skill's
 	// worked examples cite entries the page does not show.
-	if p, err := checkEntryFiles("."); err != nil {
+	if p, err := checkEntryFiles(entryRoot); err != nil {
 		return nil, err
 	} else {
 		problems = append(problems, p...)
