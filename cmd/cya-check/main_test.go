@@ -53,6 +53,42 @@ func TestResultsCommand_ReportsFileName(t *testing.T) {
 	}
 }
 
+// The scan must read every tracked file except the scan's own fixtures:
+// .github/ used to be dropped by a prefix test meant for .git/, and all of
+// testdata/ was left out.
+func TestTrackedFiles_CoversDotGithubAndTestdata(t *testing.T) {
+	files, err := trackedFiles("../..")
+	if err != nil {
+		t.Fatalf("trackedFiles: %v", err)
+	}
+	has := func(suffix string) bool {
+		for _, f := range files {
+			if strings.HasSuffix(strings.ReplaceAll(f, "\\", "/"), suffix) {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(".github/workflows/checks.yml") {
+		t.Error("the CI workflow is not scanned")
+	}
+	if !has(".gitleaks.toml") {
+		t.Error(".gitleaks.toml is not scanned")
+	}
+	if !has("testdata/words/under-299.md") {
+		t.Error("fixtures outside testdata/scan/ are not scanned")
+	}
+	if has("testdata/scan/token.txt") {
+		t.Error("the scan's own fixtures must stay excluded")
+	}
+}
+
+func TestScanCommand_UnknownFlag(t *testing.T) {
+	if _, err := runScan([]string{"--nonsense"}); err == nil {
+		t.Error("expected a usage error for an unknown flag")
+	}
+}
+
 // `all` runs the entries check on every file that holds entries, not only
 // on docs/protocol.md (#40, CL-22).
 func TestEntryFiles_CoverEveryFileWithEntries(t *testing.T) {

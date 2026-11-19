@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/entry"
 	"github.com/ShamikM88/check-your-agents/internal/frozen"
 	"github.com/ShamikM88/check-your-agents/internal/guide"
+	"github.com/ShamikM88/check-your-agents/internal/ledger"
 	"github.com/ShamikM88/check-your-agents/internal/lifecycle"
 	"github.com/ShamikM88/check-your-agents/internal/links"
 	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
@@ -97,14 +99,15 @@ func usage() {
 	fmt.Fprintf(os.Stderr, `usage: cya-check <subcommand> [args]
 
 subcommands:
-  all                                   run checks 1, 3, 4, 5, 8, 11 and 12 over the repository
+  all                                   run the repository's own checks (see docs/checks.md)
   entries <file> [--exported] [--allow-external-cites]
+  entries --comments <comments.json> --issue <N> [--allow-external-cites]
   lifecycle <ledger.md> <expected.json>
   frozen [protocol.md] [prd.md]
   skills [path...]
   words [file]
   links [root]
-  scan [root]
+  scan [root] | scan --history [root] | scan --github <owner/repo>
   repostate snapshot <owner/repo> <out.json>
   repostate diff <a.json> <b.json> [--allow-comments-on N] [--json out.json]
   unchanged snapshot <owner/repo> <out.json>
@@ -133,7 +136,7 @@ func runAll() ([]string, error) {
 	}
 
 	// 3. Frozen text.
-	if p, err := frozen.CheckFiles("docs/protocol.md", "docs/prd.md"); err != nil {
+	if p, err := frozenDefault(); err != nil {
 		return nil, err
 	} else if len(p) > 0 {
 		fmt.Println("== frozen ==")
@@ -343,8 +346,8 @@ func checkSkillDirs(dirs []string) []string {
 	return problems
 }
 
-// trackedFiles returns the git-tracked files under root, excluding testdata/
-// (whose fixtures carry synthetic violations by design).
+// trackedFiles returns the git-tracked files under root, excluding
+// testdata/scan/ (the scan's own fixtures, which carry fake tokens by design).
 func trackedFiles(root string) ([]string, error) {
 	files, err := gitLsFiles(root)
 	if err != nil {
@@ -352,7 +355,10 @@ func trackedFiles(root string) ([]string, error) {
 	}
 	var kept []string
 	for _, f := range files {
-		if strings.HasPrefix(filepath.ToSlash(f), "testdata/") || strings.HasPrefix(filepath.ToSlash(f), ".git") {
+		// Only the scan's own fixtures are left out: they hold fake
+		// tokens on purpose. Everything else that is tracked is read,
+		// including .github/ and the other fixtures.
+		if strings.HasPrefix(filepath.ToSlash(f), "testdata/scan/") {
 			continue
 		}
 		kept = append(kept, filepath.Join(root, f))
@@ -384,20 +390,66 @@ func envDenylist() ([]string, bool) {
 }
 
 func runEntries(args []string) ([]string, error) {
+	const usage = "usage: cya-check entries <file> [--exported] [--allow-external-cites] | entries --comments <comments.json> --issue <N> [--allow-external-cites]"
 	var opt entry.Options
 	var files []string
+	var comments string
+	issue := 0
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--exported":
 			opt.Exported = true
 		case "--allow-external-cites":
 			opt.AllowExternalCites = true
+		case "--comments", "--issue":
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("%s needs a value; %s", args[i], usage)
+			}
+			if args[i] == "--comments" {
+				comments = args[i+1]
+			} else {
+				n, err := strconv.Atoi(args[i+1])
+				if err != nil || n < 1 {
+					return nil, fmt.Errorf("--issue needs an issue number; %s", usage)
+				}
+				issue = n
+			}
+			i++
 		default:
 			files = append(files, args[i])
 		}
 	}
-	if len(files) != 1 {
-		return nil, fmt.Errorf("usage: cya-check entries <file> [--exported] [--allow-external-cites]")
+	if comments != "" {
+		// A ledger as GitHub stores it: the comments of one issue, from a
+		// snapshot taken with `unchanged snapshot` (the check stays offline).
+		if issue == 0 || len(files) != 0 || opt.Exported {
+			return nil, fmt.Errorf(usage)
+		}
+		data, err := os.ReadFile(comments)
+		if err != nil {
+			return nil, err
+		}
+		var snap unchanged.Snapshot
+		if err := json.Unmarshal(data, &snap); err != nil {
+			return nil, fmt.Errorf("parse %s: %w", comments, err)
+		}
+		var list []unchanged.Comment
+		for _, c := range snap.Comments {
+			if c.Issue == issue {
+				list = append(list, c)
+			}
+		}
+		// Comment IDs grow with time, so their order is the posting order.
+		sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
+		var lc []ledger.Comment
+		for _, c := range list {
+			lc = append(lc, ledger.Comment{ID: c.ID, Body: c.Body})
+		}
+		fmt.Printf("%d comments read on issue %d\n", len(lc), issue)
+		return ledger.CheckComments(lc, ledger.Options{AllowExternalCites: opt.AllowExternalCites}), nil
+	}
+	if len(files) != 1 || issue != 0 {
+		return nil, fmt.Errorf(usage)
 	}
 	data, err := os.ReadFile(files[0])
 	if err != nil {
@@ -413,16 +465,24 @@ func runLifecycle(args []string) ([]string, error) {
 	return lifecycle.CheckFile(args[0], args[1])
 }
 
+// frozenDefault checks the repository's own pair: the two copies must match
+// each other and the pinned hash of protocol 0.1. `frozen` with no
+// arguments and `all` both run it.
+func frozenDefault() ([]string, error) {
+	return frozen.CheckPinned("docs/protocol.md", "docs/prd.md", frozen.Protocol01SHA256)
+}
+
 func runFrozen(args []string) ([]string, error) {
-	proto, prd := "docs/protocol.md", "docs/prd.md"
 	switch len(args) {
 	case 0:
+		return frozenDefault()
 	case 2:
-		proto, prd = args[0], args[1]
+		// A pair named on the command line is compared with each other
+		// only: the pinned hash belongs to this repository's protocol.
+		return frozen.CheckFiles(args[0], args[1])
 	default:
 		return nil, fmt.Errorf("usage: cya-check frozen [protocol.md] [prd.md]")
 	}
-	return frozen.CheckFiles(proto, prd)
 }
 
 func runSkills(args []string) ([]string, error) {
@@ -459,19 +519,70 @@ func runLinks(args []string) ([]string, error) {
 	return links.CheckTree(root), nil
 }
 
-func runScan(args []string) ([]string, error) {
-	root := "."
-	if len(args) > 1 {
-		return nil, fmt.Errorf("usage: cya-check scan [root]")
+// denylistStatus says whether the private deny-list was part of a scan, so
+// that a clean result never hides that the list was missing (CU43-2).
+func denylistStatus(set bool) string {
+	if set {
+		return "with the deny-list"
 	}
-	if len(args) == 1 {
-		root = args[0]
+	return "CYA_DENYLIST is not set; pattern scan only"
+}
+
+func runScan(args []string) ([]string, error) {
+	const usage = "usage: cya-check scan [root] | scan --history [root] | scan --github <owner/repo>"
+	mode, rest := "files", args
+	if len(args) > 0 && strings.HasPrefix(args[0], "--") {
+		switch args[0] {
+		case "--history":
+			mode = "history"
+		case "--github":
+			mode = "github"
+		default:
+			return nil, fmt.Errorf("unknown flag %q; %s", args[0], usage)
+		}
+		rest = args[1:]
+	}
+	denylist, denylistSet := envDenylist()
+	switch mode {
+	case "history":
+		// Commit metadata and messages on every ref the clone holds.
+		root := "."
+		if len(rest) > 1 {
+			return nil, fmt.Errorf(usage)
+		}
+		if len(rest) == 1 {
+			root = rest[0]
+		}
+		problems, commits, err := scan.ScanHistory(root, denylist)
+		if err != nil {
+			return nil, err
+		}
+		fmt.Printf("%d commits read on every ref the clone holds, git notes left out (%s)\n", commits, denylistStatus(denylistSet))
+		return problems, nil
+	case "github":
+		// Issue, pull request, comment and review text. Uses the
+		// network by design, like repostate snapshot; never run in CI.
+		if len(rest) != 1 {
+			return nil, fmt.Errorf(usage)
+		}
+		texts, err := scan.GitHubTexts(rest[0], scan.GhAPI)
+		if err != nil {
+			return nil, err
+		}
+		fmt.Printf("%d texts read from %s (%s)\n", len(texts), rest[0], denylistStatus(denylistSet))
+		return scan.ScanTexts(texts, denylist), nil
+	}
+	root := "."
+	if len(rest) > 1 {
+		return nil, fmt.Errorf(usage)
+	}
+	if len(rest) == 1 {
+		root = rest[0]
 	}
 	files, err := trackedFiles(root)
 	if err != nil {
 		return nil, err
 	}
-	denylist, _ := envDenylist()
 	return scan.ScanPaths(files, denylist), nil
 }
 

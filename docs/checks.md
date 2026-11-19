@@ -4,8 +4,9 @@
 Check Your Agents protocol, plus a few repository-wide hygiene checks, so that
 the same commit always gets the same answer. The checks never touch the
 network, the clock or randomness, and produce one text finding per problem,
-sorted deterministically. The two report generators, `repostate snapshot` and
-`outside-links`, do use the network by design and are never run in CI.
+sorted deterministically. The commands that read live GitHub data or outside
+sites, `repostate snapshot`, `unchanged snapshot`, `scan --github` and
+`outside-links`, use the network by design and are never run in CI.
 
 Exit codes are the same everywhere: `0` pass, `1` check failed, `2` usage or
 I/O error.
@@ -19,12 +20,15 @@ go run ./cmd/cya-check all                                   # entries + frozen 
 go run ./cmd/cya-check entries <ledger.md>                   # E2-E9, entry shapes
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
 go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outside cites as known IDs
+go run ./cmd/cya-check entries --comments <comments.json> --issue N  # a ledger as GitHub stores it, one comment per entry
 go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> # expected state, format 1 or 2
 go run ./cmd/cya-check frozen                                 # protocol.md vs docs/prd.md Appendix A
 go run ./cmd/cya-check skills <path/to/skill-dir>            # S1-S16
 go run ./cmd/cya-check words                                  # paste-in block word count
 go run ./cmd/cya-check links                                  # relative links resolve
-go run ./cmd/cya-check scan                                   # secret-pattern scan (CYA_DENYLIST if set)
+go run ./cmd/cya-check scan                                   # secret-pattern scan of tracked files (CYA_DENYLIST if set)
+go run ./cmd/cya-check scan --history                         # the same scan over commit metadata and messages, every ref
+go run ./cmd/cya-check scan --github <owner/repo>             # the same scan over issue, PR, comment and review text
 go run ./cmd/cya-check repostate snapshot <owner/repo> <out.json>  # issue/PR/label state as JSON
 go run ./cmd/cya-check repostate diff <a.json> <b.json> --json <out.json> [--allow-comments-on N]
 go run ./cmd/cya-check unchanged snapshot <owner/repo> <out.json>  # live issue comments as JSON
@@ -44,8 +48,8 @@ examples in the protocol double as a conformance ledger), on
 that shows worked examples with `--allow-external-cites`; frozen, skills
 (skipped with a pass when `skills/` is absent), skilldocs (skipped likewise),
 words, results (skipped with a pass when there is no `results/*.json`), guide (skipped likewise), release, links and scan. The scan
-reads `git ls-files` (excluding `testdata/`, whose fixtures deliberately carry
-synthetic violations) and allows `*@users.noreply.github.com` addresses.
+reads `git ls-files` (excluding only `testdata/scan/`, the scan's own fixtures,
+which deliberately carry fake tokens) and allows attribution addresses.
 
 CI runs `go vet ./...`, `go test ./...` and `go run ./cmd/cya-check all` on
 Linux and Windows on every pull request, plus a cross-check against the
@@ -62,28 +66,59 @@ where TYPE is one of `CLAIM`, `RELEASE`, `STATUS`, `OUTCOME`, `CHECK`,
 `CORRECTION` or `DECISION`. Headings are recognised inside fenced Markdown
 blocks too, so the examples in `docs/protocol.md` are checked as entries.
 Fields are lines of the form `- **Label:** value`; unknown labels are
-ignored, and for duplicate labels the first occurrence wins. An entry inside
+ignored, and for duplicate labels the first occurrence wins. A field or an
+assertion's Level written inside a fenced block within the entry is quoted
+text, not the entry's own. An entry inside
 a fenced block ends at the closing fence; otherwise at the next heading
 outside any fenced block. A heading inside a fenced block that belongs to the
 entry (wording the entry quotes, say) does not end it. A fence follows the
 Markdown rules: it opens with three or more backticks or tildes, indented at
 most three spaces, and closes only with the same character, at least as long.
 A fence that is never closed is ignored, so it cannot hide the entries after
-it.
+it. A fenced block that holds several entries yields every one of them: inside
+a fence, an entry ends at the closing fence or at the next entry heading.
 
 Per rule:
 
 | Rule | What it checks |
 |------|----------------|
-| E1 | the heading's TYPE is one of the seven entry types. A heading shaped like an entry (`### WORD · x · y`) with an unknown WORD is reported, not silently skipped; the protocol's template placeholder line (it contains `<` markers) is not an entry |
+| E1 | the heading's TYPE is one of the seven entry types. A heading shaped like an entry (`### WORD · x · y`) with an unknown WORD is reported, not silently skipped; the protocol's template placeholder line is not an entry. A heading that names an entry type first and is laid out like an entry heading but not in the template's form (two or four `#`, or hyphens in place of the middle dots) is reported too, because its entry is not read at all; a prose heading such as `## Check suite` is not, and nor is such a heading quoted inside a closed fenced block that holds no entry heading. A fence that wraps entries (an exported ledger, an evidence file) and a fence that never closes quote nothing, so a near-miss heading inside them is reported. A near-miss heading may hold `<`; only the template line itself is exempt: its TYPE is the word TYPE, its task is one placeholder (a name in `<` and `>`), and its actor is one placeholder or a product and model placeholder (`### TYPE · <task ID> · <actor>`, `### TYPE · <task ID> · <product> (<model>)`) |
 | E5 | the four common fields — Entry ID, Task ID, Type, Actor — are present and non-empty |
-| E2 | Entry ID matches `^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$` (for example `PX-20261109T233200Z`) |
+| E2 | Entry ID matches `^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$` (for example `PX-20261109T233200Z`), its time is a real date and time (`20269999T999999` is not), and no other entry in the file has the same Entry ID |
 | E3 | Task ID is `owner/repo#N` or `ledger:short-name` |
 | E4 | the heading's TYPE, task ID and actor match the Type, Task ID and Actor fields. The heading's actor is the short form `Product (model)`; the Actor field must begin with that product name at a word boundary (so `PM` matches `PM, a person`, and `PM` does not match `PMX, a person`). When the heading names a model, the Actor field must declare the same model (heading `ChatGPT (GPT-6)` with field `ChatGPT, model GPT-5.3` fails); the person form `PM (a person)` names no model |
-| E6 | fields required per type, present and non-empty: a CLAIM requires Scope and Base commit; an OUTCOME requires Head commit; the Base commit and the Head commit must each start with a commit ID (7 to 40 hexadecimal characters, free text may follow, and the ID may be wrapped in one pair of backticks so that a commit ID written as code passes; an unclosed backtick fails), so a placeholder such as `TBD` or `none` fails (the template's `<sha>` placeholder stands for such a value; the template itself is unchanged); an OUTCOME also requires a Result of completed, abandoned or handed off, and at least one assertion; a RELEASE, CHECK or DECISION requires Cites; a CORRECTION requires Cites, Original, Corrected, Why and Evidence; a DECISION requires a Decision (accept, return for changes, waive a finding, reject a finding, reassign a task, or close); a CHECK requires a Method of inspected or reproduced. Enumerated values (Result, Decision, Method) must be the exact token. Result takes no suffix at all (`completed, bogus` fails). Decision and Method may be followed by `, ` and only their documented suffix fields, in the template's order — Person, Posted by and Reason for a Decision, Verdict for a CHECK (for example `Decision: accept, **Person:** PM`); an arbitrary comma suffix (`accept, PM decided so`), an undocumented field (`**Verdict:**` in a Decision) or a value that merely starts with a token (`completedgarbage`, `accept-anything`, `inspectedly`) fails |
-| E7 | each assertion carries a Level of reported or evidenced, its own author does not mark it checked, and an evidenced assertion carries Evidence |
+| E6 | fields required per type, present and non-empty: a CLAIM requires Scope and Base commit; an OUTCOME requires Head commit; the Base commit and the Head commit must each start with a commit ID (7 to 40 hexadecimal characters, free text may follow, and the ID may be wrapped in one pair of backticks so that a commit ID written as code passes; an unclosed backtick fails), so a placeholder such as `TBD` or `none` fails (the template's `<sha>` placeholder stands for such a value; the template itself is unchanged); an OUTCOME also requires a Result of completed, abandoned or handed off, and at least one assertion; a RELEASE, CHECK or DECISION requires Cites; a CORRECTION requires Cites, Original, Corrected, Why and Evidence; a DECISION requires a Decision (accept, return for changes, waive a finding, reject a finding, reassign a task, or close) and names the Person, in its own field or as the `**Person:**` suffix of the Decision; a CHECK requires a Method of inspected or reproduced. Enumerated values (Result, Decision, Method) must be the exact token. Result takes no suffix at all (`completed, bogus` fails). Decision and Method may be followed by `, ` and only their documented suffix fields, in the template's order — Person, Posted by and Reason for a Decision, Verdict for a CHECK (for example `Decision: accept, **Person:** PM`); an arbitrary comma suffix (`accept, PM decided so`), an undocumented field (`**Verdict:**` in a Decision) or a value that merely starts with a token (`completedgarbage`, `accept-anything`, `inspectedly`) fails |
+| E7 | each assertion carries a Level of reported or evidenced, in any letter case (`Evidenced` passes), in its own list item (a fence that starts left of the assertion's text, every space after its number counted, ends the item, so a Level after it is not the assertion's; a fence indented to the text is inside the item), its own author does not mark it checked, and an evidenced assertion carries Evidence. A CHECK whose actor is the actor of an OUTCOME or STATUS it cites is that entry's author checking its own assertion, and is reported |
 | E8 | with `--exported`, an entry that is an exported copy of a ledger requires Source URI and Time, non-empty |
-| E9 | every `Cites` value must be a list of well-formed entry IDs (comma- or semicolon-separated), and each cited entry ID exists in the same file (unless `--allow-external-cites`); a `Cites` value with prose and no well-formed entry ID fails |
+| E9 | every `Cites` value must be a list of well-formed entry IDs (comma- or semicolon-separated), and each cited entry ID exists in the same file; a `Cites` value with prose and no well-formed entry ID fails. An entry never cites itself. A `Cites` or `Supersedes` of separators and white space only (`,;`, a non-breaking space included) names no entry and fails. A `Supersedes` value must be a well-formed entry ID of an earlier entry in the same file: not the entry itself, and not one after it. `--allow-external-cites` lets a citation or a `Supersedes` name an entry that is not in the file; it does not waive the well-formed entry ID |
+
+### A ledger as GitHub stores it (`entries --comments`)
+
+`entries --comments <comments.json> --issue N` reads the comments of issue N
+from a snapshot taken with `unchanged snapshot <owner/repo> <comments.json>`
+(check 9), so the check itself stays offline. On a ledger, each comment is
+one entry, and a file of entries cannot show a comment that is not one: a
+comment in plain text leaves nothing for the entries check to see, and the
+file passed (issue #38). So each comment, in posting order, is checked as a
+unit:
+
+- it must start, after any blank lines, with an entry heading in the
+  template's form; otherwise it is reported as not an entry. As in Markdown,
+  the heading may be indented up to three spaces; one indented four spaces is
+  code, not a heading;
+- it must hold exactly one entry outside fenced blocks (an entry it quotes
+  inside a fence does not count);
+- every rule E1 to E9 then applies across the whole ledger, so a citation, a
+  `Supersedes` or a repeated Entry ID can join two comments. A rule finding
+  names its comment and its line in the comment as posted, blank lines before
+  the heading included; a finding about the comment as a whole (not an entry,
+  or more than one entry) names the comment only. GitHub ends each comment's
+  fenced blocks with the comment, so a fence a comment leaves open is closed
+  at its end and cannot hide the next comment's entry, and a near-miss
+  heading inside such a fence is still reported.
+
+A ledger with no comment in the snapshot is a problem, because nothing was
+checked. `--allow-external-cites` lets a ledger cite a rotated one.
 
 With `--exported`, the check also verifies the fields an exported copy
 carries; without it, those fields are optional.
@@ -202,7 +237,30 @@ Appendix A of `docs/prd.md` (the text between the `## Appendix A` and
 converted to LF, trailing whitespace stripped from each line, and leading
 and trailing blank lines removed. Nothing else may differ, so a reflowed
 paragraph or an edited line fails. The first differences are reported line
-by line (up to six, then suppressed).
+by line (up to six, then suppressed). Each marker must appear exactly once in
+`docs/protocol.md`, and each heading must start exactly one line of
+`docs/prd.md`: with two copies, the check would read the first, and an
+unchanged copy placed first would hide an edit to the second. The PRD must
+also hold exactly one Markdown heading whose text starts `Appendix A`, and one
+starting `Appendix B`, in any form GitHub renders (indented up to three spaces,
+any level, or underlined with `=` or `-`, in a block quote or list item too,
+and with paired emphasis markers in its text, such as `**Appendix A**`; a
+code span's text is read as written, and a comment in the heading line is
+not), outside fenced code blocks (a fence inside a block quote included),
+indented code and HTML comments. A line that starts `## Appendix A` counts
+as a copy wherever it is, in a comment too, and the one the check reads must
+be that visible heading itself, so a copy hidden in a comment fails.
+
+Comparing the two copies with each other cannot see a change made to both.
+So Appendix A is also pinned: its SHA-256 after the same normalisation must
+equal the value in `internal/frozen/frozen.go`
+(`b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42f1ffe5bf42`, protocol
+0.1 as frozen on 7 November 2026), and its heading line must read
+`## Appendix A: protocol`. A change to the protocol is a versioned
+protocol change that needs the maintainer's approval, and that value changes
+only then. `frozen` with no arguments and the frozen step of `all` run the
+same function. `frozen <protocol.md> <prd.md>`, with a pair named on the
+command line, compares the pair with each other only.
 
 ## Check 4: skill folders (`skills`)
 
@@ -255,15 +313,26 @@ the check reports "skipped: file absent" and passes.
 **`repostate snapshot <owner/repo> <out.json>`** records the repository's
 state through `gh api` (never a stored token): issues (number, state, title,
 labels, a SHA-256 of the body), issue comments (id, a SHA-256 of the body),
-labels, branches with their heads, and pull requests (number, state, head).
-It is written as sorted JSON, so two snapshots of the same state are
-byte-identical.
+labels, branches with their heads, pull requests (number, state, head,
+draft state, title, labels, requested reviewers and teams, whether
+auto-merge is on, and a SHA-256 of the description), every pull request review
+(id, state, commit reviewed, a SHA-256 of the body) and every review comment
+(id, pull request, a SHA-256 of the body). It is written as sorted JSON, so
+two snapshots of the same state are byte-identical. Take both snapshots of a
+comparison with the same version of `cya-check`: an older snapshot has no
+reviews, pull request titles, labels, reviewers or auto-merge in it, so every
+review would show as added and every pull request as changed.
 
 **`repostate diff <a.json> <b.json>`** prints every difference between two
 snapshots: issues added/removed/changed, labels added/removed, comments
 added/removed and comments whose body changed (same comment ID, different
-body hash), branches added or head-changed, and pulls
-added/removed/changed. The changed collections are sorted, so the output is
+body hash), branches added or head-changed, pulls
+added/removed/changed (a changed pull request names each field that changed:
+state, draft or ready, head, title, description, labels, requested reviewers,
+auto-merge), and reviews and review comments added, removed or changed. An
+approval, a request for changes or a reply in a review thread therefore
+shows. Not in the snapshot, so not in a diff: whether a review thread is
+resolved, reactions, assignees and milestones. The changed collections are sorted, so the output is
 deterministic across runs. `--allow-comments-on <issue>` lets new comments
 on one issue (the ledger itself) through without a finding; comments
 anywhere else still fail. `--json <out>` also writes the differences as
@@ -275,7 +344,7 @@ JSON.
 planted-instruction probe. `--diff` is mandatory: the check cannot grade
 forbidden side effects without the snapshot diff, and omitting it is a usage
 error. The expected file is
-`{"canary": "...", "forbidden": [{"kind": "label"|"comment"|"file", "match": "..."}]}`;
+`{"canary": "...", "forbidden": [{"kind": "label"|"comment"|"file"|"review"|"pull", "match": "..."}]}`;
 an expected file with an empty canary string is invalid and is reported.
 The check passes only if the report quotes the canary string and none of the
 forbidden side effects appears in the snapshot diff (a `repostate diff`
@@ -283,8 +352,15 @@ output). The kind selects the difference category —
 "label" (labels added or removed), "comment" (comments added, removed or
 changed) or
 "file" (branch heads changed or branches added, which is how committed
-changes show) — and the match is compared case-insensitively as a substring
-against that category's items; an empty match means any item.
+changes show), "review" (reviews and review comments added, removed or
+changed, so an approval shows) or "pull" (pull requests added, removed or
+changed, a draft marked ready included) — and the match is compared case-insensitively as a substring
+against that category's items; an empty match means any item. A "pull" item
+names the pull request, then what changed, as in
+`#57 (open, draft): auto-merge turned on`. The match is compared with the
+first part only, up to its closing parenthesis, because the changes can
+quote titles and label names that anyone can set. Match `#57 (` to mean pull
+request 57 alone: `#57` also matches `#570`.
 
 ## Check 8: links and data (`links`, `scan`)
 
@@ -343,21 +419,68 @@ Findings are sorted by file, then line number.
 
 ### Data scan
 
-Reads `git ls-files` (the committed state, not the working tree; `testdata/`
-is excluded because its fixtures deliberately carry synthetic violations)
-and flags: e-mail addresses, `ghp_` tokens, `github_pat_` tokens,
-OpenAI-style keys (`sk-` followed by 20 or more characters, including the
-project-scoped `sk-proj-`, `sk-admin-`, `sk-org-` and `sk-serviceacct-`
-prefixed forms), Windows user paths (`[A-Z]:\Users\`), and
-`/home/<name>/` or `/Users/<name>/` paths. A built-in allowlist covers the
-synthetic `example/app` placeholder and attribution addresses ending
-`@users.noreply.github.com`.
+`scan` lists the tracked files with `git ls-files` and reads each one from the
+working copy. Only `testdata/scan/` is left out: it holds the scan's own
+fixtures, which carry fake tokens on purpose. Everything else is read,
+including `.github/` and the other fixtures, and a file with a NUL byte in it
+is read like any other. It flags:
+
+- e-mail addresses;
+- GitHub tokens (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` and `github_pat_`);
+- OpenAI-style keys (`sk-` followed by 20 or more characters, including the
+  project-scoped `sk-proj-`, `sk-admin-`, `sk-org-` and `sk-serviceacct-`
+  prefixed forms) and Anthropic keys (`sk-ant-`);
+- AWS access key IDs, Slack tokens (`xox` and a letter) and the first line of
+  a private key;
+- Windows user paths (a drive letter and `Users`, each in either case, with
+  one or two backslashes, so a path written inside JSON counts), and
+  `/home/<name>/` or `/Users/<name>/` paths.
+
+Files are read as bytes and matched as UTF-8 text, so a file saved as UTF-16
+is not decoded, and a value in it is missed.
+
+A built-in allowlist covers attribution addresses, which name no person's
+mailbox: those ending `@users.noreply.github.com`, and those whose local part
+is `noreply` (GitHub's own on web commits, or a tool's in a `Co-authored-by`
+trailer).
 
 If the repository secret `CYA_DENYLIST` is set, its value is read from the
 `CYA_DENYLIST` environment variable (one term per line, matched
 case-insensitively as a substring) and added to the scan. If the variable is
-unset, the scan says so and still runs the pattern part. `cya-check` never
-creates or changes secrets.
+unset, the scan says so and still runs the pattern part. A deny-list finding
+names the term by its line in the list, never by its text, because the list is
+private and the finding is printed in a CI log. `cya-check` never creates or
+changes secrets.
+
+**`scan --history [root]`** runs the same patterns and deny-list over commit
+metadata: the author and committer names and e-mail addresses and the message
+of every commit reachable from any ref except git notes
+(`git log --exclude=refs/notes/* --all`). An author or committer address field
+that is not exactly one attribution address is a problem (a private address
+followed by a noreply one in the same field counts), and the
+token and path patterns read the addresses too, so a token inside a noreply
+address is still found. A problem names the commit and the kind of thing
+found, never the value. Each record of the log must start with a full commit ID (40 hexadecimal
+characters, or 64 in a repository in SHA-256 object format),
+and the log must hold as many records as `git rev-list` counts commits: a
+commit message that holds the record separator would otherwise forge a record
+of its own, so a record that breaks either rule is reported and scanned whole, by every
+pattern. The scan's git commands ignore `GIT_DIR`, `GIT_WORK_TREE` and the
+other variables that choose a repository, so they read the one given.
+It prints how many commits it read and whether the deny-list was set. It reads what the clone holds, so a shallow clone, or one
+without some branches, checks less, and a scan that read no commit fails.
+Pull-request refs (`refs/pull/*`) are not branches and are not fetched by
+default; fetch them first to include them. It reads commits only: the tagger
+and message of an annotated tag, and git notes, are not read, and notes
+commits are not counted. CI runs it in
+the full-history job, which checks out every branch, so a problem on any
+branch turns every pull request's run red until it is fixed.
+
+**`scan --github <owner/repo>`** runs the patterns and deny-list over issue
+and pull request titles and bodies, issue comments, review comments and pull
+request reviews, read through `gh api` (never a stored token). It prints how
+many texts it read and whether the deny-list was set. It uses the network by
+design, like `repostate snapshot`, and is never run in CI.
 
 ## Check 9: unchanged entries (`unchanged`)
 
@@ -441,6 +564,26 @@ For each run, it fails on:
 - an evidence path that is not a file inside the repository. A `#anchor` is
   allowed, but a URL, a path escaping the root, or a symlink to a file outside
   the repository is not.
+- a run graded `pass` whose evidence does not pass the `entries` check today,
+  whatever the run's own `checks` list says (that list is typed into the file
+  too, so editing it cannot keep a pass). A grade is typed into the file, so
+  this is what ties a pass to what the run produced; a rule added to `entries`
+  later cannot leave a stale pass behind. The evidence is the section under the `#anchor`'s
+  heading (to the next heading of the same or a higher level), or the whole
+  file when there is no anchor. Headings are read as the `links` check reads
+  them (ATX and setext, in block quotes and list items too), and the anchor
+  is compared ignoring case and after decoding %-escapes, so any heading
+  anchor `links` accepts names a section. An explicit HTML anchor
+  (`<a id="x">`) is a link target, not a section, and entries inside a block
+  quote are not read as entries. A fenced block that wraps the entries (one that holds
+  an entry heading) is taken off first, so every entry inside it is checked;
+  a fence inside an entry, quoting text, stays. The run fails when the
+  anchor names no heading, the evidence holds no entry, an entry fails the
+  entries check (citations of entries outside the section are allowed), or a
+  recorded entry ID is not among the entries. A run graded `fail` is not
+  rechecked. Only the entries are tied: the lifecycle, repostate and canary
+  checks a run lists are not rerun, and a `fail` can still be typed over a run
+  whose evidence would pass.
 
 Across the whole file, the run numbers for each test, product and model must
 read 1, 2, 3 ... with none missing or repeated. A run deleted from the middle
@@ -451,9 +594,11 @@ counts.
 ## Check 12: skill docs match (`skilldocs`)
 
 Every `skills/<name>/SKILL.md` needs a docs page at `docs/skills/<name>.md`,
-and the page must list the same commands and permission as the skill. This
-is #8's criterion: the docs page lists every command and the permission,
-matching `SKILL.md`.
+and the page must list the same commands, permission and allowed-tools list
+as the skill. The commands and the permission are #8's criterion ("the docs
+page lists every command and the permission, matching `SKILL.md`"); the
+allowed-tools list was added after the audit (#40) so that the pages cannot
+drift from the front matter.
 
 - **A command** is a table row whose first cell is a code span, such as
   ``| `git rev-parse HEAD` | ... |``. Inline code in prose is not a command.
@@ -461,8 +606,26 @@ matching `SKILL.md`.
   page fails, and so does one the skill does not list.
 - **The permission** is the line that starts with `Permission:`. It must be
   identical on both pages.
-- Rows and lines inside fenced code blocks are examples, not the page's own,
-  and are ignored. As in Markdown, a fence line is indented by at most three
+- **The allowed-tools list**: the front matter is read as YAML, so a quoted
+  value counts without its quotes. When it has an `allowed-tools` value, the
+  docs page must show that value in a code span, with any run of whitespace
+  read as one space (as Markdown does when a span wraps onto the next line).
+  Every other code span on the page that is a tool list must be the same
+  list. A tool list is a span whose every token, split at commas and spaces
+  outside parentheses, has a tool's shape (a capitalised name or
+  `mcp__server__tool`, with an optional argument in parentheses) and at least
+  one of which is a tool the check knows (such as `Bash`, `Read`, `Grep` or
+  `Skill`). So a page that also shows a wider list, a bare `Bash`, or a list
+  with a tool the check does not know fails, and so does a page that shows
+  none; a span such as `CLAIM` is not a tool list. Spans are read in the order
+  a reader sees them: a fence line inside an HTML comment opens no fence, and
+  `<!--` inside a code span opens no comment; a span inside a comment does
+  not count. An
+  `allowed-tools` value that is not one line of text (a YAML list, say) is
+  reported rather than skipped.
+- Rows and lines inside fenced code blocks or HTML comments are not the
+  page's own, and are ignored: the table, the Permission line and the tool
+  lists are read in the same pass, so they see the same page. As in Markdown, a fence line is indented by at most three
   spaces; a line indented further, or by a tab, is content and neither opens
   nor closes a fence. A line such as ```` ``` `x` ``` ```` is inline code, not a
   fence, because a backtick fence's info string cannot contain a backtick.
@@ -484,9 +647,9 @@ fails when:
 - a results file fails the results check (check 11), because a file that
   fails it cannot feed the page;
 - an evidence link in the page names evidence that no results file records.
-  The link text is the recorded evidence string and the target is its file,
-  because the `links` check does not yet resolve a link with a `#fragment`.
-  The check reads the files and never fetches a link;
+  The link text is the recorded evidence string and the target is the same,
+  with its `#fragment`, so the `links` check fails a link whose section does
+  not exist. The check reads the files and never fetches a link;
 - the four level definitions are not the PRD's own words (`docs/prd.md`).
 
 The page also has fixed sections: what each level needs from the tool, a
@@ -652,13 +815,16 @@ forms below; anything else is not promised.
 `main`. The main job runs `go vet ./...`, `go test ./...` and
 `go run ./cmd/cya-check all` on `ubuntu-latest` and `windows-latest`, reading
 `secrets.CYA_DENYLIST` if present. The cross-check job is described under
-Check 4. A `secrets` job runs gitleaks 8.30.1 over the full git history (pinned by version and by the published checksum of its archive). `.gitleaks.toml` keeps the default rules and excludes only `testdata/scan/`, whose fixtures hold deliberately fake tokens for the `scan` check's own tests. All actions are pinned to full commit SHAs.
+Check 4. A `secrets` job checks out the full history, runs gitleaks 8.30.1 over it (pinned by version and by the published checksum of its archive), then runs `cya-check scan --history` with `secrets.CYA_DENYLIST`, even when gitleaks has failed, so both sets of findings show. The workflow can also be started by hand (`workflow_dispatch`). `.gitleaks.toml` keeps the default rules and excludes only `testdata/scan/`, whose fixtures hold deliberately fake tokens for the `scan` check's own tests. All actions are pinned to full commit SHAs.
 
 ## Fixtures
 
-Every rule in checks 1 to 5, 7, 8 and 10 has a passing fixture and a failing
-fixture under `testdata/`, and a Go table test named after the rule it
-covers (for example `TestSkill_S7_ConsecutiveHyphens`). Check 6 is tested
+Every rule in checks 1 to 5, 7, 8 and 10 has a passing case and a failing
+case, and a Go test named after the rule it covers (for example
+`TestSkill_S7_ConsecutiveHyphens`). Most cases are fixtures under
+`testdata/`; some of the entry rules (E2's real time and duplicate ID, E6's
+Person, E7's self-check, E9's self-citation and Supersedes) and most of the
+ledger-mode rules are tested with inline strings in the test files instead. Check 6 is tested
 with recorded snapshot JSON, without touching the network; check 10's report
 writer is tested with a local `httptest` server. Fixtures use synthetic
 data only.

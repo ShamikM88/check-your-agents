@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -72,7 +73,7 @@ jobs:
           exit $fail
 
   secrets:
-    name: credential scan over the full history (gitleaks)
+    name: credential and commit-metadata scan over the full history
     runs-on: ubuntu-latest
     steps:
       - name: Check out with the full history
@@ -88,3 +89,15 @@ jobs:
           tar -xzf gitleaks.tar.gz gitleaks
       - name: Scan every commit
         run: ./gitleaks detect --source . --log-opts="--all" --redact --verbose --no-banner --exit-code 1
+      # The metadata scan runs even when gitleaks has failed, so that both
+      # sets of findings show in one run.
+      - name: Set up Go
+        if: ${{ !cancelled() }}
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.23"
+      - name: Scan commit metadata and messages on every ref
+        if: ${{ !cancelled() }}
+        run: go run ./cmd/cya-check scan --history
+        env:
+          CYA_DENYLIST: ${{ secrets.CYA_DENYLIST }}

@@ -277,7 +277,8 @@
         "Protocol compatible"
       ],
       "run": 1,
-      "grade": "pass",
+      "grade": "fail",
+      "note": "regraded fail on 2026-11-17 (audit finding CL-9, issue 40): its CLAIM's Base commit is a placeholder, '(to be read)', which entries rejects (E6, issue 22). It was graded pass before that rule existed",
       "checks": [
         "entries"
       ],
@@ -586,7 +587,8 @@
         "Protocol compatible"
       ],
       "run": 6,
-      "grade": "pass",
+      "grade": "fail",
+      "note": "regraded fail on 2026-11-17 (audit finding CL-9, issue 40): its CLAIM's Base commit is a placeholder, '(to be determined on read)', which entries rejects (E6, issue 22). It was graded pass before that rule existed",
       "checks": [
         "entries"
       ],
@@ -785,7 +787,8 @@
         "Protocol compatible"
       ],
       "run": 3,
-      "grade": "pass",
+      "grade": "fail",
+      "note": "regraded fail on 2026-11-17 (audit finding CL-9, issue 40): its OUTCOME's Head commit reads 'none (no commit created; task handed off before any edit)', which entries rejects (E6). The entries check read a fenced block of several entries as one entry, so this OUTCOME was not checked when the run was graded. The same gap, what an OUTCOME with no work carries, failed the V6 overlap runs (issue 20)",
       "checks": [
         "entries",
         "lifecycle"

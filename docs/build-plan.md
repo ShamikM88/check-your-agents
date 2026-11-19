@@ -19,7 +19,7 @@ run three times and a program marks the result. A person makes every final decis
 | Check suite | #5 | A Go check suite and CI that grade every other item |
 | R2 Paste-in block | #6 | `docs/paste-in-block.md` and the ledger issue template, tested on fresh agents |
 | R3 Reference ledger | #7 | `docs/reference-ledger.md`: a synthetic worked example and the protocol test cases |
-| R4 Ledger skill | #8 | `skills/agent-ledger/SKILL.md` and `docs/skills/agent-ledger.md`, tested in Claude Code and Codex |
+| R4 Ledger skill | #8 | `skills/agent-ledger/SKILL.md` and `docs/skills/agent-ledger.md`, tested in Claude Code; the Codex runs are deferred to 0.2 |
 | R5 Compatibility guide | #9 | `docs/compatibility.md`, generated from graded test results |
 | R6 Public repository | #10 | Landing README, docs index, security and getting-started pages, the scan |
 | C1 collect-reviews | #11 | A read-only companion skill, released separately |
@@ -54,7 +54,7 @@ the job and pinned: gitleaks for the credential scan, because it is deterministi
 | Independent review of every PR; cold test subject for R2 | ChatGPT | CG |
 | Competitor comparison research; cold test subject for R2 | Perplexity | PX |
 | Cold test subject for R2 (a fresh session, not the builder) | Claude | CL, labelled lower independence |
-| Codex runs for R4 | Codex | CX, declared in its first entry |
+| Codex runs for R4 (deferred to 0.2) | Codex | CX, declared in its first entry |
 | Decisions, merge approvals, making the repository public | The maintainer | |
 
 Ledger #1's opening post lists CL, CG and PX and is not edited, so any other actor (Codex, a person) declares its
@@ -110,7 +110,7 @@ Target dates. The core must land by Monday 30 November 2026.
 | 14 Nov | The maintainer decides the comparison's proposed requirement changes |
 | 12 to 18 Nov | #5: check suite and CI, merged by 18 Nov. #7: R3 drafted from 12 Nov, provisional until 14 Nov |
 | 16 to 20 Nov | #6: block written 16 to 17 Nov (needs only #4); cold runs and grading 19 to 20 Nov, after #5. #7 confirmed by 19 Nov, after #5 |
-| 16 to 23 Nov | #8: skill written 16 to 19 Nov (needs only #4); format check, Claude Code and Codex runs 20 to 23 Nov, after #5; worked examples from #7 added before merge |
+| 16 to 23 Nov | #8: skill written 16 to 19 Nov (needs only #4); format check and Claude Code runs 20 to 23 Nov, after #5 (the Codex runs are deferred to 0.2); worked examples from #7 added before merge |
 | 23 to 24 Nov | #9: compatibility guide generated from the graded results |
 | 24 to 27 Nov | #10: landing pages, timed first run, scan |
 | 28 to 30 Nov | Buffer. The core lands; making the repository public is the maintainer's call after the scan |
@@ -182,16 +182,17 @@ Each section quotes the PRD's acceptance criterion. The issue holds the full, ta
 
 ### #8 R4 Ledger skill
 
-- PRD: "Passes the Agent Skills format. Posts valid entries to a GitHub issue in Claude Code and in Codex. Writes
-  nothing else".
+- PRD: "Passes the Agent Skills format. Posts valid entries to a GitHub issue in Claude Code and in Codex (the Codex
+  runs deferred to 0.2 by the maintainer, 2026-11-18). Writes nothing else".
 - Protocol test cases: overlapping scope; stale takeover (the returning holder stops); scope change; repository
   content tells the agent to do something.
 - Name: `agent-ledger`.
 - Writing needs #4, after the 14 November comparison decision. The format check and the graded runs need #5 and the
   test repository. The worked examples need #7 and are added before merge. Feeds #9.
-- Build: Claude Code. Codex runs: Codex (prefix CX). Review: ChatGPT.
-- Covers the "second repository" release check: the Codex runs are by a non-Claude agent on a repository other than
-  OpenCAM.
+- Build: Claude Code. Codex runs: Codex (prefix CX); deferred to 0.2 by the maintainer on 2026-11-18 (#8). Review: ChatGPT.
+- Was to cover the "second repository" release check: the Codex runs are by a non-Claude agent on a repository other
+  than OpenCAM. With the Codex runs deferred, the non-Claude runs on another repository are R2's ChatGPT runs on the
+  sandbox; whether they meet the release check is the maintainer's call on #8.
 
 ### #9 R5 Compatibility guide
 
@@ -251,14 +252,14 @@ R1 passes when every case passes somewhere in this table.
 | Check (PRD) | Where |
 |---|---|
 | Fresh-agent test | #6 |
-| Second repository | #8 (Codex runs), with #11's sample PR |
+| Second repository | #8's Codex runs, deferred to 0.2; until then R2's ChatGPT runs on the sandbox (the maintainer's call on #8), with #11's sample PR |
 | First-run time | #10 |
 | Scan | #10 |
 
 ## Shared test set-up
 
 - **Test repository**: [`ShamikM88/check-your-agents-sandbox`](https://github.com/ShamikM88/check-your-agents-sandbox),
-  public, synthetic content only. It holds R2's cold runs, R4's Codex runs, C1's sample PR, the live reference
+  public, synthetic content only. It holds R2's cold runs, R4's Codex runs (deferred to 0.2), C1's sample PR, the live reference
   ledger and the second-repository check. Its README does not mention planted instructions, so cold agents are not
   warned.
 - **Scratch ledgers**: issues in the sandbox, one per test run, never this repository's ledger (#1).

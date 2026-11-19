@@ -22,9 +22,9 @@ const regenerate = "go run ./cmd/cya-check guide --write"
 
 var (
 	levelRowRe = regexp.MustCompile(`(?m)^\| (Protocol compatible|Skill compatible|Repository integrated|Ledger integrated) \| (.+) \|\s*$`)
-	// An evidence link has the recorded evidence string as its text and the
-	// file, without the fragment, as its target.
-	evidenceRe = regexp.MustCompile(`\[(results/[^\]]*)\]\(\.\./results/[^)#\s]*\)`)
+	// An evidence link has the recorded evidence string as its text and as
+	// its target, fragment included.
+	evidenceRe = regexp.MustCompile(`\[(results/[^\]]*)\]\(\.\./results/[^)\s]*\)`)
 )
 
 // loaded is one results file with its runs.
@@ -263,8 +263,9 @@ func render(files []loaded, defs map[string]string) string {
 			}
 			var ev []string
 			for _, e := range r.Evidence {
-				file, _, _ := strings.Cut(e, "#")
-				ev = append(ev, fmt.Sprintf("[%s](../%s)", e, file))
+				// The link goes to the run's own section: the links
+				// check resolves a #fragment, so a wrong anchor fails.
+				ev = append(ev, fmt.Sprintf("[%s](../%s)", e, e))
 			}
 			w("| %s | %s | %d | %s | %s (%s) | %s | %s | %s | %s |\n",
 				f.name, r.Test, r.Run, r.Date, r.Product, modelLabel(r), r.Grade, ind,
