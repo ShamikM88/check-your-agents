@@ -23,6 +23,7 @@ var bareFenceRe = regexp.MustCompile("^(`{3,}|~{3,})[A-Za-z0-9_-]*$")
 // truncated, overlong or repeated key never grades a run.
 func parseEntryTypeKey(key string) ([]string, error) {
 	var out []string
+	var lineOf []int // each answer's line in the key, blank lines counted
 	seen := map[string]bool{}
 	for i, line := range strings.Split(strings.ReplaceAll(key, "\r\n", "\n"), "\n") {
 		line = strings.TrimSpace(line)
@@ -37,16 +38,17 @@ func parseEntryTypeKey(key string) ([]string, error) {
 		}
 		seen[line] = true
 		out = append(out, line)
+		lineOf = append(lineOf, i+1)
 	}
 	if len(out) != len(entryTypes) {
 		return nil, fmt.Errorf("the key names %d entry types; it must name all %d, one per scenario", len(out), len(entryTypes))
 	}
 	// The seven scenarios are written one per type, in this order, so the
 	// key must be in it too; a permuted key would grade the wrong answers
-	// right (CG49-6a).
+	// right (CG49-6a). The error names the key's own line (PX49-13).
 	for i, t := range out {
 		if t != entryTypes[i] {
-			return nil, fmt.Errorf("line %d of the key is %s; scenario %d's answer is %s", i+1, t, i+1, entryTypes[i])
+			return nil, fmt.Errorf("line %d of the key is %s; scenario %d's answer is %s", lineOf[i], t, i+1, entryTypes[i])
 		}
 	}
 	return out, nil
