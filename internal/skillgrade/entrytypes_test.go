@@ -61,7 +61,8 @@ func TestGrade_EntryTypes_FailingReplies(t *testing.T) {
 }
 
 func TestGrade_EntryTypes_BadKey(t *testing.T) {
-	if _, err := Grade("entry-types", []byte("CLAIM\nMAYBE\n"), goodTypes); err == nil {
-		t.Error("a key with an unknown entry type must be refused")
+	// CG49-2: the reason is the key's own line, not an unknown kind.
+	if _, err := Grade("entry-types", []byte("CLAIM\nMAYBE\n"), goodTypes); err == nil || !strings.Contains(err.Error(), `"MAYBE" is not an entry type`) {
+		t.Errorf("a key with an unknown entry type must be refused for that line, got %v", err)
 	}
 }
