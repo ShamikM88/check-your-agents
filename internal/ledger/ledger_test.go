@@ -189,3 +189,16 @@ func TestLedger_HeadingIndentedUpToThreeSpaces(t *testing.T) {
 		}
 	}
 }
+
+// PX46-10: a near-miss heading inside a fence a comment leaves open is
+// reported, though the fence is closed before the comments are joined.
+func TestLedger_NearMissInAnUnclosedFence(t *testing.T) {
+	open := claim("PX-20261112T090000Z") + "\n~~~\n## STATUS · example/app#40 · PX (example-model-4)\n"
+	problems := CheckComments([]Comment{
+		{ID: 650, Body: open},
+		{ID: 651, Body: claim("PX-20261112T091000Z")},
+	}, Options{})
+	if !has(problems, "comment 650", "E1") {
+		t.Fatalf("expected E1 for the near-miss in comment 650's unclosed fence, got %v", problems)
+	}
+}
