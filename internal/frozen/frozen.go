@@ -34,7 +34,7 @@ var (
 // countHeadings counts the Markdown headings whose text starts with name:
 // ATX headings of any level, indented up to three spaces, and setext
 // headings (a line underlined with = or -). Lines inside fenced code blocks
-// are not headings.
+// and HTML comments are not headings.
 func countHeadings(text, name string) int {
 	lines := strings.Split(text, "\n")
 	// The container markers are read past first (PX43-16, CG43-4): a
@@ -42,22 +42,43 @@ func countHeadings(text, name string) int {
 	// item are rendered as such too, so a fence inside a quote is code
 	// (PX43-20).
 	contents := make([]string, len(lines))
+	// readable marks the lines outside fences and comments, in one pass in
+	// Markdown's order: a fence line inside a comment is not a fence, and
+	// `<!--` inside a fence is not a comment.
+	readable := make([]bool, len(lines))
+	fence, fenceInContainer, inComment := "", false, false
 	for i, line := range lines {
-		contents[i] = containerRe.ReplaceAllString(line, "")
-	}
-	n := 0
-	fence := ""
-	for i, content := range contents {
-		if m := fenceRe.FindStringSubmatch(content); m != nil {
-			switch {
-			case fence == "":
-				fence = m[1]
-			case m[1][0] == fence[0] && len(m[1]) >= len(fence) && strings.TrimSpace(content[strings.Index(content, m[1])+len(m[1]):]) == "":
+		content := containerRe.ReplaceAllString(line, "")
+		contents[i] = content
+		switch {
+		case fence != "":
+			// A fence opened at the top level is closed by a top-level
+			// line only: a quoted fence line inside it is its text
+			// (PX43-21). One opened in a container is closed in it.
+			closer := line
+			if fenceInContainer {
+				closer = content
+			}
+			if m := fenceRe.FindStringSubmatch(closer); m != nil && m[1][0] == fence[0] && len(m[1]) >= len(fence) && strings.TrimSpace(closer[strings.Index(closer, m[1])+len(m[1]):]) == "" {
 				fence = ""
 			}
-			continue
+		case inComment:
+			inComment = commentOpenAfter(content, true)
+		default:
+			if m := fenceRe.FindStringSubmatch(content); m != nil {
+				fence, fenceInContainer = m[1], content != line
+				continue
+			}
+			// A line that starts a comment is HTML, not a heading; a
+			// comment opened later in a line hides the lines after it until
+			// it closes (CG43-6).
+			readable[i] = !strings.HasPrefix(strings.TrimLeft(content, " "), "<!--")
+			inComment = commentOpenAfter(content, false)
 		}
-		if fence != "" {
+	}
+	n := 0
+	for i, content := range contents {
+		if !readable[i] {
 			continue
 		}
 		if m := atxRe.FindStringSubmatch(content); m != nil {
@@ -67,18 +88,135 @@ func countHeadings(text, name string) int {
 			continue
 		}
 		t := strings.TrimSpace(content)
-		if t != "" && len(content)-len(strings.TrimLeft(content, " ")) <= 3 && i+1 < len(lines) && setextRe.MatchString(contents[i+1]) && strings.HasPrefix(plainText(t), name) {
+		if t != "" && len(content)-len(strings.TrimLeft(content, " ")) <= 3 && i+1 < len(lines) && readable[i+1] && setextRe.MatchString(contents[i+1]) && strings.HasPrefix(plainText(t), name) {
 			n++
 		}
 	}
 	return n
 }
 
-// plainText removes inline emphasis and code markers from a heading's text,
-// so that `**Appendix A**` reads as Appendix A, as a reader sees it
-// (PX43-19).
+// commentOpenAfter reports whether an HTML comment is open at the end of s,
+// given whether one was open at its start. Outside a comment, `<!--` in a
+// code span opens nothing.
+func commentOpenAfter(s string, in bool) bool {
+	for {
+		if in {
+			k := strings.Index(s, "-->")
+			if k < 0 {
+				return true
+			}
+			s, in = s[k+3:], false
+			continue
+		}
+		t := withoutCodeSpans(s)
+		k := strings.Index(t, "<!--")
+		if k < 0 {
+			return false
+		}
+		s, in = t[k+4:], true
+	}
+}
+
+// withoutCodeSpans blanks each code span in s (a backtick run closed by a
+// run of the same length), keeping the other text where it was.
+func withoutCodeSpans(s string) string {
+	b := []byte(s)
+	for i := 0; i < len(b); {
+		if b[i] != '`' {
+			i++
+			continue
+		}
+		n := runAt(b, i)
+		end := -1
+		for j := i + n; j < len(b); {
+			if b[j] == '`' {
+				m := runAt(b, j)
+				if m == n {
+					end = j + m
+					break
+				}
+				j += m
+				continue
+			}
+			j++
+		}
+		if end < 0 {
+			i += n
+			continue
+		}
+		for k := i; k < end; k++ {
+			b[k] = ' '
+		}
+		i = end
+	}
+	return string(b)
+}
+
+// runAt returns the length of the backtick run starting at b[i].
+func runAt(b []byte, i int) int {
+	n := 0
+	for i+n < len(b) && b[i+n] == '`' {
+		n++
+	}
+	return n
+}
+
+var (
+	strongStarRe = regexp.MustCompile(`\*\*([^*]+)\*\*`)
+	emStarRe     = regexp.MustCompile(`\*([^*]+)\*`)
+	// Underscore emphasis opens and closes at a word's edge only, so a
+	// lone or inner underscore is a character (CG43-5).
+	strongUnderRe = regexp.MustCompile(`(^|[^\p{L}\p{N}_])__([^_]+)__([^\p{L}\p{N}_]|$)`)
+	emUnderRe     = regexp.MustCompile(`(^|[^\p{L}\p{N}_])_([^_]+)_([^\p{L}\p{N}_]|$)`)
+)
+
+// plainText reads a heading's text as a reader sees it: paired emphasis
+// markers are removed, so that `**Appendix A**` reads as Appendix A
+// (PX43-19), and a code span's text is kept as it is, underscores included
+// (PX43-22).
 func plainText(s string) string {
-	return strings.TrimSpace(strings.NewReplacer("*", "", "_", "", "`", "").Replace(s))
+	var out strings.Builder
+	b := []byte(s)
+	text := func(t string) {
+		for k := 0; k < 3; k++ {
+			t = strongStarRe.ReplaceAllString(t, "$1")
+			t = emStarRe.ReplaceAllString(t, "$1")
+			t = strongUnderRe.ReplaceAllString(t, "$1$2$3")
+			t = emUnderRe.ReplaceAllString(t, "$1$2$3")
+		}
+		out.WriteString(t)
+	}
+	start := 0
+	for i := 0; i < len(b); {
+		if b[i] != '`' {
+			i++
+			continue
+		}
+		n := runAt(b, i)
+		end := -1
+		for j := i + n; j < len(b); {
+			if b[j] == '`' {
+				m := runAt(b, j)
+				if m == n {
+					end = j
+					break
+				}
+				j += m
+				continue
+			}
+			j++
+		}
+		if end < 0 {
+			i += n
+			continue
+		}
+		text(s[start:i])
+		out.WriteString(s[i+n : end])
+		i = end + n
+		start = i
+	}
+	text(s[start:])
+	return strings.TrimSpace(out.String())
 }
 
 // Hash returns the SHA-256, in hexadecimal, of a block after Normalise.
