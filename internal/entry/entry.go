@@ -333,19 +333,31 @@ func parseEntry(lines []string, lineNo int) Entry {
 	inFence := false
 	var fch byte
 	var fn int
+	fenceOff := 0 // the column a fence inside an assertion's item is read from
 	for _, line := range lines[1:] {
+		indent := len(line) - len(strings.TrimLeft(line, " "))
 		if inFence {
-			if fenceCloses(line, fch, fn) {
+			closer := line
+			if fenceOff > 0 && indent >= fenceOff {
+				closer = line[fenceOff:]
+			}
+			if fenceCloses(closer, fch, fn) {
 				inFence = false
 			}
 			continue
 		}
-		if c, k, ok := fenceOpen(line); ok {
-			inFence, fch, fn = true, c, k
+		// A fence inside an assertion's item is indented from the item's
+		// text, so it is read from that column (PX46-17).
+		off := 0
+		if current != nil && indent >= itemCol {
+			off = itemCol
+		}
+		if c, k, ok := fenceOpen(line[off:]); ok {
+			inFence, fch, fn, fenceOff = true, c, k, off
 			// A fence that starts left of the assertion's text is outside
 			// its list item and ends it (PX46-16); one indented to the text
 			// is inside the item.
-			if current != nil && len(line)-len(strings.TrimLeft(line, " ")) < itemCol {
+			if current != nil && indent < itemCol {
 				current = nil
 			}
 			continue
@@ -377,7 +389,14 @@ func parseEntry(lines []string, lineNo int) Entry {
 			fmt.Sscanf(nm[1], "%d", &n)
 			e.Assertions = append(e.Assertions, Assertion{N: n, Text: strings.TrimSpace(nm[2])})
 			current = &e.Assertions[len(e.Assertions)-1]
-			itemCol = len(nm[1]) + 2 // the column of the text after "N. "
+			// The column of the text after "N." and its spaces, every space
+			// counted (PX46-17); five or more start indented code, so the
+			// text then starts one space after the marker.
+			spaces := 1 + len(nm[2]) - len(strings.TrimLeft(nm[2], " "))
+			if spaces > 4 {
+				spaces = 1
+			}
+			itemCol = len(nm[1]) + 1 + spaces
 			continue
 		}
 		if current == nil {

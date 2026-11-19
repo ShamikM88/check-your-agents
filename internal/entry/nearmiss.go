@@ -41,6 +41,8 @@ func isTemplateLine(line string) bool {
 }
 
 var (
-	taskPlaceholderRe  = regexp.MustCompile(`^<[^<>]+>$`)
-	actorPlaceholderRe = regexp.MustCompile(`^<[^<>]+>(?: \(<[^<>]+>\))?$`)
+	// A placeholder names something: an empty or blank pair is not one
+	// (PX46-18).
+	taskPlaceholderRe  = regexp.MustCompile(`^<[^<>]*[^<>\s][^<>]*>$`)
+	actorPlaceholderRe = regexp.MustCompile(`^<[^<>]*[^<>\s][^<>]*>(?: \(<[^<>]*[^<>\s][^<>]*>\))?$`)
 )
