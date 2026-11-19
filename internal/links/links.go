@@ -164,6 +164,28 @@ func stripCodeSpans(line string) string {
 	return b.String()
 }
 
+// commentOpenAfter reports whether an HTML comment is open at the end of
+// line, given whether one was open at its start. Outside a comment, `<!--`
+// in a code span opens nothing.
+func commentOpenAfter(line string, in bool) bool {
+	for {
+		if in {
+			k := strings.Index(line, "-->")
+			if k < 0 {
+				return true
+			}
+			line, in = line[k+3:], false
+			continue
+		}
+		t := stripCodeSpans(line)
+		k := strings.Index(t, "<!--")
+		if k < 0 {
+			return false
+		}
+		line, in = t[k+4:], true
+	}
+}
+
 // slug turns heading text into a GitHub anchor: markup removed, lower case,
 // punctuation dropped, spaces to hyphens.
 func slug(text string) string {
@@ -275,17 +297,37 @@ func readHeadings(md string) ([]heading, map[string]bool) {
 	paraStart := 0
 	paraKind := "plain" // the container of the paragraph being read
 	listCol := 0        // the content column of the open list item, or 0
+	inComment := false
 	for i, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
+		// Inside an HTML comment nothing is a heading or an anchor, and a
+		// fence line is not a fence, until the comment ends (CG48-4,
+		// PX48-16).
+		if inComment {
+			inComment = commentOpenAfter(line, true)
+			para = nil
+			continue
+		}
 		if f.step(line) {
 			para = nil
 			continue
 		}
 		// An explicit anchor counts only as HTML: not inside an inline code
-		// span, and not in an indented code block.
+		// span, not in an indented code block, and not in a comment.
 		if !strings.HasPrefix(line, "    ") && !strings.HasPrefix(line, "\t") {
-			for _, m := range htmlAnchorRe.FindAllStringSubmatch(htmlCommentRe.ReplaceAllString(stripCodeSpans(line), ""), -1) {
+			visible := htmlCommentRe.ReplaceAllString(stripCodeSpans(line), "")
+			if k := strings.Index(visible, "<!--"); k >= 0 {
+				visible = visible[:k]
+			}
+			for _, m := range htmlAnchorRe.FindAllStringSubmatch(visible, -1) {
 				explicit[strings.ToLower(m[1])] = true
 			}
+		}
+		// A comment opened on this line hides the lines after it; a line
+		// that starts with one is HTML, not a heading or a paragraph.
+		inComment = commentOpenAfter(line, false)
+		if c, _ := stripContainer(line); strings.HasPrefix(strings.TrimLeft(c, " "), "<!--") {
+			para = nil
+			continue
 		}
 		if strings.TrimSpace(line) == "" {
 			para = nil
@@ -340,6 +382,11 @@ func readHeadings(md string) ([]heading, map[string]bool) {
 			}
 			if strings.TrimSpace(content) == "" {
 				para = nil
+				continue
+			}
+			// Four spaces past the container's content start indented code,
+			// which cannot start a paragraph (PX44-10).
+			if len(para) == 0 && (strings.HasPrefix(content, "    ") || strings.HasPrefix(content, "\t")) {
 				continue
 			}
 			if len(para) == 0 {
