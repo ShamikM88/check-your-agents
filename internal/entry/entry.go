@@ -327,6 +327,7 @@ func parseEntry(lines []string, lineNo int) Entry {
 
 	inAssertions := false
 	var current *Assertion
+	itemCol := 0 // the content column of the current assertion's list item
 	// A fenced block inside an entry quotes text: a field or a Level line
 	// written in it is not the entry's own (PX44-9).
 	inFence := false
@@ -341,6 +342,12 @@ func parseEntry(lines []string, lineNo int) Entry {
 		}
 		if c, k, ok := fenceOpen(line); ok {
 			inFence, fch, fn = true, c, k
+			// A fence that starts left of the assertion's text is outside
+			// its list item and ends it (PX46-16); one indented to the text
+			// is inside the item.
+			if current != nil && len(line)-len(strings.TrimLeft(line, " ")) < itemCol {
+				current = nil
+			}
 			continue
 		}
 		if fm := fieldRe.FindStringSubmatch(line); fm != nil && !inAssertions {
@@ -370,6 +377,7 @@ func parseEntry(lines []string, lineNo int) Entry {
 			fmt.Sscanf(nm[1], "%d", &n)
 			e.Assertions = append(e.Assertions, Assertion{N: n, Text: strings.TrimSpace(nm[2])})
 			current = &e.Assertions[len(e.Assertions)-1]
+			itemCol = len(nm[1]) + 2 // the column of the text after "N. "
 			continue
 		}
 		if current == nil {

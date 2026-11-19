@@ -2,6 +2,7 @@ package entry
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -33,7 +34,13 @@ func NearMisses(md string) []string {
 // placeholder, not an entry.
 func isTemplateLine(line string) bool {
 	m := candidateHeadingRe.FindStringSubmatch(line)
-	// The task and the actor must be placeholders too (PX46-12): TYPE
-	// with a real task and actor is an unknown type, and reported.
-	return m != nil && m[1] == "TYPE" && strings.HasPrefix(strings.TrimSpace(m[2]), "<") && strings.Contains(m[3], "<")
+	// The task and the actor must be whole placeholders too (PX46-12,
+	// PX46-15): `<task ID>`, and `<actor>` or `<product> (<model>)`. TYPE
+	// with anything else is an unknown type, and reported.
+	return m != nil && m[1] == "TYPE" && taskPlaceholderRe.MatchString(strings.TrimSpace(m[2])) && actorPlaceholderRe.MatchString(strings.TrimSpace(m[3]))
 }
+
+var (
+	taskPlaceholderRe  = regexp.MustCompile(`^<[^<>]+>$`)
+	actorPlaceholderRe = regexp.MustCompile(`^<[^<>]+>(?: \(<[^<>]+>\))?$`)
+)
