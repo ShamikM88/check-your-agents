@@ -68,3 +68,14 @@ func TestSection_ExplicitAnchorIsNotASection(t *testing.T) {
 		t.Error("an explicit anchor must not name a section")
 	}
 }
+
+// PX44-8: a list item's paragraph and its indented underline are one
+// heading; a quote line followed by a new list item is not.
+func TestSection_ContainerKinds(t *testing.T) {
+	if got, ok := Section("# R\n\n- Evidence\n  --------\n\n  the body\n\n## Next\n", "evidence"); !ok || !strings.Contains(got, "the body") {
+		t.Errorf("expected the list item's setext heading to name a section, got %q, %v", got, ok)
+	}
+	if _, ok := Section("# R\n\n> Evidence\n- ----\n\nbody\n", "evidence"); ok {
+		t.Error("a quote line followed by a list item is not a setext heading")
+	}
+}
