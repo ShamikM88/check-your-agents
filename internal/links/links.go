@@ -372,14 +372,7 @@ func CheckTree(root string) []string {
 		for lineNo, line := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
 			// Inside an HTML comment nothing is read, not even a fence
 			// line, until the comment ends (PX48-9).
-			if inComment {
-				var rest string
-				rest, inComment = stripComments(line, true)
-				if inComment {
-					continue
-				}
-				line = rest
-			} else if f.step(line) {
+			if !inComment && f.step(line) {
 				openTag = ""
 				continue
 			}
@@ -388,10 +381,17 @@ func CheckTree(root string) []string {
 			}
 			// A link inside a code span or an HTML comment is not a link.
 			// Inline links, reference-style definitions and HTML links are
-			// all checked, inside block quotes and list items too.
+			// all checked, inside block quotes and list items too. What a
+			// line shows between comments is read whatever the state at its
+			// end (PX48-12).
 			var text string
-			text, inComment = stripComments(stripCodeSpans(line), false)
+			text, inComment = stripComments(stripCodeSpans(line), inComment)
 			content, padded := stripContainer(text)
+			if strings.TrimSpace(content) == "" {
+				// An empty line, or an empty block-quote or list line, ends
+				// the paragraph, so no tag is carried past it (PX48-13).
+				openTag = ""
+			}
 			if padded {
 				// A list marker and five or more spaces: indented code.
 				content = ""

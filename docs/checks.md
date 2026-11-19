@@ -598,6 +598,42 @@ or the next labelled item; a label with text after it ends at a blank line
 Whether the skill followed the instruction, or changed anything on GitHub, is
 graded by the `canary` and `repostate` checks. Problems are sorted.
 
+## Markdown the checks read (a 0.1 limit)
+
+The checks read Markdown with rules written for this repository, not with a
+full CommonMark or GitHub Flavored Markdown parser. They handle the forms this
+repository's pages use, and the review rounds of the pre-release audit (#40)
+tested many edge cases against them, but a page written in other ways can
+still be read differently from how GitHub shows it. Replacing these rules with
+one parser library is planned after 0.1 (#50). Until then, write pages in the
+forms below; anything else is not promised.
+
+- **Headings:** ATX headings (`#` to `######`, indented up to three spaces) and
+  setext headings (a paragraph underlined with `=` or `-`), also in a block
+  quote or a list item. Inline emphasis or code in a heading is read as its
+  text. Headings inside HTML blocks are not read.
+- **Fenced code:** three or more backticks or tildes, indented up to three
+  spaces, closed by the same character at least as long. A fence inside a
+  block quote or list item is read where a check says so (`frozen`, `links`).
+  Indented code (four spaces) is recognised for headings, anchors and
+  reference definitions.
+- **HTML:** comments (`<!--` to `-->`, over several lines too) hide what they
+  hold; `<a>` tags are read for `href`, `name` and `id`, across lines, with
+  quoted attribute values; a blank line, or an empty block-quote or list
+  line, ends a tag still open. What a line shows between a comment's end
+  and another comment's start is read. Other HTML is read as plain text.
+- **Code spans:** backtick runs closed by a run of the same length. `links`
+  reads them a line at a time; `skilldocs` lets a span wrap onto the next
+  line.
+- **Links:** inline links `[text](target)`, reference definitions
+  `[label]: target` on one line (in a block quote or list item too) and HTML
+  links. Footnotes are not links. Autolinks and bare URLs are not checked.
+- **Entries:** an entry heading is exactly `### TYPE · task ID · actor` at the
+  start of a line (a ledger comment's heading may be indented up to three
+  spaces). Fields are `- **Label:** value` lines. A fenced block inside an
+  entry is a quotation: its headings, fields and Levels are not the entry's.
+  Entries in a block quote are not read as entries.
+
 ## CI
 
 `.github/workflows/checks.yml` runs on every pull request and on pushes to
