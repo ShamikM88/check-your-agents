@@ -209,8 +209,9 @@ by line (up to six, then suppressed). Each marker must appear exactly once in
 unchanged copy placed first would hide an edit to the second. The PRD must
 also hold exactly one Markdown heading whose text starts `Appendix A`, and one
 starting `Appendix B`, in any form GitHub renders (indented up to three spaces,
-any level, or underlined with `=` or `-`, in a block quote or list item too),
-outside fenced code blocks.
+any level, or underlined with `=` or `-`, in a block quote or list item too,
+and with any emphasis or code markers in its text, such as `**Appendix A**`),
+outside fenced code blocks, a fence inside a block quote included.
 
 Comparing the two copies with each other cannot see a change made to both.
 So Appendix A is also pinned: its SHA-256 after the same normalisation must

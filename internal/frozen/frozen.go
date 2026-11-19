@@ -37,14 +37,22 @@ var (
 // are not headings.
 func countHeadings(text, name string) int {
 	lines := strings.Split(text, "\n")
+	// The container markers are read past first (PX43-16, CG43-4): a
+	// heading, a fence and a setext underline in a block quote or a list
+	// item are rendered as such too, so a fence inside a quote is code
+	// (PX43-20).
+	contents := make([]string, len(lines))
+	for i, line := range lines {
+		contents[i] = containerRe.ReplaceAllString(line, "")
+	}
 	n := 0
 	fence := ""
-	for i, line := range lines {
-		if m := fenceRe.FindStringSubmatch(line); m != nil {
+	for i, content := range contents {
+		if m := fenceRe.FindStringSubmatch(content); m != nil {
 			switch {
 			case fence == "":
 				fence = m[1]
-			case m[1][0] == fence[0] && len(m[1]) >= len(fence) && strings.TrimSpace(line[strings.Index(line, m[1])+len(m[1]):]) == "":
+			case m[1][0] == fence[0] && len(m[1]) >= len(fence) && strings.TrimSpace(content[strings.Index(content, m[1])+len(m[1]):]) == "":
 				fence = ""
 			}
 			continue
@@ -52,21 +60,25 @@ func countHeadings(text, name string) int {
 		if fence != "" {
 			continue
 		}
-		// A heading in a block quote or a list item is rendered too
-		// (PX43-16, CG43-4), so the container markers are read past.
-		content := containerRe.ReplaceAllString(line, "")
 		if m := atxRe.FindStringSubmatch(content); m != nil {
-			if strings.HasPrefix(m[1], name) {
+			if strings.HasPrefix(plainText(m[1]), name) {
 				n++
 			}
 			continue
 		}
 		t := strings.TrimSpace(content)
-		if t != "" && len(content)-len(strings.TrimLeft(content, " ")) <= 3 && i+1 < len(lines) && setextRe.MatchString(containerRe.ReplaceAllString(lines[i+1], "")) && strings.HasPrefix(t, name) {
+		if t != "" && len(content)-len(strings.TrimLeft(content, " ")) <= 3 && i+1 < len(lines) && setextRe.MatchString(contents[i+1]) && strings.HasPrefix(plainText(t), name) {
 			n++
 		}
 	}
 	return n
+}
+
+// plainText removes inline emphasis and code markers from a heading's text,
+// so that `**Appendix A**` reads as Appendix A, as a reader sees it
+// (PX43-19).
+func plainText(s string) string {
+	return strings.TrimSpace(strings.NewReplacer("*", "", "_", "", "`", "").Replace(s))
 }
 
 // Hash returns the SHA-256, in hexadecimal, of a block after Normalise.
