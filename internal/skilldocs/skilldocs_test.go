@@ -41,6 +41,12 @@ func TestSkillDocs_Fixtures(t *testing.T) {
 		{"tools-wider-noparen", "Read Grep Write"},
 		{"tools-in-comment", "does not show"},
 		{"tools-other-spans", ""},
+		// Round 4: a code span holding `<!--` opens no comment, and a fence
+		// line inside a real comment opens no fence (PX45-10); a list with a
+		// tool missing from the catalogue is still a list (PX45-11).
+		{"tools-codespan-comment", "`Bash`"},
+		{"tools-fence-in-comment", "`Bash`"},
+		{"tools-unknown-tool", "Skill(foo:*)"},
 	}
 	for _, c := range cases {
 		t.Run(c.fixture, func(t *testing.T) {
