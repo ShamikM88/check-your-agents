@@ -453,9 +453,12 @@ drift from the front matter.
   value counts without its quotes. When it has an `allowed-tools` value, the
   docs page must show that value in a code span, with any run of whitespace
   read as one space (as Markdown does when a span wraps onto the next line).
-  Every other code span on the page that lists tools with an argument in
-  parentheses, such as `Bash(rm:*)`, must be the same list: a page that also
-  shows a wider list fails, and so does a page that shows none. An
+  Every other code span on the page made only of tool names (Claude Code's
+  tools, such as `Bash`, `Read` or `Grep`, and MCP tools, `mcp__server__tool`),
+  with or without an argument in parentheses, must be the same list: a page
+  that also shows a wider list, or a bare `Bash`, fails, and so does a page
+  that shows none. A span inside an HTML comment is not shown, so it does not
+  count; a span such as `CLAIM` is not a tool list. An
   `allowed-tools` value that is not one line of text (a YAML list, say) is
   reported rather than skipped.
 - Rows and lines inside fenced code blocks are examples, not the page's own,

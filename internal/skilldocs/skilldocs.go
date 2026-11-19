@@ -23,10 +23,16 @@ var (
 	commandRowRe = regexp.MustCompile("^\\|\\s*`([^`]+)`\\s*\\|")
 	// codeSpanRe is one code span on a page.
 	codeSpanRe = regexp.MustCompile("`([^`]+)`")
-	// toolListRe is a code span that lists tools with their arguments,
-	// such as `Bash(git log:*), Read`: tool names, at least one with an
-	// argument in parentheses, separated by commas or spaces.
-	toolListRe = regexp.MustCompile(`^[A-Z][A-Za-z]*(?:\([^()]*\))?(?:(?:,\s*|\s+)[A-Z][A-Za-z]*(?:\([^()]*\))?)*$`)
+	// toolRe is one tool in an allowed-tools list: a Claude Code tool name
+	// or an MCP tool name (mcp__server__tool), with or without an argument
+	// in parentheses, such as `Bash(git log:*)` or a bare `Bash`.
+	toolRe = `(?:Bash|Read|Write|Edit|MultiEdit|Glob|Grep|LS|WebFetch|WebSearch|NotebookRead|NotebookEdit|Task|TodoWrite|mcp__[A-Za-z0-9_-]+)(?:\([^()]*\))?`
+	// toolListRe is a code span made only of tools, separated by commas or
+	// spaces. Every such span is a tool list, with or without parentheses
+	// (PX45-8, CG45-2); a span such as `CLAIM` is not one.
+	toolListRe = regexp.MustCompile(`^` + toolRe + `(?:(?:,\s*|\s+)` + toolRe + `)*$`)
+	// htmlCommentRe is an HTML comment, which a reader does not see.
+	htmlCommentRe = regexp.MustCompile(`(?s)<!--.*?-->`)
 )
 
 // collapse turns every run of whitespace into one space, as Markdown does
@@ -57,12 +63,14 @@ func allowedTools(skill string) (value string, present, text bool) {
 	return collapse(s), true, isText
 }
 
-// codeSpans returns every code span on a page, outside fences, with its
-// whitespace collapsed. A span may wrap onto the next line, as in
-// Markdown, so the lines are joined first.
+// codeSpans returns every code span a reader sees on a page, outside fences
+// and outside HTML comments (PX45-9), with its whitespace collapsed. A span
+// may wrap onto the next line, as in Markdown, so the lines are joined
+// first.
 func codeSpans(md string) []string {
 	var out []string
-	for _, m := range codeSpanRe.FindAllStringSubmatch(strings.Join(pageLines(md), "\n"), -1) {
+	visible := htmlCommentRe.ReplaceAllString(strings.Join(pageLines(md), "\n"), "")
+	for _, m := range codeSpanRe.FindAllStringSubmatch(visible, -1) {
 		out = append(out, collapse(m[1]))
 	}
 	return out
@@ -162,7 +170,7 @@ func Compare(skill, docs, name string) []string {
 			switch {
 			case s == want:
 				found = true
-			case strings.Contains(s, "(") && toolListRe.MatchString(s):
+			case toolListRe.MatchString(s):
 				p = append(p, fmt.Sprintf("%s: allowed-tools differs: SKILL.md says `%s`, the docs page also shows `%s`", name, want, s))
 			}
 		}
