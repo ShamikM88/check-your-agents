@@ -31,7 +31,16 @@ func fixtureRoot(t *testing.T, files map[string]string) string {
 		}
 	}
 	write("docs/prd.md", string(prd))
-	write("results/evidence.md", "# Evidence\n\n## run-a\n\nPlaceholder.\n")
+	// A run graded pass must point at an entry that passes the entries
+	// check, so the evidence holds one synthetic CLAIM.
+	write("results/evidence.md", "# Evidence\n\n## run-a\n\n"+
+		"### CLAIM · example/app#12 · ChatGPT (example-model-3)\n\n"+
+		"- **Entry ID:** CG-20261119T101500Z\n"+
+		"- **Task ID:** example/app#12\n"+
+		"- **Type:** CLAIM\n"+
+		"- **Actor:** ChatGPT, model example-model-3 (self-declared)\n"+
+		"- **Scope:** fix the date parser\n"+
+		"- **Base commit:** a1b2c3d\n")
 	for name, body := range files {
 		write("results/"+name, body)
 	}
@@ -109,7 +118,7 @@ func TestGuide_FixedSections(t *testing.T) {
 		"## Adjacent tools",
 		"Multi-Agent Ledger", "MAC",
 		"## Every graded run",
-		"[results/evidence.md#run-a](../results/evidence.md)",
+		"[results/evidence.md#run-a](../results/evidence.md#run-a)",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q", want)

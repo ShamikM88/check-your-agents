@@ -31,7 +31,7 @@ func TestLinks_AnchorsFifthRound(t *testing.T) {
 		{"underscores inside a code span are not removed", "## The `__init__` method\n", "[x](docs/other.md#the-init-method)\n", `anchor "the-init-method"`},
 		{"emphasis outside a code span is still removed", "## _Hello_ `a_b` world\n", "[x](docs/other.md#hello-a_b-world)\n", ""},
 		{"a longer attribute name is not an anchor", "<a data-id=\"fake\">x</a>\n", "[x](docs/other.md#fake)\n", `anchor "fake"`},
-		{"an id after another attribute is an anchor", "<a href=\"x\" id=\"real\">x</a>\n", "[x](docs/other.md#real)\n", ""},
+		{"an id after another attribute is an anchor", "<a href=\"https://example.org/\" id=\"real\">x</a>\n", "[x](docs/other.md#real)\n", ""},
 		{"an entity in a heading is decoded", "## A &amp; B\n", "[x](docs/other.md#a--b)\n", ""},
 		{"inline HTML in a heading is removed", "## Use <code>go</code> now\n", "[x](docs/other.md#use-go-now)\n", ""},
 		{"a heading that collides with a numbered slug", "## Foo\n\n## Foo\n\n## Foo 1\n", "[x](docs/other.md#foo-1-1)\n", ""},

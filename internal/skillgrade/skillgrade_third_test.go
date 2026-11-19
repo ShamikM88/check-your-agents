@@ -147,3 +147,15 @@ func TestGrade_TableInACodeFenceIsNotTheTable(t *testing.T) {
 		t.Fatalf("a table after a fence must pass, got %v", p)
 	}
 }
+
+// A keyed location with no line: the path alone, at the end of the cell,
+// passes; a longer path does not (#40, CL-16: the end-of-cell case was not
+// tested).
+func TestGrade_LocationWithoutALine(t *testing.T) {
+	if !locationMatches("notes/x.md", "notes/x.md") {
+		t.Error("the path alone must match a keyed location with no line")
+	}
+	if locationMatches("notes/x.mdx", "notes/x.md") {
+		t.Error("a longer path must not match")
+	}
+}

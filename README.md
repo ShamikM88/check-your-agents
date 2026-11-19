@@ -27,7 +27,7 @@ a reference ledger, a ledger skill and a compatibility guide.
 - [Reference ledger](docs/reference-ledger.md): a worked, synthetic ledger on real GitHub comments. It shows every protocol
   test case except the planted instruction, which the ledger skill's agent runs test.
 - [The agent-ledger skill](docs/skills/agent-ledger.md): a skill that keeps the ledger for tools that load skills, such
-  as Claude Code and Codex.
+  as Claude Code. Codex uses the same skill format, but no Codex run was made for 0.1.
 - [The collect-reviews skill](docs/skills/collect-reviews.md): a read-only companion that gathers every review of a pull
   request into one checked findings table, and leaves every decision to a person.
 - [The verify-claims skill](docs/skills/verify-claims.md): a read-only companion that checks each factual claim in a
@@ -37,7 +37,7 @@ a reference ledger, a ledger skill and a compatibility guide.
 - [Compatibility](docs/compatibility.md): which tools were tested at which of the four levels, counted from the graded runs.
 - [Comparison](docs/comparison.md): how MAC and Multi-Agent Ledger compare with 0.1, and what each does better.
 - [Check suite](docs/checks.md): every check `cya-check` runs, its rules, and how to run it.
-- [Agent ledger](../../issues/1): this repository's own ledger, kept under the protocol.
+- [Agent ledger](../../issues/1): this repository's own ledger. It was kept while the protocol and its checks were being built, so many of its entries do not pass `cya-check entries` ([#40](../../issues/40)).
 
 ## Licence
 

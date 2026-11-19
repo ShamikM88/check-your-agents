@@ -56,7 +56,7 @@ Rules:
 
 ## How to use it
 
-1. Open a ledger: a GitHub issue created from the **Agent ledger** issue template. Fill in the finding prefixes you use.
+1. Open a ledger: a GitHub issue with the opening post shown in [Getting started](getting-started.md). Fill in the finding prefixes you use.
 2. Copy the block above. Replace `<URL>` with the ledger issue's link, and `<task ID>` with the task, written as
    `owner/repo#N` for an issue or pull request, or `ledger:short-name` if there is none.
 3. Paste it into the agent's prompt, or into the repository's `AGENTS.md` (or your tool's equivalent), before the task
@@ -74,4 +74,4 @@ agent-ledger skill (issue #8) covers those for tools that load skills.
 ## What it does not do
 
 It does not give the agent access to anything. Whether the agent can read the repository, post to GitHub or run
-commands depends on the tool. The compatibility guide (issue #9) will say which tools were tested at which level.
+commands depends on the tool. The [compatibility guide](compatibility.md) says which tools were tested at which level.

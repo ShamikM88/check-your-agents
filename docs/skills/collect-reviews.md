@@ -21,7 +21,7 @@ These are the only commands the skill runs. All are read-only.
 Permission: the host's gh sign-in with read access to the repository. This skill never handles credential values and posts, replies, resolves, approves or edits nothing.
 
 Its `allowed-tools` field limits Claude Code to these command families:
-`Bash(gh repo view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api:*), Bash(git fetch:*), Bash(git show:*), Bash(git diff:*), Bash(git log:*)`.
+`Bash(gh repo view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api:*), Bash(git fetch), Bash(git fetch origin), Bash(git show:*), Bash(git diff:*), Bash(git log:*)`.
 The `gh api` pattern allows any request method, so that the skill stays read-only rests on its instructions: it makes read requests only. Give the sign-in no more access than the work needs. Tools that do not read `allowed-tools` use their own approval settings.
 
 ## What you get

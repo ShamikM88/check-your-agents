@@ -1,6 +1,7 @@
 package frozen
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -69,5 +70,54 @@ func TestFrozen_Repo(t *testing.T) {
 	}
 	if len(problems) != 0 {
 		t.Fatalf("the frozen protocol has drifted from Appendix A:\n%s", strings.Join(problems, "\n"))
+	}
+}
+
+// TestFrozen_Pinned_Repo checks the repository's own files against the
+// pinned hash of protocol 0.1.
+func TestFrozen_Pinned_Repo(t *testing.T) {
+	problems, err := CheckPinned(filepath.Join("..", "..", "docs", "protocol.md"), filepath.Join("..", "..", "docs", "prd.md"), Protocol01SHA256)
+	if err != nil {
+		t.Fatalf("CheckPinned: %v", err)
+	}
+	if len(problems) != 0 {
+		t.Fatalf("the frozen protocol no longer has the pinned hash:\n%s", strings.Join(problems, "\n"))
+	}
+}
+
+// TestFrozen_Pinned_BothCopiesChanged is the case the pair comparison
+// cannot see: the same edit made to Appendix A and to its copy. The two
+// still match each other, so only the pinned hash catches it.
+func TestFrozen_Pinned_BothCopiesChanged(t *testing.T) {
+	problems, err := CheckFiles(filepath.Join(dir, "protocol-ok.md"), filepath.Join(dir, "prd-ok.md"))
+	if err != nil || len(problems) != 0 {
+		t.Fatalf("the fixture pair must match each other first: %v %v", problems, err)
+	}
+	problems, err = CheckPinned(filepath.Join(dir, "protocol-ok.md"), filepath.Join(dir, "prd-ok.md"), Protocol01SHA256)
+	if err != nil {
+		t.Fatalf("CheckPinned: %v", err)
+	}
+	if len(problems) == 0 {
+		t.Fatal("a pair that matches each other but is not protocol 0.1 must fail the pinned check")
+	}
+	if !strings.Contains(strings.Join(problems, "\n"), "maintainer") {
+		t.Errorf("the message should say a protocol change needs the maintainer's approval, got %v", problems)
+	}
+}
+
+func TestFrozen_Pinned_HashOfFixture(t *testing.T) {
+	// The fixture pair passes when pinned to its own hash, so the check
+	// is the hash and nothing else.
+	data, err := os.ReadFile(filepath.Join(dir, "prd-ok.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	block, ok := ExtractSection(strings.ReplaceAll(string(data), "\r\n", "\n"), "## Appendix A", "## Appendix B")
+	if !ok {
+		t.Fatal("fixture has no Appendix A")
+	}
+	problems, err := CheckPinned(filepath.Join(dir, "protocol-ok.md"), filepath.Join(dir, "prd-ok.md"), Hash(block))
+	if err != nil || len(problems) != 0 {
+		t.Fatalf("expected the fixture to pass against its own hash, got %v %v", problems, err)
 	}
 }

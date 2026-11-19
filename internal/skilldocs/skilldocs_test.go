@@ -21,6 +21,32 @@ func TestSkillDocs_Fixtures(t *testing.T) {
 		{"orphan-docs", "docs/skills/old.md"},
 		{"fenced-fake", "date -u"},
 		{"indented-fence", "date -u"},
+		{"tools-ok", ""},
+		{"tools-differ", "allowed-tools"},
+		{"tools-missing", "allowed-tools"},
+		// Round 2: a quoted YAML value, a span wrapped onto an indented
+		// line and a list without parentheses all pass (CU45-3, CU45-4,
+		// PX45-6); a page that also shows a wider list fails (PX45-5), and
+		// so does an allowed-tools value that is not one line (PX45-7).
+		{"tools-quoted", ""},
+		{"tools-wrapped", ""},
+		{"tools-noparen", ""},
+		{"tools-wider", "Bash(rm:*)"},
+		{"tools-yaml-list", "allowed-tools"},
+		// Round 3: a second list with a bare tool name (PX45-8) or with no
+		// parentheses at all (CG45-2) fails; a list shown only inside an
+		// HTML comment is not shown (PX45-9); other code spans, such as
+		// `CLAIM`, are not tool lists.
+		{"tools-unrestricted", "`Bash`"},
+		{"tools-wider-noparen", "Read Grep Write"},
+		{"tools-in-comment", "does not show"},
+		{"tools-other-spans", ""},
+		// Round 4: a code span holding `<!--` opens no comment, and a fence
+		// line inside a real comment opens no fence (PX45-10); a list with a
+		// tool missing from the catalogue is still a list (PX45-11).
+		{"tools-codespan-comment", "`Bash`"},
+		{"tools-fence-in-comment", "`Bash`"},
+		{"tools-unknown-tool", "Skill(foo:*)"},
 	}
 	for _, c := range cases {
 		t.Run(c.fixture, func(t *testing.T) {

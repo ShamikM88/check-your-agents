@@ -11,9 +11,9 @@ import (
 	"fmt"
 	"html"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
-	"net/url"
 	"regexp"
 	"sort"
 	"strings"
@@ -22,6 +22,9 @@ import (
 
 var (
 	linkRe = regexp.MustCompile(`!?\[[^\]]*\]\(([^)\s]+)\)`)
+	// refDefRe is a reference-style link definition, `[label]: target`.
+	// A label that starts with ^ is a footnote, `[^1]: text`, not a link.
+	refDefRe = regexp.MustCompile(`^ {0,3}\[[^\]^][^\]]*\]:[ \t]*<?([^\s>]+)>?`)
 	// githubOnly matches ../issues/N and ../pull/N at any depth.
 	githubOnly = regexp.MustCompile(`^(\.\./)+(issues|pull)/[0-9]+$`)
 	headingRe  = regexp.MustCompile(`^ {0,3}#{1,6}[ \t]+(.*?)[ \t]*#*[ \t]*$`)
@@ -29,6 +32,10 @@ var (
 	mdLinkRe   = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
 	// htmlAnchorRe finds <a name="x"> and <a id="x">, which GitHub honours.
 	htmlAnchorRe = regexp.MustCompile(`<a\s+(?:[^>]*?\s)?(?:name|id)\s*=\s*"([^"]+)"`)
+	// anchorTagRe finds an <a> tag on one line, and anchorAttrRe each
+	// name="x" and id="x" in it, so a tag with both gives both (PX48-18).
+	anchorTagRe  = regexp.MustCompile(`<a\s[^>]*(?:>|$)`)
+	anchorAttrRe = regexp.MustCompile(`\s(?:name|id)\s*=\s*"([^"]+)"`)
 	// htmlTagRe finds an inline HTML tag in heading text.
 	htmlTagRe = regexp.MustCompile(`</?[A-Za-z][^>]*>`)
 	// emphasisRe matches _text_ and __text__ used as emphasis: the underscores
@@ -42,6 +49,9 @@ var (
 	// three spaces before it, one to four after). A line with no such prefix
 	// keeps its own indentation, so four spaces still make a code block.
 	containerRe = regexp.MustCompile(`^(?:(?: {0,3}>[ ]?)|(?: {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ ]{1,4}))+`)
+	// bareMarkersRe matches a list marker with nothing after it: an empty
+	// list item.
+	bareMarkersRe = regexp.MustCompile(`^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]*$`)
 )
 
 // fenceOpen reports whether line opens a fenced code block, and with which
@@ -164,6 +174,60 @@ func stripCodeSpans(line string) string {
 	return b.String()
 }
 
+// uncommented returns line without what HTML comments hold, given whether a
+// comment is open at its start, and whether one is open at its end. It reads
+// the line once, in source order (PX44-12): inside a comment only `-->`
+// counts, so a backtick there pairs with nothing; outside one, a code span
+// (a backtick run closed later on the line by a run of the same length) is
+// kept as written, and `<!--` in it opens nothing.
+func uncommented(line string, in bool) (string, bool) {
+	var b strings.Builder
+	for i := 0; i < len(line); {
+		if in {
+			k := strings.Index(line[i:], "-->")
+			if k < 0 {
+				return b.String(), true
+			}
+			i, in = i+k+3, false
+			continue
+		}
+		switch {
+		case line[i] == '`':
+			n := 0
+			for i+n < len(line) && line[i+n] == '`' {
+				n++
+			}
+			end := -1
+			for j := i + n; j < len(line); {
+				if line[j] != '`' {
+					j++
+					continue
+				}
+				m := 0
+				for j+m < len(line) && line[j+m] == '`' {
+					m++
+				}
+				if m == n {
+					end = j + m
+					break
+				}
+				j += m
+			}
+			if end < 0 {
+				end = i + n
+			}
+			b.WriteString(line[i:end])
+			i = end
+		case strings.HasPrefix(line[i:], "<!--"):
+			i, in = i+4, true
+		default:
+			b.WriteByte(line[i])
+			i++
+		}
+	}
+	return b.String(), in
+}
+
 // slug turns heading text into a GitHub anchor: markup removed, lower case,
 // punctuation dropped, spaces to hyphens.
 func slug(text string) string {
@@ -233,62 +297,158 @@ func slug(text string) string {
 	return s.String()
 }
 
-// anchors returns the anchors of the headings in md, outside fenced blocks.
-// A repeated heading's later slugs get -1, -2 and so on.
-func anchors(md string) map[string]bool {
-	out := map[string]bool{}
+// heading is one heading of a page: its anchor, its level, the line where
+// it starts (a setext heading starts at its paragraph's first line), and
+// the line after it, where its section starts.
+type heading struct {
+	anchor      string
+	level       int
+	first, body int
+}
+
+// readHeadings returns the headings of md, outside fenced blocks, in page
+// order, with GitHub's anchors (a repeated heading's later slugs get -1, -2
+// and so on), and the explicit HTML anchors (`<a name>`, `<a id>`). The
+// links check and Section both read headings here, so an anchor one
+// accepts the other finds.
+func readHeadings(md string) ([]heading, map[string]bool) {
+	var hs []heading
+	explicit := map[string]bool{}
+	taken := map[string]bool{}
 	seen := map[string]int{}
-	add := func(text string) {
+	anchorOf := func(text string) string {
 		sl := slug(text)
-		if !out[sl] {
-			out[sl] = true
-			return
+		if !taken[sl] {
+			taken[sl] = true
+			return sl
 		}
 		// The slug is taken: count up until a free one is found, as GitHub
 		// does, so a heading "Foo 1" after two "Foo" becomes foo-1-1.
 		n := seen[sl]
 		for {
 			n++
-			if cand := fmt.Sprintf("%s-%d", sl, n); !out[cand] {
-				out[cand] = true
+			if cand := fmt.Sprintf("%s-%d", sl, n); !taken[cand] {
+				taken[cand] = true
 				seen[sl] = n
-				return
+				return cand
 			}
 		}
 	}
 	var f fence
 	var para []string // the lines of the paragraph being read
-	for _, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
-		if f.step(line) {
+	paraStart := 0
+	paraKind := "plain" // the container of the paragraph being read
+	listCol := 0        // the content column of the open list item, or 0
+	inComment := false
+	// addAnchors records the explicit anchors in what a reader sees of a
+	// line: not inside a code span. Every name and id of a tag counts
+	// (PX48-18).
+	addAnchors := func(visible string) {
+		for _, tag := range anchorTagRe.FindAllString(stripCodeSpans(visible), -1) {
+			for _, m := range anchorAttrRe.FindAllStringSubmatch(tag, -1) {
+				explicit[strings.ToLower(m[1])] = true
+			}
+		}
+	}
+	for i, line := range strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n") {
+		// Inside an HTML comment nothing is a heading or an anchor, and a
+		// fence line is not a fence, until the comment ends (CG48-4,
+		// PX48-16). The line that ends it is HTML, but an anchor after the
+		// end is read (PX44-12).
+		if inComment {
+			var rest string
+			rest, inComment = uncommented(line, true)
+			addAnchors(rest)
 			para = nil
 			continue
 		}
-		// An explicit anchor counts only as HTML: not inside an inline code
-		// span, and not in an indented code block.
-		if !strings.HasPrefix(line, "    ") && !strings.HasPrefix(line, "\t") {
-			for _, m := range htmlAnchorRe.FindAllStringSubmatch(htmlCommentRe.ReplaceAllString(stripCodeSpans(line), ""), -1) {
-				out[strings.ToLower(m[1])] = true
-			}
+		if f.step(line) {
+			para = nil
+			continue
 		}
 		if strings.TrimSpace(line) == "" {
 			para = nil
 			continue
 		}
+		// Indented code, outside a paragraph, is code: it holds no heading,
+		// no anchor and no comment opener (PX44-10, PX44-11). Four spaces
+		// count from the container's content start.
 		content, padded := stripContainer(line)
-		inContainer := content != line
-		if padded {
-			// A list marker followed by five or more spaces: indented code.
+		if content == line && listCol > 0 && len(line)-len(strings.TrimLeft(line, " ")) >= listCol {
+			content = line[listCol:]
+		}
+		if padded || (len(para) == 0 && (strings.HasPrefix(content, "    ") || strings.HasPrefix(content, "\t"))) {
+			// A list marker followed by five or more spaces starts
+			// indented code too.
 			para = nil
 			continue
 		}
+		// What a reader sees of the line: comments removed, read in source
+		// order with code spans (PX44-12). A comment opened here hides the
+		// lines after it; a line that starts with one is HTML, not a
+		// heading or a paragraph. A comment inside a heading is not part of
+		// its name (PX44-13, CG44-2).
+		line, inComment = uncommented(line, false)
+		addAnchors(line)
+		if strings.HasPrefix(strings.TrimLeft(content, " "), "<!--") {
+			para = nil
+			continue
+		}
+		content, _ = stripContainer(line)
+		// The container a line belongs to (PX44-8): a block quote of some
+		// depth, a list item (a marker line starts a new one), a list item's
+		// continuation (indented to its content), or none.
+		kind, newItem := "plain", false
+		if prefix := line[:len(line)-len(content)]; prefix != "" {
+			if listMarkerRe.MatchString(prefix) {
+				kind, newItem, listCol = fmt.Sprintf("list:%d", len(prefix)), true, len(prefix)
+			} else {
+				kind = fmt.Sprintf("quote:%d", strings.Count(prefix, ">"))
+			}
+		} else if listCol > 0 && len(line)-len(strings.TrimLeft(line, " ")) >= listCol {
+			kind, content = fmt.Sprintf("list:%d", listCol), line[listCol:]
+		} else {
+			listCol = 0
+		}
+		inContainer := kind != "plain"
 		if m := headingRe.FindStringSubmatch(content); m != nil {
-			add(m[1])
+			t := strings.TrimLeft(content, " ")
+			hs = append(hs, heading{anchorOf(m[1]), len(t) - len(strings.TrimLeft(t, "#")), i, i + 1})
 			para = nil
 			continue
 		}
-		// A list item or a block quote line is not part of a setext paragraph.
-		if inContainer {
+		// Inside a block quote or list item, a paragraph and its setext
+		// underline are both prefixed; such a paragraph is read on its own,
+		// never joined to a plain one (PX44-6).
+		// A paragraph and its underline must be in the same container, and a
+		// new list item starts a new paragraph.
+		if kind != paraKind || newItem {
 			para = nil
+		}
+		paraKind = kind
+		if inContainer {
+			if m := setextRe.FindStringSubmatch(content); m != nil && len(para) > 0 && !newItem {
+				level := 2
+				if m[1][0] == '=' {
+					level = 1
+				}
+				hs = append(hs, heading{anchorOf(strings.Join(para, " ")), level, paraStart, i + 1})
+				para = nil
+				continue
+			}
+			if strings.TrimSpace(content) == "" {
+				para = nil
+				continue
+			}
+			// Four spaces past the container's content start indented code,
+			// which cannot start a paragraph (PX44-10).
+			if len(para) == 0 && (strings.HasPrefix(content, "    ") || strings.HasPrefix(content, "\t")) {
+				continue
+			}
+			if len(para) == 0 {
+				paraStart = i
+			}
+			para = append(para, strings.TrimSpace(content))
 			continue
 		}
 		// An indented line cannot start a paragraph, so it is code; inside a
@@ -298,12 +458,29 @@ func anchors(md string) map[string]bool {
 		}
 		// A paragraph followed by === or --- is a setext heading, and the
 		// heading is the whole paragraph, however many lines it has.
-		if setextRe.MatchString(line) && len(para) > 0 {
-			add(strings.Join(para, " "))
+		if m := setextRe.FindStringSubmatch(line); m != nil && len(para) > 0 {
+			level := 2
+			if m[1][0] == '=' {
+				level = 1
+			}
+			hs = append(hs, heading{anchorOf(strings.Join(para, " ")), level, paraStart, i + 1})
 			para = nil
 			continue
 		}
+		if len(para) == 0 {
+			paraStart = i
+		}
 		para = append(para, strings.TrimSpace(line))
+	}
+	return hs, explicit
+}
+
+// anchors returns the anchors of the headings in md, outside fenced blocks,
+// and its explicit HTML anchors.
+func anchors(md string) map[string]bool {
+	hs, out := readHeadings(md)
+	for _, h := range hs {
+		out[h.anchor] = true
 	}
 	return out
 }
@@ -356,13 +533,75 @@ func CheckTree(root string) []string {
 			continue
 		}
 		var f fence
+		// An HTML tag may run over several lines: `<a` on one line and
+		// `href=` on the next. The open tag is carried to the next line,
+		// and its link is reported on the line where the tag began.
+		// An HTML tag may run over several lines: `<a` on one line and
+		// `href=` on the next. The open tag is carried to the next line, and
+		// its link is reported on the line where the tag began; a blank line
+		// ends it. An HTML comment may run over several lines too.
+		var openTag string
+		openLine := 0
+		inComment := false
 		for lineNo, line := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
-			if f.step(line) {
+			// Inside an HTML comment nothing is read, not even a fence
+			// line, until the comment ends (PX48-9).
+			if !inComment && f.step(line) {
+				openTag = ""
 				continue
 			}
+			if strings.TrimSpace(line) == "" {
+				openTag = ""
+			}
 			// A link inside a code span or an HTML comment is not a link.
-			for _, m := range linkRe.FindAllStringSubmatch(htmlCommentRe.ReplaceAllString(stripCodeSpans(line), ""), -1) {
-				target := m[1]
+			// Inline links, reference-style definitions and HTML links are
+			// all checked, inside block quotes and list items too. What a
+			// line shows between comments is read whatever the state at its
+			// end (PX48-12).
+			var text string
+			text, inComment = visibleText(line, inComment)
+			content, padded := stripContainer(text)
+			if strings.TrimSpace(content) == "" || bareMarkersRe.MatchString(content) {
+				// An empty line, or an empty block-quote or list line (a
+				// bare marker too, PX48-15), ends the paragraph, so no tag
+				// is carried past it (PX48-13).
+				openTag = ""
+			}
+			if padded {
+				// A list marker and five or more spaces: indented code.
+				content = ""
+			}
+			type target struct {
+				value string
+				line  int
+			}
+			var targets []target
+			for _, m := range linkRe.FindAllStringSubmatch(text, -1) {
+				targets = append(targets, target{m[1], lineNo + 1})
+			}
+			if m := refDefRe.FindStringSubmatch(content); m != nil {
+				targets = append(targets, target{m[1], lineNo + 1})
+			}
+			html, carried := content, 0
+			if openTag != "" {
+				html, carried = openTag+" "+content, len(openTag)+1
+			}
+			tags, open, openAt := aTags(html)
+			for _, tag := range tags {
+				at := lineNo + 1
+				if tag.start < carried {
+					at = openLine
+				}
+				if href, ok := hrefOf(tag.text); ok {
+					targets = append(targets, target{href, at})
+				}
+			}
+			openTag = open
+			if open != "" && openAt >= carried {
+				openLine = lineNo + 1
+			}
+			for _, tg := range targets {
+				target, lineNo := tg.value, tg.line-1
 				if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") ||
 					strings.HasPrefix(target, "mailto:") {
 					continue
@@ -449,3 +688,35 @@ func hasAnchor(md, frag string) bool {
 	}
 	return anchors(md)[strings.ToLower(frag)]
 }
+
+// Section returns the part of md under the heading whose anchor is frag:
+// from the line after that heading to the next heading of the same or a
+// higher level, or to the end. It reads headings as the links check does
+// (ATX and setext, in block quotes and list items too, outside fenced
+// blocks), and compares the fragment ignoring case and after decoding
+// %-escapes, as hasAnchor does. It reports whether the heading was found.
+func Section(md, frag string) (string, bool) {
+	if dec, err := url.PathUnescape(frag); err == nil {
+		frag = dec
+	}
+	frag = strings.ToLower(frag)
+	lines := strings.Split(strings.ReplaceAll(md, "\r\n", "\n"), "\n")
+	hs, _ := readHeadings(md)
+	for k, h := range hs {
+		if h.anchor != frag {
+			continue
+		}
+		end := len(lines)
+		for _, next := range hs[k+1:] {
+			if next.level <= h.level {
+				end = next.first
+				break
+			}
+		}
+		return strings.Join(lines[h.body:end], "\n"), true
+	}
+	return "", false
+}
+
+// listMarkerRe finds a list marker in a container prefix.
+var listMarkerRe = regexp.MustCompile(`(?:^|[ >])(?:[-*+]|[0-9]{1,9}[.)])[ ]`)

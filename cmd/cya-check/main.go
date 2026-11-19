@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,17 +17,18 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/entry"
 	"github.com/ShamikM88/check-your-agents/internal/frozen"
 	"github.com/ShamikM88/check-your-agents/internal/guide"
-	"github.com/ShamikM88/check-your-agents/internal/links"
+	"github.com/ShamikM88/check-your-agents/internal/ledger"
 	"github.com/ShamikM88/check-your-agents/internal/lifecycle"
+	"github.com/ShamikM88/check-your-agents/internal/links"
 	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
 	"github.com/ShamikM88/check-your-agents/internal/release"
 	"github.com/ShamikM88/check-your-agents/internal/repostate"
 	"github.com/ShamikM88/check-your-agents/internal/results"
-	"github.com/ShamikM88/check-your-agents/internal/unchanged"
 	"github.com/ShamikM88/check-your-agents/internal/scan"
 	"github.com/ShamikM88/check-your-agents/internal/skilldocs"
 	"github.com/ShamikM88/check-your-agents/internal/skillfmt"
 	"github.com/ShamikM88/check-your-agents/internal/skillgrade"
+	"github.com/ShamikM88/check-your-agents/internal/unchanged"
 	"github.com/ShamikM88/check-your-agents/internal/words"
 )
 
@@ -97,14 +99,15 @@ func usage() {
 	fmt.Fprintf(os.Stderr, `usage: cya-check <subcommand> [args]
 
 subcommands:
-  all                                   run checks 1, 3, 4, 5, 8, 11 and 12 over the repository
+  all                                   run the repository's own checks (see docs/checks.md)
   entries <file> [--exported] [--allow-external-cites]
+  entries --comments <comments.json> --issue <N> [--allow-external-cites]
   lifecycle <ledger.md> <expected.json>
   frozen [protocol.md] [prd.md]
   skills [path...]
   words [file]
   links [root]
-  scan [root]
+  scan [root] | scan --history [root] | scan --github <owner/repo>
   repostate snapshot <owner/repo> <out.json>
   repostate diff <a.json> <b.json> [--allow-comments-on N] [--json out.json]
   unchanged snapshot <owner/repo> <out.json>
@@ -122,23 +125,18 @@ subcommands:
 func runAll() ([]string, error) {
 	var problems []string
 
-	// 1. Entries: the examples in docs/protocol.md are part of the input.
-	proto, err := os.ReadFile("docs/protocol.md")
-	if err != nil {
-		return nil, fmt.Errorf("reading docs/protocol.md: %w", err)
-	}
-	if p := entry.Check(string(proto), entry.Options{}); len(p) > 0 {
-		fmt.Println("== entries (docs/protocol.md) ==")
-		for _, x := range p {
-			fmt.Println(x)
-		}
-		problems = append(problems, p...)
+	// 1. Entries: every committed file that holds entries. The examples in
+	// docs/protocol.md double as a conformance ledger; the reference ledger
+	// is an exported copy, so it carries Source URI and Time; a skill's
+	// worked examples cite entries the page does not show.
+	if p, err := checkEntryFiles(entryRoot); err != nil {
+		return nil, err
 	} else {
-		fmt.Println("== entries: OK (docs/protocol.md)")
+		problems = append(problems, p...)
 	}
 
 	// 3. Frozen text.
-	if p, err := frozen.CheckFiles("docs/protocol.md", "docs/prd.md"); err != nil {
+	if p, err := frozenDefault(); err != nil {
 		return nil, err
 	} else if len(p) > 0 {
 		fmt.Println("== frozen ==")
@@ -264,6 +262,57 @@ func runAll() ([]string, error) {
 	return problems, nil
 }
 
+// entryFile is a committed file that holds entries, with the options its
+// entries are checked with.
+type entryFile struct {
+	path string
+	opt  entry.Options
+}
+
+// entryFiles lists the committed files under root that hold entries:
+// docs/protocol.md, the exported reference ledger, and every skill whose
+// SKILL.md shows worked examples. A file that does not exist is left out,
+// except docs/protocol.md, whose absence is an error when it is read.
+func entryFiles(root string) []entryFile {
+	files := []entryFile{{path: filepath.Join(root, "docs", "protocol.md")}}
+	if _, err := os.Stat(filepath.Join(root, "docs", "reference-ledger.md")); err == nil {
+		files = append(files, entryFile{filepath.Join(root, "docs", "reference-ledger.md"), entry.Options{Exported: true}})
+	}
+	skills, _ := filepath.Glob(filepath.Join(root, "skills", "*", "SKILL.md"))
+	sort.Strings(skills)
+	for _, sk := range skills {
+		data, err := os.ReadFile(sk)
+		if err == nil && len(entry.Parse(strings.ReplaceAll(string(data), "\r\n", "\n"))) > 0 {
+			files = append(files, entryFile{sk, entry.Options{AllowExternalCites: true}})
+		}
+	}
+	return files
+}
+
+// checkEntryFiles runs the entries check over every file entryFiles finds
+// under root, with that file's options, and prints a line per file. Each
+// problem is prefixed with the file's path. `all` runs it on ".".
+func checkEntryFiles(root string) ([]string, error) {
+	var problems []string
+	for _, f := range entryFiles(root) {
+		data, err := os.ReadFile(f.path)
+		if err != nil {
+			return nil, fmt.Errorf("reading %s: %w", f.path, err)
+		}
+		name := filepath.ToSlash(f.path)
+		if p := entry.Check(string(data), f.opt); len(p) > 0 {
+			fmt.Printf("== entries (%s) ==\n", name)
+			for _, x := range p {
+				fmt.Println(name + ": " + x)
+				problems = append(problems, name+": "+x)
+			}
+		} else {
+			fmt.Printf("== entries: OK (%s)\n", name)
+		}
+	}
+	return problems, nil
+}
+
 // checkSkillsDefault checks every skills/*/ folder; with no skills/ directory
 // the check is skipped and passes, because the kit's skills land with #8.
 func checkSkillsDefault() ([]string, error) {
@@ -297,8 +346,8 @@ func checkSkillDirs(dirs []string) []string {
 	return problems
 }
 
-// trackedFiles returns the git-tracked files under root, excluding testdata/
-// (whose fixtures carry synthetic violations by design).
+// trackedFiles returns the git-tracked files under root, excluding
+// testdata/scan/ (the scan's own fixtures, which carry fake tokens by design).
 func trackedFiles(root string) ([]string, error) {
 	files, err := gitLsFiles(root)
 	if err != nil {
@@ -306,7 +355,10 @@ func trackedFiles(root string) ([]string, error) {
 	}
 	var kept []string
 	for _, f := range files {
-		if strings.HasPrefix(filepath.ToSlash(f), "testdata/") || strings.HasPrefix(filepath.ToSlash(f), ".git") {
+		// Only the scan's own fixtures are left out: they hold fake
+		// tokens on purpose. Everything else that is tracked is read,
+		// including .github/ and the other fixtures.
+		if strings.HasPrefix(filepath.ToSlash(f), "testdata/scan/") {
 			continue
 		}
 		kept = append(kept, filepath.Join(root, f))
@@ -338,20 +390,66 @@ func envDenylist() ([]string, bool) {
 }
 
 func runEntries(args []string) ([]string, error) {
+	const usage = "usage: cya-check entries <file> [--exported] [--allow-external-cites] | entries --comments <comments.json> --issue <N> [--allow-external-cites]"
 	var opt entry.Options
 	var files []string
+	var comments string
+	issue := 0
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--exported":
 			opt.Exported = true
 		case "--allow-external-cites":
 			opt.AllowExternalCites = true
+		case "--comments", "--issue":
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("%s needs a value; %s", args[i], usage)
+			}
+			if args[i] == "--comments" {
+				comments = args[i+1]
+			} else {
+				n, err := strconv.Atoi(args[i+1])
+				if err != nil || n < 1 {
+					return nil, fmt.Errorf("--issue needs an issue number; %s", usage)
+				}
+				issue = n
+			}
+			i++
 		default:
 			files = append(files, args[i])
 		}
 	}
-	if len(files) != 1 {
-		return nil, fmt.Errorf("usage: cya-check entries <file> [--exported] [--allow-external-cites]")
+	if comments != "" {
+		// A ledger as GitHub stores it: the comments of one issue, from a
+		// snapshot taken with `unchanged snapshot` (the check stays offline).
+		if issue == 0 || len(files) != 0 || opt.Exported {
+			return nil, fmt.Errorf(usage)
+		}
+		data, err := os.ReadFile(comments)
+		if err != nil {
+			return nil, err
+		}
+		var snap unchanged.Snapshot
+		if err := json.Unmarshal(data, &snap); err != nil {
+			return nil, fmt.Errorf("parse %s: %w", comments, err)
+		}
+		var list []unchanged.Comment
+		for _, c := range snap.Comments {
+			if c.Issue == issue {
+				list = append(list, c)
+			}
+		}
+		// Comment IDs grow with time, so their order is the posting order.
+		sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
+		var lc []ledger.Comment
+		for _, c := range list {
+			lc = append(lc, ledger.Comment{ID: c.ID, Body: c.Body})
+		}
+		fmt.Printf("%d comments read on issue %d\n", len(lc), issue)
+		return ledger.CheckComments(lc, ledger.Options{AllowExternalCites: opt.AllowExternalCites}), nil
+	}
+	if len(files) != 1 || issue != 0 {
+		return nil, fmt.Errorf(usage)
 	}
 	data, err := os.ReadFile(files[0])
 	if err != nil {
@@ -367,16 +465,24 @@ func runLifecycle(args []string) ([]string, error) {
 	return lifecycle.CheckFile(args[0], args[1])
 }
 
+// frozenDefault checks the repository's own pair: the two copies must match
+// each other and the pinned hash of protocol 0.1. `frozen` with no
+// arguments and `all` both run it.
+func frozenDefault() ([]string, error) {
+	return frozen.CheckPinned("docs/protocol.md", "docs/prd.md", frozen.Protocol01SHA256)
+}
+
 func runFrozen(args []string) ([]string, error) {
-	proto, prd := "docs/protocol.md", "docs/prd.md"
 	switch len(args) {
 	case 0:
+		return frozenDefault()
 	case 2:
-		proto, prd = args[0], args[1]
+		// A pair named on the command line is compared with each other
+		// only: the pinned hash belongs to this repository's protocol.
+		return frozen.CheckFiles(args[0], args[1])
 	default:
 		return nil, fmt.Errorf("usage: cya-check frozen [protocol.md] [prd.md]")
 	}
-	return frozen.CheckFiles(proto, prd)
 }
 
 func runSkills(args []string) ([]string, error) {
@@ -413,19 +519,70 @@ func runLinks(args []string) ([]string, error) {
 	return links.CheckTree(root), nil
 }
 
-func runScan(args []string) ([]string, error) {
-	root := "."
-	if len(args) > 1 {
-		return nil, fmt.Errorf("usage: cya-check scan [root]")
+// denylistStatus says whether the private deny-list was part of a scan, so
+// that a clean result never hides that the list was missing (CU43-2).
+func denylistStatus(set bool) string {
+	if set {
+		return "with the deny-list"
 	}
-	if len(args) == 1 {
-		root = args[0]
+	return "CYA_DENYLIST is not set; pattern scan only"
+}
+
+func runScan(args []string) ([]string, error) {
+	const usage = "usage: cya-check scan [root] | scan --history [root] | scan --github <owner/repo>"
+	mode, rest := "files", args
+	if len(args) > 0 && strings.HasPrefix(args[0], "--") {
+		switch args[0] {
+		case "--history":
+			mode = "history"
+		case "--github":
+			mode = "github"
+		default:
+			return nil, fmt.Errorf("unknown flag %q; %s", args[0], usage)
+		}
+		rest = args[1:]
+	}
+	denylist, denylistSet := envDenylist()
+	switch mode {
+	case "history":
+		// Commit metadata and messages on every ref the clone holds.
+		root := "."
+		if len(rest) > 1 {
+			return nil, fmt.Errorf(usage)
+		}
+		if len(rest) == 1 {
+			root = rest[0]
+		}
+		problems, commits, err := scan.ScanHistory(root, denylist)
+		if err != nil {
+			return nil, err
+		}
+		fmt.Printf("%d commits read on every ref the clone holds, git notes left out (%s)\n", commits, denylistStatus(denylistSet))
+		return problems, nil
+	case "github":
+		// Issue, pull request, comment and review text. Uses the
+		// network by design, like repostate snapshot; never run in CI.
+		if len(rest) != 1 {
+			return nil, fmt.Errorf(usage)
+		}
+		texts, err := scan.GitHubTexts(rest[0], scan.GhAPI)
+		if err != nil {
+			return nil, err
+		}
+		fmt.Printf("%d texts read from %s (%s)\n", len(texts), rest[0], denylistStatus(denylistSet))
+		return scan.ScanTexts(texts, denylist), nil
+	}
+	root := "."
+	if len(rest) > 1 {
+		return nil, fmt.Errorf(usage)
+	}
+	if len(rest) == 1 {
+		root = rest[0]
 	}
 	files, err := trackedFiles(root)
 	if err != nil {
 		return nil, err
 	}
-	denylist, _ := envDenylist()
 	return scan.ScanPaths(files, denylist), nil
 }
 
@@ -741,3 +898,7 @@ func runGuide(args []string) ([]string, error) {
 	}
 	return guide.Check(".")
 }
+
+// entryRoot is the tree whose entry files `all` checks: the repository it
+// runs in. Tests point it elsewhere.
+var entryRoot = "."
