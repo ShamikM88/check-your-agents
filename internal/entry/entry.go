@@ -562,7 +562,137 @@ func actorMatches(headingActor, actorField string) bool {
 	if model == "" {
 		return true // the heading names no model
 	}
-	return fieldModel(v[len(product):]) == model
+	return sameModel(model, fieldModel(v[len(product):]))
+}
+
+// sameModel reports whether two names mean the same model (#51). E4 is
+// there to catch a heading and an Actor field that name different models,
+// not two ways of writing one: letter case, spaces, dots and dashes do not
+// matter, one side may leave out the maker's leading word (`Sonnet 5.5`
+// against `claude-sonnet-5-5`), and one side may add a variant's name as a
+// separate word (`GPT-6.2` against `GPT-6.2 Sol`). A different model or
+// version still differs: `GPT-6` against `GPT-6.2`, `Sonnet 5.5` against
+// `Opus 5.5`, `GPT-4` against `GPT-4o`. Any other character must match.
+// Two limits are accepted (decisions on #51): a wrong maker's word, and a
+// variant word that is really another family, pass.
+func sameModel(a, b string) bool {
+	ta, tb := modelTokens(a), modelTokens(b)
+	if extends(ta, tb) || extends(tb, ta) {
+		return true
+	}
+	// One side may leave out the maker's leading word, as long as a word,
+	// the model family, starts what is left on both sides (CU52-1, CG52-1,
+	// PX52-1); a variant word or a letter after the version is not the
+	// family (PX52-7).
+	for _, p := range [][2][]modelToken{{ta, tb}, {tb, ta}} {
+		long, other := p[0], p[1]
+		if len(long) > 1 && len(other) > 0 && long[0].word() && long[1].word() && other[0].word() && (extends(long[1:], other) || extends(other, long[1:])) {
+			return true
+		}
+	}
+	// Letters split by a space, dot or dash: the whole names, without those,
+	// are the same (PX52-3, decision on #51).
+	return len(ta) > 0 && strings.EqualFold(joined(ta), joined(tb))
+}
+
+// modelToken is one run of letters, of digits, or one other character, and
+// whether a space, dot or dash came before it.
+type modelToken struct {
+	text  string
+	kind  int // 1 letters, 2 digits, 3 any other character
+	apart bool
+}
+
+func (t modelToken) word() bool { return t.kind == 1 }
+
+// modelTokens splits a model name at spaces, dots and dashes (a tab, a dot,
+// or any character in the Unicode category Zs or Pd), and between
+// runs of letters and of digits. Any other character is a token of its own,
+// so it must match as written (CG52-2, PX52-4).
+func modelTokens(s string) []modelToken {
+	var out []modelToken
+	var cur []rune
+	kind, apart := 0, true
+	flush := func() {
+		if len(cur) > 0 {
+			out = append(out, modelToken{string(cur), kind, apart})
+			cur, apart = nil, false
+		}
+	}
+	for _, r := range s {
+		k := 3
+		switch {
+		case r == '\t' || r == '.' || unicode.Is(unicode.Zs, r) || unicode.Is(unicode.Pd, r):
+			// Unicode categories Zs and Pd, a non-breaking space or
+			// hyphen included (PX52-10); not a format character such as
+			// a zero-width space, nor a minus sign or a line separator
+			// (PX52-14, a documented limit).
+			flush()
+			kind, apart = 0, true
+			continue
+		case unicode.IsLetter(r):
+			k = 1
+		case r >= '0' && r <= '9':
+			k = 2
+		}
+		if k != kind || k == 3 {
+			flush()
+		}
+		kind = k
+		cur = append(cur, r)
+	}
+	flush()
+	return out
+}
+
+// extends reports whether long is short followed only by words, each apart
+// from what comes before it, such as a variant's name. A following number is
+// another version, and letters attached to a version are another model
+// (`GPT-4o`), not a variant (PX52-2).
+func extends(long, short []modelToken) bool {
+	if len(short) == 0 || len(long) < len(short) {
+		return false
+	}
+	for i := range short {
+		if long[i].kind != short[i].kind || !strings.EqualFold(long[i].text, short[i].text) {
+			return false
+		}
+	}
+	for _, t := range long[len(short):] {
+		if !t.word() || !t.apart {
+			return false
+		}
+	}
+	// A variant names a model, so there must be one before it: a letter or
+	// a digit, not punctuation alone (PX52-13).
+	if len(long) > len(short) {
+		for _, t := range short {
+			if t.kind == 1 || t.kind == 2 {
+				return true
+			}
+		}
+		return false
+	}
+	return true
+}
+
+// hasWord reports whether a run of tokens holds a word.
+func hasWord(ts []modelToken) bool {
+	for _, t := range ts {
+		if t.word() {
+			return true
+		}
+	}
+	return false
+}
+
+// joined returns the tokens' text with nothing between them.
+func joined(ts []modelToken) string {
+	var b strings.Builder
+	for _, t := range ts {
+		b.WriteString(t.text)
+	}
+	return b.String()
 }
 
 // splitHeadingActor splits the heading's "Product (model)" into its product
@@ -580,16 +710,25 @@ func splitHeadingActor(headingActor string) (product, model string) {
 	return product, model
 }
 
-// fieldModel returns the model the Actor field declares after the product
-// name ("model X" in "Product, model X (self-declared)"), or "" when it
-// declares none.
+// fieldModel returns the model the Actor field declares right after the
+// product name ("model X" in "Product, model X (self-declared)"), or "" when
+// it declares none.
 func fieldModel(afterProduct string) string {
-	i := strings.Index(afterProduct, "model ")
-	if i < 0 {
+	// The model is declared right after the product, as ", model X"; a
+	// "model" later in the field, or in another word, declares none
+	// (PX52-6).
+	t := strings.TrimSpace(afterProduct)
+	if !strings.HasPrefix(t, ",") {
 		return ""
 	}
-	m := strings.TrimSpace(afterProduct[i+len("model "):])
-	if j := strings.IndexAny(m, " ("); j >= 0 {
+	t = strings.TrimSpace(t[1:])
+	if !strings.HasPrefix(t, "model ") {
+		return ""
+	}
+	m := strings.TrimSpace(t[len("model "):])
+	// The model runs to the first "(" or ",", so a model name may hold
+	// spaces, such as "Claude Opus 5.5" (#51).
+	if j := strings.IndexAny(m, "(,"); j >= 0 {
 		m = m[:j]
 	}
 	return strings.TrimSpace(m)
