@@ -787,3 +787,7 @@ func runGuide(args []string) ([]string, error) {
 	}
 	return guide.Check(".")
 }
+
+// entryRoot is the tree whose entry files `all` checks: the repository it
+// runs in. Tests point it elsewhere.
+var entryRoot = "."
