@@ -1,7 +1,7 @@
 ---
 name: verify-claims
 description: Check every factual claim in a document, a pull request description or an OUTCOME entry against the repository and GitHub, and return one verdict per claim with the check behind it, as of a stated commit. Read-only unless the user asks to apply fixes. Works without any repository profile. Use when a document's facts should be checked before it is used, for example "fact-check this" or "verify the PR description".
-allowed-tools: Bash(gh repo view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh run list:*), Bash(gh api:*), Bash(git fetch:*), Bash(git log:*), Bash(git show:*), Bash(git rev-list:*), Bash(git rev-parse:*), Bash(git ls-files:*)
+allowed-tools: Bash(gh repo view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh run list:*), Bash(gh api:*), Bash(git fetch), Bash(git fetch origin), Bash(git log:*), Bash(git show:*), Bash(git rev-list:*), Bash(git rev-parse:*), Bash(git ls-files:*)
 compatibility: Requires the GitHub CLI (gh) signed in with read access to the repository, and git. Read-only on GitHub and the repository unless the user asks it to edit a file they name. No other file writes.
 license: MIT
 metadata:

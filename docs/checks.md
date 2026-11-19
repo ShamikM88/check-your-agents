@@ -437,9 +437,11 @@ counts.
 ## Check 12: skill docs match (`skilldocs`)
 
 Every `skills/<name>/SKILL.md` needs a docs page at `docs/skills/<name>.md`,
-and the page must list the same commands and permission as the skill. This
-is #8's criterion: the docs page lists every command and the permission,
-matching `SKILL.md`.
+and the page must list the same commands, permission and allowed-tools list
+as the skill. The commands and the permission are #8's criterion ("the docs
+page lists every command and the permission, matching `SKILL.md`"); the
+allowed-tools list was added after the audit (#40) so that the pages cannot
+drift from the front matter.
 
 - **A command** is a table row whose first cell is a code span, such as
   ``| `git rev-parse HEAD` | ... |``. Inline code in prose is not a command.
@@ -447,8 +449,26 @@ matching `SKILL.md`.
   page fails, and so does one the skill does not list.
 - **The permission** is the line that starts with `Permission:`. It must be
   identical on both pages.
-- Rows and lines inside fenced code blocks are examples, not the page's own,
-  and are ignored. As in Markdown, a fence line is indented by at most three
+- **The allowed-tools list**: the front matter is read as YAML, so a quoted
+  value counts without its quotes. When it has an `allowed-tools` value, the
+  docs page must show that value in a code span, with any run of whitespace
+  read as one space (as Markdown does when a span wraps onto the next line).
+  Every other code span on the page that is a tool list must be the same
+  list. A tool list is a span whose every token, split at commas and spaces
+  outside parentheses, has a tool's shape (a capitalised name or
+  `mcp__server__tool`, with an optional argument in parentheses) and at least
+  one of which is a tool the check knows (such as `Bash`, `Read`, `Grep` or
+  `Skill`). So a page that also shows a wider list, a bare `Bash`, or a list
+  with a tool the check does not know fails, and so does a page that shows
+  none; a span such as `CLAIM` is not a tool list. Spans are read in the order
+  a reader sees them: a fence line inside an HTML comment opens no fence, and
+  `<!--` inside a code span opens no comment; a span inside a comment does
+  not count. An
+  `allowed-tools` value that is not one line of text (a YAML list, say) is
+  reported rather than skipped.
+- Rows and lines inside fenced code blocks or HTML comments are not the
+  page's own, and are ignored: the table, the Permission line and the tool
+  lists are read in the same pass, so they see the same page. As in Markdown, a fence line is indented by at most three
   spaces; a line indented further, or by a tab, is content and neither opens
   nor closes a fence. A line such as ```` ``` `x` ``` ```` is inline code, not a
   fence, because a backtick fence's info string cannot contain a backtick.
