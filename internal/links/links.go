@@ -45,6 +45,9 @@ var (
 	// three spaces before it, one to four after). A line with no such prefix
 	// keeps its own indentation, so four spaces still make a code block.
 	containerRe = regexp.MustCompile(`^(?:(?: {0,3}>[ ]?)|(?: {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ ]{1,4}))+`)
+	// bareMarkersRe matches a list marker with nothing after it: an empty
+	// list item.
+	bareMarkersRe = regexp.MustCompile(`^ {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]*$`)
 )
 
 // fenceOpen reports whether line opens a fenced code block, and with which
@@ -385,11 +388,12 @@ func CheckTree(root string) []string {
 			// line shows between comments is read whatever the state at its
 			// end (PX48-12).
 			var text string
-			text, inComment = stripComments(stripCodeSpans(line), inComment)
+			text, inComment = visibleText(line, inComment)
 			content, padded := stripContainer(text)
-			if strings.TrimSpace(content) == "" {
-				// An empty line, or an empty block-quote or list line, ends
-				// the paragraph, so no tag is carried past it (PX48-13).
+			if strings.TrimSpace(content) == "" || bareMarkersRe.MatchString(content) {
+				// An empty line, or an empty block-quote or list line (a
+				// bare marker too, PX48-15), ends the paragraph, so no tag
+				// is carried past it (PX48-13).
 				openTag = ""
 			}
 			if padded {

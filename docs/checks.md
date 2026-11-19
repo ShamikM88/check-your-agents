@@ -608,31 +608,37 @@ still be read differently from how GitHub shows it. Replacing these rules with
 one parser library is planned after 0.1 (#50). Until then, write pages in the
 forms below; anything else is not promised.
 
-- **Headings:** ATX headings (`#` to `######`, indented up to three spaces) and
-  setext headings (a paragraph underlined with `=` or `-`), also in a block
-  quote or a list item. Inline emphasis or code in a heading is read as its
-  text. Headings inside HTML blocks are not read.
+- **Headings:** ATX headings (`#` to `######`, indented up to three spaces)
+  and setext headings (a paragraph underlined with `=` or `-`), also in a
+  block quote or a list item. Inline emphasis or code in a heading is read as
+  its text. Headings inside HTML comments are not read; other HTML blocks are
+  read as plain text, so a heading line inside a `<div>` is still read as a
+  heading.
 - **Fenced code:** three or more backticks or tildes, indented up to three
-  spaces, closed by the same character at least as long. A fence inside a
-  block quote or list item is read where a check says so (`frozen`, `links`).
-  Indented code (four spaces) is recognised for headings, anchors and
-  reference definitions.
+  spaces, closed by the same character at least as long, also indented up to
+  three spaces. A fence inside a block quote or list item is read where a
+  check says so (`frozen`, `links`). Indented code (four spaces) is recognised
+  for headings, anchors and reference definitions.
 - **HTML:** comments (`<!--` to `-->`, over several lines too) hide what they
-  hold; `<a>` tags are read for `href`, `name` and `id`, across lines, with
-  quoted attribute values; a blank line, or an empty block-quote or list
-  line, ends a tag still open. What a line shows between a comment's end
-  and another comment's start is read. Other HTML is read as plain text.
-- **Code spans:** backtick runs closed by a run of the same length. `links`
-  reads them a line at a time; `skilldocs` lets a span wrap onto the next
-  line.
-- **Links:** inline links `[text](target)`, reference definitions
-  `[label]: target` on one line (in a block quote or list item too) and HTML
-  links. Footnotes are not links. Autolinks and bare URLs are not checked.
+  hold; `<a>` tags are read for `href` across lines, with a quoted or unquoted
+  value, and for `name` and `id` (link targets) on the tag's own line, with a
+  double-quoted value; a blank line, or an empty block-quote or list line (a
+  bare list marker too), ends a tag still open. What a line shows between a
+  comment's end and another comment's start is read. Other HTML is read as
+  plain text.
+- **Code spans:** backtick runs closed by a run of the same length, read in
+  source order with comments, so a backtick inside a comment opens no span and
+  `<!--` inside a span opens no comment. `links` reads them a line at a time;
+  `skilldocs` lets a span wrap onto the next line.
+- **Links:** inline links `[text](target)`, reference definitions `[label]:
+  target` on one line (in a block quote or list item too) and HTML links.
+  Footnotes are not links. Autolinks and bare URLs are not checked.
 - **Entries:** an entry heading is exactly `### TYPE · task ID · actor` at the
   start of a line (a ledger comment's heading may be indented up to three
   spaces). Fields are `- **Label:** value` lines. A fenced block inside an
-  entry is a quotation: its headings, fields and Levels are not the entry's.
-  Entries in a block quote are not read as entries.
+  entry is a quotation: its headings, fields and Levels are not the entry's. A
+  fence that starts left of an assertion's text ends that assertion's list
+  item. Entries in a block quote are not read as entries.
 
 ## CI
 
