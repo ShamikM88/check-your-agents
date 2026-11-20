@@ -1,0 +1,1017 @@
+{
+  "cases": [
+    {
+      "name": "two live claims for one task block",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1001,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1001",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1002,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1002",
+            "body": "### CLAIM · example/app#20 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "SAME-TASK-CONFLICT",
+        "Blockers: 1"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "later holder releases and yields to earlier claim",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 3,
+        "comments": [
+          {
+            "id": 1003,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1003",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1004,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1004",
+            "body": "### CLAIM · example/app#20 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          },
+          {
+            "id": 1005,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1005",
+            "body": "### RELEASE · example/app#20 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T091500Z\n- **Task ID:** example/app#20\n- **Type:** RELEASE\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Cites:** BB-20261120T090000Z, AA-20261120T080000Z",
+            "created_at": "2026-11-20T09:15:00Z",
+            "updated_at": "2026-11-20T09:15:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 0,
+      "contains": [
+        "Advisories:",
+        "OPEN-CLAIM"
+      ],
+      "not_contains": [
+        "SAME-TASK-CONFLICT"
+      ],
+      "args": []
+    },
+    {
+      "name": "takeover one second before stale is a blocker",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1006,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1006",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261119T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-19T08:00:00Z",
+            "updated_at": "2026-11-19T08:00:00Z"
+          },
+          {
+            "id": 1007,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1007",
+            "body": "### CLAIM · example/app#20 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T075959Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1\n- **Supersedes:** AA-20261119T080000Z",
+            "created_at": "2026-11-20T07:59:59Z",
+            "updated_at": "2026-11-20T07:59:59Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "TAKEOVER-FRESH"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "takeover after more than 24 hours is valid",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1008,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1008",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261119T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-19T08:00:00Z",
+            "updated_at": "2026-11-19T08:00:00Z"
+          },
+          {
+            "id": 1009,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1009",
+            "body": "### CLAIM · example/app#20 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T080001Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1\n- **Supersedes:** AA-20261119T080000Z",
+            "created_at": "2026-11-20T08:00:01Z",
+            "updated_at": "2026-11-20T08:00:01Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 0,
+      "contains": [
+        "OPEN-CLAIM"
+      ],
+      "not_contains": [
+        "TAKEOVER-FRESH",
+        "SAME-TASK-CONFLICT"
+      ],
+      "args": []
+    },
+    {
+      "name": "holder STATUS resets the takeover clock",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 3,
+        "comments": [
+          {
+            "id": 1010,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1010",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261119T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-19T08:00:00Z",
+            "updated_at": "2026-11-19T08:00:00Z"
+          },
+          {
+            "id": 1011,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1011",
+            "body": "### STATUS · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T075900Z\n- **Task ID:** example/app#20\n- **Type:** STATUS\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Note:** Synthetic check-in.",
+            "created_at": "2026-11-20T07:59:00Z",
+            "updated_at": "2026-11-20T07:59:00Z"
+          },
+          {
+            "id": 1012,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1012",
+            "body": "### CLAIM · example/app#20 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T080001Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1\n- **Supersedes:** AA-20261119T080000Z",
+            "created_at": "2026-11-20T08:00:01Z",
+            "updated_at": "2026-11-20T08:00:01Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "TAKEOVER-FRESH"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "Supersedes target that is not a CLAIM blocks",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1013,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1013",
+            "body": "### STATUS · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** STATUS\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Note:** Synthetic check-in.",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1014,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1014",
+            "body": "### CLAIM · example/app#20 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1\n- **Supersedes:** AA-20261120T080000Z",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "TAKEOVER-TARGET-TYPE"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "missing Supersedes target blocks",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 1,
+        "comments": [
+          {
+            "id": 1015,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1015",
+            "body": "### CLAIM · example/app#20 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1\n- **Supersedes:** ZZ-20261120T085000Z",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "TAKEOVER-TARGET-MISSING",
+        "E9"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "later Supersedes target blocks",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1016,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1016",
+            "body": "### CLAIM · example/app#20 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1\n- **Supersedes:** AA-20261120T090000Z",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1017,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1017",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "TAKEOVER-TARGET-ORDER",
+        "E9"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "closed CLAIM cannot be taken over",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 3,
+        "comments": [
+          {
+            "id": 1018,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1018",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1019,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1019",
+            "body": "### OUTCOME · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T083000Z\n- **Task ID:** example/app#20\n- **Type:** OUTCOME\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Cites:** AA-20261120T080000Z\n- **Head commit:** abcdef1\n- **Result:** completed\n\n**Assertions**\n\n1. Synthetic work is complete.\n   - **Level:** reported",
+            "created_at": "2026-11-20T08:30:00Z",
+            "updated_at": "2026-11-20T08:30:00Z"
+          },
+          {
+            "id": 1020,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1020",
+            "body": "### CLAIM · example/app#20 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1\n- **Supersedes:** AA-20261120T080000Z",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "TAKEOVER-TARGET-CLOSED"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "same product holder revision is advisory",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1021,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1021",
+            "body": "### CLAIM · example/app#20 · ChatGPT (GPT-6.2)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** ChatGPT, model GPT-6.2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1022,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1022",
+            "body": "### CLAIM · example/app#20 · ChatGPT (GPT-6.2 Sol)\n- **Entry ID:** BB-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** ChatGPT, model GPT-6.2 Sol (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1\n- **Supersedes:** AA-20261120T080000Z",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 0,
+      "contains": [
+        "SAME-HOLDER-REVISED-CLAIM"
+      ],
+      "not_contains": [
+        "TAKEOVER-FRESH",
+        "SAME-TASK-CONFLICT"
+      ],
+      "args": []
+    },
+    {
+      "name": "different product cannot release another holder claim",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1023,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1023",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1024,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1024",
+            "body": "### RELEASE · example/app#20 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** RELEASE\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Cites:** AA-20261120T080000Z",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "NON-HOLDER-RELEASE"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "different product cannot close another holder claim",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1025,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1025",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1026,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1026",
+            "body": "### OUTCOME · example/app#20 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** OUTCOME\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Cites:** AA-20261120T080000Z\n- **Head commit:** abcdef1\n- **Result:** completed\n\n**Assertions**\n\n1. Synthetic work is complete.\n   - **Level:** reported",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "NON-HOLDER-OUTCOME"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "same product and model in two accepted spellings closes",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1027,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1027",
+            "body": "### CLAIM · example/app#20 · ChatGPT (GPT-6.2)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** ChatGPT, model GPT-6.2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1028,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1028",
+            "body": "### OUTCOME · example/app#20 · ChatGPT (GPT-6.2 Sol)\n- **Entry ID:** BB-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** OUTCOME\n- **Actor:** ChatGPT, model GPT-6.2 Sol (self-declared)\n- **Cites:** AA-20261120T080000Z\n- **Head commit:** abcdef1\n- **Result:** completed\n\n**Assertions**\n\n1. Synthetic work is complete.\n   - **Level:** reported",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 0,
+      "contains": [
+        "Blockers: 0",
+        "Advisories: 0"
+      ],
+      "not_contains": [
+        "OPEN-CLAIM",
+        "HOLDER-MODEL-MISMATCH"
+      ],
+      "args": []
+    },
+    {
+      "name": "same product on different model is advisory not a closure",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1029,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1029",
+            "body": "### CLAIM · example/app#20 · ChatGPT (GPT-6.2)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** ChatGPT, model GPT-6.2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1030,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1030",
+            "body": "### OUTCOME · example/app#20 · ChatGPT (GPT-6.2 Pro)\n- **Entry ID:** BB-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** OUTCOME\n- **Actor:** ChatGPT, model GPT-6.2 Pro (self-declared)\n- **Cites:** AA-20261120T080000Z\n- **Head commit:** abcdef1\n- **Result:** completed\n\n**Assertions**\n\n1. Synthetic work is complete.\n   - **Level:** reported",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 0,
+      "contains": [
+        "HOLDER-MODEL-MISMATCH",
+        "OPEN-CLAIM"
+      ],
+      "not_contains": [
+        "Blockers: 1"
+      ],
+      "args": []
+    },
+    {
+      "name": "different product closure attempt is a blocker",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1031,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1031",
+            "body": "### CLAIM · example/app#20 · ChatGPT (GPT-6.2)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** ChatGPT, model GPT-6.2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1032,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1032",
+            "body": "### OUTCOME · example/app#20 · Claude Code (Claude Opus 5.5)\n- **Entry ID:** BB-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** OUTCOME\n- **Actor:** Claude Code, model Claude Opus 5.5 (self-declared)\n- **Cites:** AA-20261120T080000Z\n- **Head commit:** abcdef1\n- **Result:** completed\n\n**Assertions**\n\n1. Synthetic work is complete.\n   - **Level:** reported",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "NON-HOLDER-OUTCOME"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "missing Cites reference is an E9 blocker",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1033,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1033",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1034,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1034",
+            "body": "### OUTCOME · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** OUTCOME\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Cites:** ZZ-20261120T080001Z\n- **Head commit:** abcdef1\n- **Result:** completed\n\n**Assertions**\n\n1. Synthetic work is complete.\n   - **Level:** reported",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "E9"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "duplicate entry ID is an E2 blocker",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1035,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1035",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1036,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1036",
+            "body": "### STATUS · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** STATUS\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Note:** Synthetic check-in.",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "E2"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "handover without next-holder CLAIM blocks",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1037,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1037",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1038,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1038",
+            "body": "### OUTCOME · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** OUTCOME\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Cites:** AA-20261120T080000Z\n- **Head commit:** abcdef1\n- **Result:** handed off\n\n**Assertions**\n\n1. Synthetic work is complete.\n   - **Level:** reported",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "HANDOVER-MISSING-CLAIM"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "handover names next-holder CLAIM",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 3,
+        "comments": [
+          {
+            "id": 1039,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1039",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1040,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1040",
+            "body": "### OUTCOME · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** OUTCOME\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Cites:** AA-20261120T080000Z, BB-20261120T093000Z\n- **Head commit:** abcdef1\n- **Result:** handed off\n\n**Assertions**\n\n1. Synthetic work is complete.\n   - **Level:** reported",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          },
+          {
+            "id": 1041,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1041",
+            "body": "### CLAIM · example/app#20 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T093000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T09:30:00Z",
+            "updated_at": "2026-11-20T09:30:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 0,
+      "contains": [
+        "Blockers: 0",
+        "OPEN-CLAIM"
+      ],
+      "not_contains": [
+        "HANDOVER-MISSING-CLAIM"
+      ],
+      "args": []
+    },
+    {
+      "name": "stale open claim is advisory not blocker",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 1,
+        "comments": [
+          {
+            "id": 1042,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1042",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261119T070000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-19T07:00:00Z",
+            "updated_at": "2026-11-19T07:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T08:00:00Z"
+      },
+      "exit_code": 0,
+      "contains": [
+        "OPEN-CLAIM",
+        "stale"
+      ],
+      "not_contains": [
+        "Blockers: 1"
+      ],
+      "args": []
+    },
+    {
+      "name": "fresh open claim is a non-blocking control",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 1,
+        "comments": [
+          {
+            "id": 1043,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1043",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T073000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T07:30:00Z",
+            "updated_at": "2026-11-20T07:30:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T08:00:00Z"
+      },
+      "exit_code": 0,
+      "contains": [
+        "OPEN-CLAIM",
+        "fresh"
+      ],
+      "not_contains": [
+        "Blockers: 1"
+      ],
+      "args": []
+    },
+    {
+      "name": "holder RELEASE closes its claim",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1044,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1044",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1045,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1045",
+            "body": "### RELEASE · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** RELEASE\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Cites:** AA-20261120T080000Z",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 0,
+      "contains": [
+        "Blockers: 0",
+        "Advisories: 0"
+      ],
+      "not_contains": [
+        "OPEN-CLAIM"
+      ],
+      "args": []
+    },
+    {
+      "name": "DECISION close is advisory and does not change lifecycle state",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1046,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1046",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1047,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1047",
+            "body": "### DECISION · example/app#20 · PM (a person)\n- **Entry ID:** PM-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** DECISION\n- **Actor:** PM (a person)\n- **Cites:** AA-20261120T080000Z\n- **Decision:** close\n- **Person:** Synthetic maintainer",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 0,
+      "contains": [
+        "DECISION-CLOSE-NO-EFFECT",
+        "OPEN-CLAIM"
+      ],
+      "not_contains": [
+        "Blockers: 1"
+      ],
+      "args": []
+    },
+    {
+      "name": "different task IDs receive manual scope comparison advice",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1048,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1048",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1049,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1049",
+            "body": "### CLAIM · example/app#21 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T090000Z\n- **Task ID:** example/app#21\n- **Type:** CLAIM\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 0,
+      "contains": [
+        "SCOPE-REVIEW"
+      ],
+      "not_contains": [
+        "SAME-TASK-CONFLICT"
+      ],
+      "args": []
+    },
+    {
+      "name": "missing required field is an E6 blocker",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 1,
+        "comments": [
+          {
+            "id": 1050,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1050",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "E6"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "self-check is an E7 blocker",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1051,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1051",
+            "body": "### OUTCOME · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** OUTCOME\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Head commit:** abcdef1\n- **Result:** completed\n\n**Assertions**\n\n1. Synthetic work is complete.\n   - **Level:** reported",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1052,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1052",
+            "body": "### CHECK · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** CHECK\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Cites:** AA-20261120T080000Z\n- **Method:** inspected, **Verdict:** supported",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 1,
+      "contains": [
+        "E7"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "external citation requires explicit opt-in",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 2,
+        "comments": [
+          {
+            "id": 1053,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1053",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          },
+          {
+            "id": 1054,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1054",
+            "body": "### CHECK · example/app#20 · Agent B (Model 2)\n- **Entry ID:** BB-20261120T090000Z\n- **Task ID:** example/app#20\n- **Type:** CHECK\n- **Actor:** Agent B, model Model 2 (self-declared)\n- **Cites:** ZZ-20261120T070000Z\n- **Method:** inspected, **Verdict:** supported",
+            "created_at": "2026-11-20T09:00:00Z",
+            "updated_at": "2026-11-20T09:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T12:00:00Z"
+      },
+      "exit_code": 0,
+      "contains": [
+        "Blockers: 0"
+      ],
+      "not_contains": [
+        "E9"
+      ],
+      "args": [
+        "--allow-external-cites"
+      ]
+    },
+    {
+      "name": "missing issue interval uses protocol default",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "Protocol 0.1 ledger without an interval.",
+        "comment_count": 1,
+        "comments": [
+          {
+            "id": 1055,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1055",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261119T070000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-19T07:00:00Z",
+            "updated_at": "2026-11-19T07:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T08:00:00Z"
+      },
+      "exit_code": 0,
+      "contains": [
+        "Stale interval: 24h",
+        "source: protocol default",
+        "OPEN-CLAIM"
+      ],
+      "not_contains": [],
+      "args": []
+    },
+    {
+      "name": "flag overrides opening issue interval and is reported",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 48 hours.",
+        "comment_count": 1,
+        "comments": [
+          {
+            "id": 1056,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1056",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261119T070000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-19T07:00:00Z",
+            "updated_at": "2026-11-19T07:00:00Z"
+          }
+        ],
+        "captured_at": "2026-11-20T08:00:00Z"
+      },
+      "exit_code": 0,
+      "contains": [
+        "Stale interval: 12h",
+        "source: --stale-interval",
+        "OPEN-CLAIM"
+      ],
+      "not_contains": [],
+      "args": [
+        "--stale-interval",
+        "12h"
+      ]
+    },
+    {
+      "name": "explicit as-of supports a manually captured snapshot without captured_at",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 1,
+        "comments": [
+          {
+            "id": 1057,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1057",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          }
+        ]
+      },
+      "exit_code": 0,
+      "contains": [
+        "As of: 2026-11-20T09:00:00Z"
+      ],
+      "not_contains": [],
+      "args": [
+        "--as-of",
+        "2026-11-20T09:00:00Z"
+      ]
+    },
+    {
+      "name": "captured_at omission without as-of is incomplete",
+      "snapshot": {
+        "repository": "example/app",
+        "issue": 20,
+        "issue_body": "- **Stale interval:** 24 hours.",
+        "comment_count": 1,
+        "comments": [
+          {
+            "id": 1058,
+            "html_url": "https://github.com/example/app/issues/20#issuecomment-1058",
+            "body": "### CLAIM · example/app#20 · Agent A (Model 1)\n- **Entry ID:** AA-20261120T080000Z\n- **Task ID:** example/app#20\n- **Type:** CLAIM\n- **Actor:** Agent A, model Model 1 (self-declared)\n- **Scope:** src/main.go\n- **Base commit:** abcdef1",
+            "created_at": "2026-11-20T08:00:00Z",
+            "updated_at": "2026-11-20T08:00:00Z"
+          }
+        ]
+      },
+      "exit_code": 2,
+      "contains": [
+        "captured_at",
+        "--as-of"
+      ],
+      "not_contains": [],
+      "args": []
+    }
+  ]
+}
