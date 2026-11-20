@@ -228,6 +228,55 @@ The reference ledger's format 2 expected state is
 `testdata/reference-ledger/final-v2.expected.json`; its two format 1 files
 are unchanged and still match.
 
+### Auditing a live ledger
+
+The expected-file form above remains available and unchanged. Two additional
+commands check a real issue ledger without a hand-written expected file:
+
+```sh
+cya-check lifecycle export <owner/repo> <issue> <snapshot.json>
+cya-check lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--allow-external-cites]
+```
+
+`export` reads the issue opening post and all paginated comments with the
+user's existing `gh` authentication, then writes a local JSON snapshot. It
+does not write to GitHub, and does not store or print an authentication token.
+The snapshot records the issue body, declared comment count, each comment's
+body, URL and GitHub timestamps, and the capture time. The audit is offline:
+it refuses an incomplete snapshot, validates each comment boundary, adds the
+exported Source URI and Time fields, and runs the existing E1–E9 rules
+(including E8). Export is manual only; neither command is part of
+`cya-check all` or pull-request CI. CI uses synthetic snapshots only.
+
+The audit uses the issue opening post's single `Stale interval` line when
+present; otherwise it uses protocol 0.1's 24-hour default. The
+`--stale-interval` flag overrides either value. The report identifies the
+selected source. `--as-of` overrides the snapshot's `captured_at`; without a
+valid `captured_at`, an explicit `--as-of` is required. A stale claim is
+still open.
+
+**Blockers** (exit code 1) include malformed comment boundaries and E1–E9
+entry failures; duplicate Entry IDs and unresolved citations unless
+`--allow-external-cites` is supplied; multiple open or stale claims for one
+Task ID held by different product/model identities; a different-holder
+takeover whose target is absent, not an earlier open CLAIM, already closed,
+or not stale at the new CLAIM's GitHub posting time; a RELEASE or explicitly
+cited OUTCOME that attempts to close another product/model's same-task claim;
+and a handed-off OUTCOME that does not cite a later next-holder CLAIM for
+the same task.
+
+**Advisories** do not change the exit code. They include fresh and stale open
+claims (a stale claim is not automatically closed); a same-holder revised or
+narrowed CLAIM pending issue #20 item 4; a closing entry by the same product
+on a different model (it does not close the original claim); a `close`
+DECISION (which has no lifecycle effect in 0.1); and open claims on different
+Task IDs, whose declared scopes must be compared by a person. Scope overlap
+is not guessed by string or path heuristics.
+
+The report sorts findings deterministically and gives blocker and advisory
+counts. Exit code 0 means no blockers (advisories may remain); 1 means one or
+more blockers; 2 means usage, I/O, invalid input or an incomplete snapshot.
+
 ## Check 3: frozen protocol text (`frozen`)
 
 The normative block of `docs/protocol.md` — the text between the

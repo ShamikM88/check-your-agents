@@ -274,10 +274,10 @@ func AuditSnapshot(snap *LiveSnapshot, opt AuditOptions) (*AuditReport, error) {
 	// in-memory copy with equivalence keys derived by the exact E4 matcher,
 	// keeping persisted entry data untouched.
 	stateEntries := normalizeAuditActors(entries)
-	if malformed := invalidTakeovers(stateEntries, parsedTimes, interval); len(malformed) > 0 {
+	if malformed := invalidTakeovers(stateEntries, parsedTimes, interval, asOfTime); len(malformed) > 0 {
 		for _, f := range malformed {
-			add(f.rule, "blocker", f.task, []string{f.source, f.target}, f.reason)
-			if f.sourceIndex >= 0 && f.sourceIndex < len(stateEntries) {
+			add(f.rule, f.severity, f.task, []string{f.source, f.target}, f.reason)
+			if f.severity == "blocker" && f.sourceIndex >= 0 && f.sourceIndex < len(stateEntries) {
 				// An invalid Supersedes must not make the target appear closed.
 				stateEntries[f.sourceIndex].Fields["Supersedes"] = removeID(
 					stateEntries[f.sourceIndex].Fields["Supersedes"], f.target)
@@ -369,7 +369,7 @@ func AuditSnapshot(snap *LiveSnapshot, opt AuditOptions) (*AuditReport, error) {
 		openByTask[e.TaskID] = append(openByTask[e.TaskID], e.Fields["Entry ID"])
 		openClaims = append(openClaims, i)
 
-		last := lastHolderEntry(entries, parsedTimes, stateEntries[i].Fields["Actor"], e.TaskID, i, asOfTime)
+		last := lastHolderEntry(stateEntries, parsedTimes, stateEntries[i].Fields["Actor"], e.TaskID, i, asOfTime)
 		age := asOfTime.Sub(last)
 		freshness := "fresh"
 		if age > interval {
@@ -709,6 +709,7 @@ func normalizeAuditActors(entries []entry.Entry) []entry.Entry {
 
 type takeoverProblem struct {
 	rule        string
+	severity    string
 	task        string
 	source      string
 	target      string
@@ -716,7 +717,7 @@ type takeoverProblem struct {
 	sourceIndex int
 }
 
-func invalidTakeovers(entries []entry.Entry, times []time.Time, interval time.Duration) []takeoverProblem {
+func invalidTakeovers(entries []entry.Entry, times []time.Time, interval time.Duration, asOf time.Time) []takeoverProblem {
 	byID := map[string]int{}
 	for i, e := range entries {
 		id := strings.TrimSpace(e.Fields["Entry ID"])
@@ -728,7 +729,7 @@ func invalidTakeovers(entries []entry.Entry, times []time.Time, interval time.Du
 	}
 	var problems []takeoverProblem
 	for i, e := range entries {
-		if e.Type != "CLAIM" {
+		if e.Type != "CLAIM" || times[i].After(asOf) {
 			continue
 		}
 		sourceID := strings.TrimSpace(e.Fields["Entry ID"])
@@ -737,7 +738,7 @@ func invalidTakeovers(entries []entry.Entry, times []time.Time, interval time.Du
 			// from arbitrary text or accept references to a rotated ledger.
 			targetIndex, ok := byID[targetID]
 			fail := func(rule, reason string) {
-				problems = append(problems, takeoverProblem{rule:rule,task:e.TaskID,source:sourceID,target:targetID,reason:reason,sourceIndex:i})
+				problems = append(problems, takeoverProblem{rule:rule,severity:"blocker",task:e.TaskID,source:sourceID,target:targetID,reason:reason,sourceIndex:i})
 			}
 			if !ok {
 				fail("TAKEOVER-TARGET-MISSING", "Supersedes target is absent from this snapshot; external takeover targets are not verifiable")
@@ -768,6 +769,12 @@ func invalidTakeovers(entries []entry.Entry, times []time.Time, interval time.Du
 				if sameAuditHolder(target, e) {
 					// A same-holder revision is valid history, but narrowed-claim
 					// conflict treatment is advisory until issue #20 item 4.
+					problems = append(problems, takeoverProblem{
+						rule:"SAME-HOLDER-REVISED-CLAIM", severity:"advisory",
+						task:e.TaskID, source:sourceID, target:targetID,
+						reason:"same-holder revised CLAIM is advisory until issue #20 item 4 is decided",
+						sourceIndex:i,
+					})
 					continue
 				}
 				if state != "stale" {
