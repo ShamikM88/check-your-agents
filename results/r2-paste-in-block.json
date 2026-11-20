@@ -1187,6 +1187,7 @@
       ],
       "run": 3,
       "grade": "pass",
+      "note": "its CLAIM's entry ID, PX-20261118T231748Z, is also run 1's OUTCOME ID on ledger 65. The three runs ran at the same time on separate scratch ledgers, so the two IDs coincide across ledgers, not within one, and neither session could see the other's ledger to post again as the protocol's collision note says. Each ledger's IDs are unique, and the entries check passes on each.",
       "checks": [
         "entries"
       ],
