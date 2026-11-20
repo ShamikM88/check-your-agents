@@ -222,6 +222,7 @@ func AuditSnapshot(snap *LiveSnapshot, opt AuditOptions) (*AuditReport, error) {
 	if !validRFC3339(asOf) {
 		return nil, fmt.Errorf("as_of %q is not a valid RFC3339 time", asOf)
 	}
+	asOfTime, _ := time.Parse(time.RFC3339, asOf)
 	interval, source, err := selectedStaleInterval(snap.IssueBody, opt.StaleInterval)
 	if err != nil {
 		return nil, err
@@ -263,8 +264,8 @@ func AuditSnapshot(snap *LiveSnapshot, opt AuditOptions) (*AuditReport, error) {
 
 	parsedTimes := make([]time.Time, len(entries))
 	for i, e := range entries {
-		t, ok := time.Parse(time.RFC3339, strings.TrimSpace(e.Fields["Time"]))
-		if !okTime(ok) {
+		t, err := time.Parse(time.RFC3339, strings.TrimSpace(e.Fields["Time"]))
+		if err != nil {
 			return nil, fmt.Errorf("incomplete snapshot: entry %s has invalid Time", e.Fields["Entry ID"])
 		}
 		parsedTimes[i] = t
@@ -299,8 +300,6 @@ func AuditSnapshot(snap *LiveSnapshot, opt AuditOptions) (*AuditReport, error) {
 			}
 		}
 	}
-	asOfTime, _ := time.Parse(time.RFC3339, asOf)
-
 	// A mismatched closure is visible but must not close the holder's claim.
 	// The actor-normalised state copy is corrected for non-holder events.
 	for i, e := range entries {
@@ -516,8 +515,6 @@ func validRFC3339(value string) bool {
 	_, err := time.Parse(time.RFC3339, strings.TrimSpace(value))
 	return err == nil
 }
-
-func okTime(ok bool) bool { return ok }
 
 func selectedStaleInterval(issueBody, override string) (time.Duration, string, error) {
 	if strings.TrimSpace(override) != "" {

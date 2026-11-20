@@ -474,7 +474,7 @@ func runLifecycle(args []string) ([]string, error) {
 			if err := lifecycle.ExportViaGh(args[1], issue, args[3]); err != nil {
 				return nil, err
 			}
-			fmt.Printf("wrote live ledger snapshot to %s\\n", args[3])
+			fmt.Printf("wrote live ledger snapshot to %s\n", args[3])
 			return nil, nil
 		case "audit":
 			return runLifecycleAudit(args[1:])
