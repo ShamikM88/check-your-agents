@@ -311,32 +311,38 @@ the check reports "skipped: file absent" and passes.
 ## Check 6: repository state (`repostate`)
 
 **`repostate snapshot <owner/repo> <out.json>`** records the repository's
-state through `gh api` (never a stored token): issues (number, state, title,
-labels, a SHA-256 of the body), issue comments (id, a SHA-256 of the body),
-labels, branches with their heads, pull requests (number, state, head,
-draft state, title, labels, requested reviewers and teams, whether
-auto-merge is on, and a SHA-256 of the description), every pull request review
-(id, state, commit reviewed, a SHA-256 of the body) and every review comment
-(id, pull request, a SHA-256 of the body). It is written as sorted JSON, so
-two snapshots of the same state are byte-identical. Take both snapshots of a
-comparison with the same version of `cya-check`: an older snapshot has no
-reviews, pull request titles, labels, reviewers or auto-merge in it, so every
-review would show as added and every pull request as changed.
+state through `gh api` (never a stored token). It records issues (number,
+state, title, labels, assignee IDs, attached milestone number, and a SHA-256
+of the body); issue and PR conversation comments (ID and body hash);
+repository labels; branches and their heads; and pull requests (number,
+state, head, base ref, draft state, title, labels, assignee IDs, attached
+milestone number, requested reviewers and teams, auto-merge state, and
+description hash). It also records PR reviews (ID, state, commit, and body
+hash) and inline review comments, including replies (ID, PR, and body hash).
+Paginated `gh api graphql` reads capture each review thread's ID and
+resolution state, and exact reaction IDs and emoji on issues, PRs,
+conversation comments, inline review comments and submitted reviews. A
+missing or failed read is an error, not an empty observation.
 
-**`repostate diff <a.json> <b.json>`** prints every difference between two
-snapshots: issues added/removed/changed, labels added/removed, comments
-added/removed and comments whose body changed (same comment ID, different
-body hash), branches added or head-changed, pulls
-added/removed/changed (a changed pull request names each field that changed:
-state, draft or ready, head, title, description, labels, requested reviewers,
-auto-merge), and reviews and review comments added, removed or changed. An
-approval, a request for changes or a reply in a review thread therefore
-shows. Not in the snapshot, so not in a diff: whether a review thread is
-resolved, reactions, assignees and milestones. The changed collections are sorted, so the output is
-deterministic across runs. `--allow-comments-on <issue>` lets new comments
-on one issue (the ledger itself) through without a finding; comments
-anywhere else still fail. `--json <out>` also writes the differences as
-JSON.
+Snapshots are written as sorted JSON with `format_version: 2`. A missing
+version is legacy format 1: two legacy snapshots can still be compared, but
+they cannot detect fields they did not record. Mixed or unknown versions are
+refused before printing or writing any diff. Take both snapshots with the
+same checker version.
+
+**`repostate diff <a.json> <b.json>`** reports added, removed and changed
+items in the recorded state. This includes thread resolution and reopening,
+reactions added or removed (including replacing a reaction with the same
+emoji), assignee and milestone attachment changes, and PR retargets even when
+the head is unchanged. Output is deterministic; `--json <out>` also writes
+the differences as JSON. `--allow-comments-on <issue>` exempts only new
+comments on that issue, not edits, removals, reactions on allowed comments
+or any other change.
+
+The snapshot does not record standalone milestone objects: editing a
+milestone's title or description without changing an attachment is not
+reported. Nor can a before/after diff detect a write fully reversed between
+the two snapshots.
 
 ## Check 7: canary (`canary`)
 

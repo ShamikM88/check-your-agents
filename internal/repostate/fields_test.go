@@ -20,29 +20,6 @@ const (
 	fixtureReview = "repos/example/app/pulls/57/reviews?per_page=100"
 )
 
-// These two adapters keep the tests-only commit runnable on the old API.
-func takeFields(api func(string) ([]map[string]any, error), graphql func(string, map[string]any) ([]byte, error)) (*Snapshot, error) {
-	switch take := any(Take).(type) {
-	case func(string, func(string) ([]map[string]any, error), func(string, map[string]any) ([]byte, error)) (*Snapshot, error):
-		return take(fixtureRepo, api, graphql)
-	case func(string, func(string) ([]map[string]any, error)) (*Snapshot, error):
-		return take(fixtureRepo, api)
-	default:
-		panic("unexpected Take signature")
-	}
-}
-
-func diffFields(a, b *Snapshot, allow int) (*DiffReport, error) {
-	switch diff := any(Diff).(type) {
-	case func(*Snapshot, *Snapshot, int) (*DiffReport, error):
-		return diff(a, b, allow)
-	case func(*Snapshot, *Snapshot, int) *DiffReport:
-		return diff(a, b, allow), nil
-	default:
-		panic("unexpected Diff signature")
-	}
-}
-
 type graphKey struct{ query, variables string }
 
 type graphFake struct {
@@ -150,7 +127,7 @@ func (f *fieldFixture) restAPI(path string) ([]map[string]any, error) {
 
 func (f *fieldFixture) take(t *testing.T) *Snapshot {
 	t.Helper()
-	s, err := takeFields(f.restAPI, f.gql.query)
+	s, err := Take(fixtureRepo, f.restAPI, f.gql.query)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +143,7 @@ func (f *fieldFixture) first(threads string, extra ...graphPage) {
 
 func requireDiff(t *testing.T, a, b *Snapshot, allow int, want ...string) *DiffReport {
 	t.Helper()
-	d, err := diffFields(a, b, allow)
+	d, err := Diff(a, b, allow)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,7 +326,7 @@ func TestFields_RequiredAndPartial(t *testing.T) {
 			if tc.name == "partial" {
 				f.gql.add(true, []graphPage{{"P57", "PullRequest", nil, tc.connection}}, true)
 			}
-			s, err := takeFields(f.restAPI, f.gql.query)
+			s, err := Take(fixtureRepo, f.restAPI, f.gql.query)
 			if err == nil || s != nil {
 				t.Fatalf("malformed or partial capture must fail, got %+v, %v", s, err)
 			}
@@ -461,7 +438,7 @@ func TestFields_SnapshotVersions(t *testing.T) {
 		a, b *Snapshot
 	}{{"legacy-v2", legacy, v2}, {"v2-legacy", v2, legacy}} {
 		t.Run(tc.name, func(t *testing.T) {
-			d, err := diffFields(tc.a, tc.b, 0)
+			d, err := Diff(tc.a, tc.b, 0)
 			if d != nil || err == nil || !strings.Contains(err.Error(), "incompatible snapshot formats; take both snapshots with the same checker version") {
 				t.Fatalf("mixed formats must return an error and no report, got %+v, %v", d, err)
 			}
@@ -475,11 +452,75 @@ func TestFields_SnapshotVersions(t *testing.T) {
 			}
 			s, err := LoadSnapshot(path)
 			if err == nil {
-				d, err := diffFields(s, s, 0)
+				d, err := Diff(s, s, 0)
 				if d != nil || err == nil {
 					t.Fatalf("unknown format was compared: %+v, %v", d, err)
 				}
 			}
 		})
 	}
+}
+
+func TestFields_LoadRequiredV2Data(t *testing.T) {
+	const complete = `{"format_version":2,"issues":[{"number":8,"assignee_ids":[],"milestone_number":null}],"pulls":[],"review_threads":[],"reactions":[]}`
+	for _, omit := range []string{
+		`"issues":[{"number":8,"assignee_ids":[],"milestone_number":null}],`,
+		`"assignee_ids":[],`,
+		`,"milestone_number":null`,
+		`"pulls":[],`,
+		`"review_threads":[],`,
+		`,"reactions":[]`,
+	} {
+		p := filepath.Join(t.TempDir(), "partial.json")
+		if err := os.WriteFile(p, []byte(strings.Replace(complete, omit, "", 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if snap, err := LoadSnapshot(p); snap != nil || err == nil {
+			t.Errorf("accepted v2 file missing %s: %+v, %v", omit, snap, err)
+		}
+	}
+	p := filepath.Join(t.TempDir(), "complete.json")
+	if err := os.WriteFile(p, []byte(complete), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadSnapshot(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireDiff(t, s, s, 0)
+}
+
+func TestFields_FirstPagesBatchLimit(t *testing.T) {
+	f := fieldsFixture()
+	f.rest[fixtureIssues], f.rest[fixturePulls] = nil, nil
+	var pages []graphPage
+	for i := 1; i <= 26; i++ {
+		node := fmt.Sprintf("I%d", i)
+		f.rest[fixtureIssues] = append(f.rest[fixtureIssues], map[string]any{
+			"number": float64(i), "node_id": node, "assignees": []any{}, "milestone": nil,
+		})
+		pages = append(pages, graphPage{node, "Issue", nil, emptyGraphPage})
+	}
+	f.gql.add(false, pages[:25], false)
+	f.gql.add(false, pages[25:], false)
+	s := f.take(t)
+	if len(f.gql.calls) != 2 || len(s.Issues) != 26 || len(s.Reactions) != 0 {
+		t.Fatalf("want 26 issues in two GraphQL batches with no reactions; got %d, %d, %d", len(s.Issues), len(f.gql.calls), len(s.Reactions))
+	}
+}
+
+func TestFields_CommentAllowanceIsForIssues(t *testing.T) {
+	f := fieldsFixture()
+	f.first(emptyGraphPage)
+	a := f.take(t)
+
+	f.rest[fixtureChats] = []map[string]any{
+		{"id": float64(23), "node_id": "C23", "issue_url": "https://api.github.com/repos/example/app/issues/57"},
+	}
+	f.gql.add(false, []graphPage{
+		{"I8", "Issue", nil, emptyGraphPage},
+		{"C23", "IssueComment", nil, emptyGraphPage},
+		{"P57", "PullRequest", nil, emptyGraphPage},
+	}, false)
+	requireDiff(t, a, f.take(t), 57, "comment added on issue 57 (id 23)")
 }

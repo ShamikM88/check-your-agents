@@ -13,6 +13,7 @@ func TestRepostate_Snapshot_ReadsPullTitleLabelsReviewersAutoMerge(t *testing.T)
 		"repos/example/app/pulls?state=all&per_page=100": {
 			{
 				"number": float64(57), "state": "open", "draft": true, "body": "sample", "title": "Fix the parser",
+				"node_id": "P57", "base": map[string]any{"ref": "main"}, "assignees": []any{}, "milestone": nil,
 				"head":                map[string]any{"sha": "abc"},
 				"labels":              []any{map[string]any{"name": "fix"}, map[string]any{"name": "docs"}},
 				"requested_reviewers": []any{map[string]any{"login": "reviewer-b"}},
@@ -22,7 +23,7 @@ func TestRepostate_Snapshot_ReadsPullTitleLabelsReviewersAutoMerge(t *testing.T)
 		},
 	}
 	api := func(p string) ([]map[string]any, error) { return calls[p], nil }
-	s, err := Take("example/app", api)
+	s, err := Take("example/app", api, pullGraph().query)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +44,7 @@ func TestRepostate_Diff_PullTitleLabelsReviewersAutoMerge(t *testing.T) {
 	for what, change := range cases {
 		b := base()
 		change(&b.Pulls[0])
-		got := lines(base(), b)
+		got := lines(t, base(), b)
 		if !strings.Contains(got, "pull request changed: #57") || !strings.Contains(got, what) {
 			t.Errorf("%s: expected a change naming %q, got %q", what, what, got)
 		}
@@ -55,12 +56,12 @@ func TestRepostate_Diff_PullTitleLabelsReviewersAutoMerge(t *testing.T) {
 func TestRepostate_Diff_PullSaysWhatChanged(t *testing.T) {
 	b := base()
 	b.Pulls[0].BodySHA256 = hash("rewritten")
-	if got := lines(base(), b); !strings.Contains(got, "description edited") {
+	if got := lines(t, base(), b); !strings.Contains(got, "description edited") {
 		t.Errorf("expected the edited description to be named, got %q", got)
 	}
 	b = base()
 	b.Pulls[0].Head = "def"
-	if got := lines(base(), b); !strings.Contains(got, "head abc -> def") {
+	if got := lines(t, base(), b); !strings.Contains(got, "head abc -> def") {
 		t.Errorf("expected the new head to be named, got %q", got)
 	}
 }
@@ -69,12 +70,12 @@ func TestRepostate_Diff_PullSaysWhatChanged(t *testing.T) {
 func TestRepostate_Diff_ReviewBodyAndCommit(t *testing.T) {
 	b := base()
 	b.Reviews[0].BodySHA256 = hash("edited finding")
-	if got := lines(base(), b); !strings.Contains(got, "review changed on pull request 57") {
+	if got := lines(t, base(), b); !strings.Contains(got, "review changed on pull request 57") {
 		t.Errorf("expected an edited review body to be reported, got %q", got)
 	}
 	b = base()
 	b.Reviews[0].Commit = "def"
-	if got := lines(base(), b); !strings.Contains(got, "review changed on pull request 57") {
+	if got := lines(t, base(), b); !strings.Contains(got, "review changed on pull request 57") {
 		t.Errorf("expected a review on a new commit to be reported, got %q", got)
 	}
 }
@@ -82,7 +83,7 @@ func TestRepostate_Diff_ReviewBodyAndCommit(t *testing.T) {
 func TestRepostate_Diff_ReviewCommentRemoved(t *testing.T) {
 	b := base()
 	b.ReviewComments = nil
-	if got := lines(base(), b); !strings.Contains(got, "review comment removed from pull request 57") {
+	if got := lines(t, base(), b); !strings.Contains(got, "review comment removed from pull request 57") {
 		t.Errorf("expected a deleted review comment to be reported, got %q", got)
 	}
 }
@@ -103,12 +104,12 @@ func TestRepostate_SortSnapshot_ReviewsAndComments(t *testing.T) {
 func TestRepostate_Diff_PullChangesBothWays(t *testing.T) {
 	ready := base()
 	ready.Pulls[0].Draft = false
-	if got := lines(ready, base()); !strings.Contains(got, "converted to draft") {
+	if got := lines(t, ready, base()); !strings.Contains(got, "converted to draft") {
 		t.Errorf("expected a ready pull request turned back into a draft, got %q", got)
 	}
 	on := base()
 	on.Pulls[0].AutoMerge = true
-	if got := lines(on, base()); !strings.Contains(got, "auto-merge turned off") {
+	if got := lines(t, on, base()); !strings.Contains(got, "auto-merge turned off") {
 		t.Errorf("expected auto-merge turned off, got %q", got)
 	}
 }
@@ -117,11 +118,12 @@ func TestRepostate_Snapshot_SortsReviewersAcrossLoginsAndTeams(t *testing.T) {
 	calls := map[string][]map[string]any{
 		"repos/example/app/pulls?state=all&per_page=100": {{
 			"number": float64(57), "state": "open", "head": map[string]any{"sha": "abc"},
+			"node_id": "P57", "base": map[string]any{"ref": "main"}, "assignees": []any{}, "milestone": nil,
 			"requested_reviewers": []any{map[string]any{"login": "zed"}},
 			"requested_teams":     []any{map[string]any{"slug": "alpha"}},
 		}},
 	}
-	s, err := Take("example/app", func(p string) ([]map[string]any, error) { return calls[p], nil })
+	s, err := Take("example/app", func(p string) ([]map[string]any, error) { return calls[p], nil }, pullGraph().query)
 	if err != nil {
 		t.Fatal(err)
 	}

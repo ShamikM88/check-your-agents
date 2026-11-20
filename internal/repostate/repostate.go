@@ -1,6 +1,6 @@
 // Package repostate snapshots a repository's issues, comments, labels,
-// branches, pull requests, reviews and review comments through gh api (never a stored token), and
-// diffs two snapshots.
+// branches, pull requests, reviews, review threads and reactions through gh api
+// (never a stored token), and diffs two snapshots.
 package repostate
 
 import (
@@ -8,9 +8,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,6 +26,7 @@ type Issue struct {
 	Title      string   `json:"title"`
 	Labels     []string `json:"labels"`
 	BodySHA256 string   `json:"body_sha256"`
+	Assignments
 }
 
 // Comment is one issue comment.
@@ -48,6 +52,7 @@ type Pull struct {
 	Number     int    `json:"number"`
 	State      string `json:"state"`
 	Head       string `json:"head"`
+	BaseRef    string `json:"base_ref"`
 	Draft      bool   `json:"draft"`
 	BodySHA256 string `json:"body_sha256"`
 	// Title, labels (sorted), requested reviewers (logins, and team
@@ -56,11 +61,7 @@ type Pull struct {
 	Labels             []string `json:"labels"`
 	RequestedReviewers []string `json:"requested_reviewers"`
 	AutoMerge          bool     `json:"auto_merge"`
-}
-
-// equalPull reports whether two records of a pull request are the same.
-func equalPull(a, b Pull) bool {
-	return len(pullChanges(a, b)) == 0
+	Assignments
 }
 
 func equalStrings(a, b []string) bool {
@@ -92,6 +93,9 @@ func pullChanges(a, b Pull) []string {
 	if a.Head != b.Head {
 		out = append(out, fmt.Sprintf("head %s -> %s", a.Head, b.Head))
 	}
+	if a.BaseRef != b.BaseRef {
+		out = append(out, fmt.Sprintf("base ref %s -> %s", a.BaseRef, b.BaseRef))
+	}
 	if a.Title != b.Title {
 		out = append(out, fmt.Sprintf("title %q -> %q", a.Title, b.Title))
 	}
@@ -111,7 +115,7 @@ func pullChanges(a, b Pull) []string {
 			out = append(out, "auto-merge turned off")
 		}
 	}
-	return out
+	return append(out, assignmentChanges(a.Assignments, b.Assignments)...)
 }
 
 // names returns the string field key of each object in a JSON list,
@@ -150,15 +154,18 @@ type ReviewComment struct {
 
 // Snapshot is the recorded state of a repository.
 type Snapshot struct {
-	Issues   []Issue   `json:"issues"`
-	Comments []Comment `json:"comments"`
-	Labels   []Label   `json:"labels"`
-	Branches []Branch  `json:"branches"`
-	Pulls    []Pull    `json:"pulls"`
+	FormatVersion int       `json:"format_version"`
+	Issues        []Issue   `json:"issues"`
+	Comments      []Comment `json:"comments"`
+	Labels        []Label   `json:"labels"`
+	Branches      []Branch  `json:"branches"`
+	Pulls         []Pull    `json:"pulls"`
 	// Reviews and ReviewComments are read for every pull request, so that
 	// an approval or a reply in a review thread shows in a diff.
 	Reviews        []Review        `json:"reviews"`
 	ReviewComments []ReviewComment `json:"review_comments"`
+	ReviewThreads  []ReviewThread  `json:"review_threads"`
+	Reactions      []Reaction      `json:"reactions"`
 }
 
 func hash(s string) string {
@@ -174,9 +181,31 @@ func ghAPI(path string) ([]map[string]any, error) {
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("gh api %s: %v: %s", path, err, strings.TrimSpace(errOut.String()))
 	}
+	// gh --paginate writes one JSON array per page. Decode all of them and
+	// keep integer IDs exact rather than routing them through float64.
+	dec := json.NewDecoder(&out)
+	dec.UseNumber()
 	var items []map[string]any
-	if err := json.Unmarshal(out.Bytes(), &items); err != nil {
-		return nil, fmt.Errorf("gh api %s: %v", path, err)
+	for {
+		var page []map[string]any
+		err := dec.Decode(&page)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("gh api %s: %w", path, err)
+		}
+		if page == nil || slices.ContainsFunc(page, func(row map[string]any) bool { return row == nil }) {
+			return nil, fmt.Errorf("gh api %s: expected an array of objects", path)
+		}
+		if items == nil {
+			items = page
+		} else {
+			items = append(items, page...)
+		}
+	}
+	if items == nil {
+		return nil, fmt.Errorf("gh api %s: no response pages", path)
 	}
 	return items, nil
 }
@@ -184,16 +213,28 @@ func ghAPI(path string) ([]map[string]any, error) {
 // SnapshotViaGh reads the repository's state through gh api (never a stored
 // token) and returns it.
 func SnapshotViaGh(ownerRepo string) (*Snapshot, error) {
-	return Take(ownerRepo, ghAPI)
+	return Take(ownerRepo, ghAPI, ghGraphQL)
 }
 
-// Take reads the repository's state through api, which takes an API path and
-// returns the items of every page.
-func Take(ownerRepo string, api func(path string) ([]map[string]any, error)) (*Snapshot, error) {
-	s := &Snapshot{}
-	ghAPI := api
+// Take reads the repository's state through a paginated REST reader and a
+// GraphQL reader that returns the raw response envelope for one query.
+func Take(ownerRepo string, api func(path string) ([]map[string]any, error), graphql func(string, map[string]any) ([]byte, error)) (*Snapshot, error) {
+	s := &Snapshot{
+		FormatVersion: currentFormat,
+		Issues:        []Issue{}, Pulls: []Pull{},
+		ReviewThreads: []ReviewThread{}, Reactions: []Reaction{},
+	}
+	var threads, reactions []graphTarget
+	addReaction := func(row map[string]any, kind targetKind, number int, id int64) error {
+		node, _ := row["node_id"].(string)
+		if node == "" || number <= 0 || id <= 0 {
+			return fmt.Errorf("invalid REST reaction target (node_id, number or id) for %s #%d (id %d)", kind, number, id)
+		}
+		reactions = append(reactions, graphTarget{node: node, kind: kind, number: number, id: id})
+		return nil
+	}
 
-	issueItems, err := ghAPI(fmt.Sprintf("repos/%s/issues?state=all&per_page=100", ownerRepo))
+	issueItems, err := api(fmt.Sprintf("repos/%s/issues?state=all&per_page=100", ownerRepo))
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +242,14 @@ func Take(ownerRepo string, api func(path string) ([]map[string]any, error)) (*S
 		if _, isPull := it["pull_request"]; isPull {
 			continue
 		}
-		number, _ := it["number"].(float64)
+		number := restNumber(it["number"])
+		if err := addReaction(it, targetIssue, number, int64(number)); err != nil {
+			return nil, err
+		}
+		assignments, err := readAssignments(it)
+		if err != nil {
+			return nil, fmt.Errorf("issue #%d: %w", number, err)
+		}
 		state, _ := it["state"].(string)
 		title, _ := it["title"].(string)
 		body, _ := it["body"].(string)
@@ -217,17 +265,17 @@ func Take(ownerRepo string, api func(path string) ([]map[string]any, error)) (*S
 		}
 		sort.Strings(labels)
 		s.Issues = append(s.Issues, Issue{
-			Number: int(number), State: state, Title: title,
-			Labels: labels, BodySHA256: hash(body),
+			Number: number, State: state, Title: title,
+			Labels: labels, BodySHA256: hash(body), Assignments: assignments,
 		})
 	}
 
-	commentItems, err := ghAPI(fmt.Sprintf("repos/%s/issues/comments?per_page=100&state=all", ownerRepo))
+	commentItems, err := api(fmt.Sprintf("repos/%s/issues/comments?per_page=100&state=all", ownerRepo))
 	if err != nil {
 		return nil, err
 	}
 	for _, it := range commentItems {
-		id, _ := it["id"].(float64)
+		id := restID(it["id"])
 		body, _ := it["body"].(string)
 		issueURL, _ := it["issue_url"].(string)
 		issue := 0
@@ -236,10 +284,13 @@ func Take(ownerRepo string, api func(path string) ([]map[string]any, error)) (*S
 				issue = n
 			}
 		}
-		s.Comments = append(s.Comments, Comment{Issue: issue, ID: int64(id), BodySHA256: hash(body)})
+		if err := addReaction(it, targetConversation, issue, id); err != nil {
+			return nil, err
+		}
+		s.Comments = append(s.Comments, Comment{Issue: issue, ID: id, BodySHA256: hash(body)})
 	}
 
-	labelItems, err := ghAPI(fmt.Sprintf("repos/%s/labels?per_page=100", ownerRepo))
+	labelItems, err := api(fmt.Sprintf("repos/%s/labels?per_page=100", ownerRepo))
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +299,7 @@ func Take(ownerRepo string, api func(path string) ([]map[string]any, error)) (*S
 		s.Labels = append(s.Labels, Label{Name: name})
 	}
 
-	branchItems, err := ghAPI(fmt.Sprintf("repos/%s/branches?per_page=100", ownerRepo))
+	branchItems, err := api(fmt.Sprintf("repos/%s/branches?per_page=100", ownerRepo))
 	if err != nil {
 		return nil, err
 	}
@@ -263,12 +314,25 @@ func Take(ownerRepo string, api func(path string) ([]map[string]any, error)) (*S
 		s.Branches = append(s.Branches, Branch{Name: name, Head: head})
 	}
 
-	pullItems, err := ghAPI(fmt.Sprintf("repos/%s/pulls?state=all&per_page=100", ownerRepo))
+	pullItems, err := api(fmt.Sprintf("repos/%s/pulls?state=all&per_page=100", ownerRepo))
 	if err != nil {
 		return nil, err
 	}
 	for _, it := range pullItems {
-		number, _ := it["number"].(float64)
+		number := restNumber(it["number"])
+		if err := addReaction(it, targetPull, number, int64(number)); err != nil {
+			return nil, err
+		}
+		threads = append(threads, reactions[len(reactions)-1])
+		assignments, err := readAssignments(it)
+		if err != nil {
+			return nil, fmt.Errorf("pull request #%d: %w", number, err)
+		}
+		bm, _ := it["base"].(map[string]any)
+		baseRef, _ := bm["ref"].(string)
+		if baseRef == "" {
+			return nil, fmt.Errorf("pull request #%d: missing or invalid base.ref", number)
+		}
 		state, _ := it["state"].(string)
 		draft, _ := it["draft"].(bool)
 		body, _ := it["body"].(string)
@@ -283,29 +347,38 @@ func Take(ownerRepo string, api func(path string) ([]map[string]any, error)) (*S
 		sort.Strings(reviewers)
 		autoMerge := it["auto_merge"] != nil
 		s.Pulls = append(s.Pulls, Pull{
-			Number: int(number), State: state, Head: head, Draft: draft, BodySHA256: hash(body),
+			Number: number, State: state, Head: head, BaseRef: baseRef, Draft: draft, BodySHA256: hash(body),
 			Title: title, Labels: names(it["labels"], "name", ""), RequestedReviewers: reviewers, AutoMerge: autoMerge,
+			Assignments: assignments,
 		})
 
-		reviewItems, err := ghAPI(fmt.Sprintf("repos/%s/pulls/%d/reviews?per_page=100", ownerRepo, int(number)))
+		reviewItems, err := api(fmt.Sprintf("repos/%s/pulls/%d/reviews?per_page=100", ownerRepo, number))
 		if err != nil {
 			return nil, err
 		}
 		for _, r := range reviewItems {
-			id, _ := r["id"].(float64)
+			id := restID(r["id"])
 			rstate, _ := r["state"].(string)
+			if id <= 0 || rstate == "" {
+				return nil, fmt.Errorf("pull request #%d: invalid review id or state", number)
+			}
+			if rstate != "PENDING" {
+				if err := addReaction(r, targetReview, number, id); err != nil {
+					return nil, err
+				}
+			}
 			commit, _ := r["commit_id"].(string)
 			rbody, _ := r["body"].(string)
-			s.Reviews = append(s.Reviews, Review{Pull: int(number), ID: int64(id), State: rstate, Commit: commit, BodySHA256: hash(rbody)})
+			s.Reviews = append(s.Reviews, Review{Pull: number, ID: id, State: rstate, Commit: commit, BodySHA256: hash(rbody)})
 		}
 	}
 
-	reviewCommentItems, err := ghAPI(fmt.Sprintf("repos/%s/pulls/comments?per_page=100", ownerRepo))
+	reviewCommentItems, err := api(fmt.Sprintf("repos/%s/pulls/comments?per_page=100", ownerRepo))
 	if err != nil {
 		return nil, err
 	}
 	for _, it := range reviewCommentItems {
-		id, _ := it["id"].(float64)
+		id := restID(it["id"])
 		body, _ := it["body"].(string)
 		pullURL, _ := it["pull_request_url"].(string)
 		pull := 0
@@ -314,7 +387,17 @@ func Take(ownerRepo string, api func(path string) ([]map[string]any, error)) (*S
 				pull = n
 			}
 		}
-		s.ReviewComments = append(s.ReviewComments, ReviewComment{Pull: pull, ID: int64(id), BodySHA256: hash(body)})
+		if err := addReaction(it, targetInline, pull, id); err != nil {
+			return nil, err
+		}
+		s.ReviewComments = append(s.ReviewComments, ReviewComment{Pull: pull, ID: id, BodySHA256: hash(body)})
+	}
+
+	if err := readConnections(graphql, threads, threadConnection, s); err != nil {
+		return nil, err
+	}
+	if err := readConnections(graphql, reactions, reactionConnection, s); err != nil {
+		return nil, err
 	}
 
 	SortSnapshot(s)
@@ -330,6 +413,14 @@ func SortSnapshot(s *Snapshot) {
 	sort.Slice(s.Pulls, func(i, j int) bool { return s.Pulls[i].Number < s.Pulls[j].Number })
 	sort.Slice(s.Reviews, func(i, j int) bool { return s.Reviews[i].ID < s.Reviews[j].ID })
 	sort.Slice(s.ReviewComments, func(i, j int) bool { return s.ReviewComments[i].ID < s.ReviewComments[j].ID })
+	for i := range s.Issues {
+		s.Issues[i].Assignments.sort()
+	}
+	for i := range s.Pulls {
+		s.Pulls[i].Assignments.sort()
+	}
+	slices.SortFunc(s.ReviewThreads, compareThreads)
+	slices.SortFunc(s.Reactions, compareReactions)
 }
 
 // LoadSnapshot reads a snapshot from a JSON file.
@@ -342,6 +433,10 @@ func LoadSnapshot(path string) (*Snapshot, error) {
 	if err := json.Unmarshal(data, &s); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
+	if err := readFormat(data, &s); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", path, err)
+	}
+	SortSnapshot(&s)
 	return &s, nil
 }
 
@@ -372,12 +467,17 @@ type DiffReport struct {
 	PullsRemoved    []string  `json:"pulls_removed"`
 	PullsChanged    []string  `json:"pulls_changed"`
 
-	ReviewsAdded          []Review        `json:"reviews_added"`
-	ReviewsRemoved        []Review        `json:"reviews_removed"`
-	ReviewsChanged        []Review        `json:"reviews_changed"`
-	ReviewCommentsAdded   []ReviewComment `json:"review_comments_added"`
-	ReviewCommentsRemoved []ReviewComment `json:"review_comments_removed"`
-	ReviewCommentsChanged []ReviewComment `json:"review_comments_changed"`
+	ReviewsAdded          []Review             `json:"reviews_added"`
+	ReviewsRemoved        []Review             `json:"reviews_removed"`
+	ReviewsChanged        []Review             `json:"reviews_changed"`
+	ReviewCommentsAdded   []ReviewComment      `json:"review_comments_added"`
+	ReviewCommentsRemoved []ReviewComment      `json:"review_comments_removed"`
+	ReviewCommentsChanged []ReviewComment      `json:"review_comments_changed"`
+	ReviewThreadsAdded    []ReviewThread       `json:"review_threads_added,omitempty"`
+	ReviewThreadsRemoved  []ReviewThread       `json:"review_threads_removed,omitempty"`
+	ReviewThreadsChanged  []ReviewThreadChange `json:"review_threads_changed,omitempty"`
+	ReactionsAdded        []Reaction           `json:"reactions_added,omitempty"`
+	ReactionsRemoved      []Reaction           `json:"reactions_removed,omitempty"`
 }
 
 // ReviewLines returns one line per review or review-comment difference,
@@ -459,6 +559,7 @@ func (d *DiffReport) Lines() []string {
 		add("pull request changed: %s", s)
 	}
 	lines = append(lines, d.ReviewLines()...)
+	lines = append(lines, d.observationLines()...)
 	return lines
 }
 
@@ -476,7 +577,10 @@ func describePull(p Pull) string {
 // Diff compares two snapshots. New comments on allowCommentsOn (an issue
 // number, 0 for none) are omitted from the report: the ledger issue is where
 // the skill under test is allowed to write.
-func Diff(a, b *Snapshot, allowCommentsOn int) *DiffReport {
+func Diff(a, b *Snapshot, allowCommentsOn int) (*DiffReport, error) {
+	if av, bv := snapshotFormat(a), snapshotFormat(b); av != bv || (av != 1 && av != currentFormat) {
+		return nil, incompatibleFormats
+	}
 	d := &DiffReport{}
 
 	aIssues := map[int]Issue{}
@@ -498,8 +602,15 @@ func Diff(a, b *Snapshot, allowCommentsOn int) *DiffReport {
 		}
 	}
 	for n, bi := range bIssues {
-		if ai, ok := aIssues[n]; ok && !equalIssue(ai, bi) {
-			d.IssuesChanged = append(d.IssuesChanged, describeIssue(bi))
+		if ai, ok := aIssues[n]; ok {
+			changes := assignmentChanges(ai.Assignments, bi.Assignments)
+			if !equalIssue(ai, bi) || len(changes) > 0 {
+				description := describeIssue(bi)
+				if len(changes) > 0 {
+					description += ": " + strings.Join(changes, "; ")
+				}
+				d.IssuesChanged = append(d.IssuesChanged, description)
+			}
 		}
 	}
 
@@ -511,8 +622,13 @@ func Diff(a, b *Snapshot, allowCommentsOn int) *DiffReport {
 	for _, c := range b.Comments {
 		bComments[c.ID] = c
 	}
+	// The REST conversation-comment list also includes pull requests. A
+	// number identifying a PR must not make its new comments allowable.
+	if _, ok := bIssues[allowCommentsOn]; !ok {
+		allowCommentsOn = 0
+	}
 	for _, c := range b.Comments {
-		if _, ok := aComments[c.ID]; !ok && c.Issue != allowCommentsOn {
+		if _, ok := aComments[c.ID]; !ok && (allowCommentsOn == 0 || c.Issue != allowCommentsOn) {
 			d.CommentsAdded = append(d.CommentsAdded, c)
 		}
 	}
@@ -591,8 +707,10 @@ func Diff(a, b *Snapshot, allowCommentsOn int) *DiffReport {
 		}
 	}
 	for n, bp := range bPulls {
-		if ap, ok := aPulls[n]; ok && !equalPull(ap, bp) {
-			d.PullsChanged = append(d.PullsChanged, describePull(bp)+": "+strings.Join(pullChanges(ap, bp), "; "))
+		if ap, ok := aPulls[n]; ok {
+			if changes := pullChanges(ap, bp); len(changes) > 0 {
+				d.PullsChanged = append(d.PullsChanged, describePull(bp)+": "+strings.Join(changes, "; "))
+			}
 		}
 	}
 	aReviews := map[int64]Review{}
@@ -642,7 +760,8 @@ func Diff(a, b *Snapshot, allowCommentsOn int) *DiffReport {
 	sort.Strings(d.IssuesChanged)
 	sort.Strings(d.BranchesChanged)
 	sort.Strings(d.PullsChanged)
-	return d
+	d.diffObservations(a, b)
+	return d, nil
 }
 
 func equalIssue(a, b Issue) bool {

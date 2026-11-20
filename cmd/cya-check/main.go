@@ -646,7 +646,10 @@ func runRepostate(args []string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		report := repostate.Diff(sa, sb, allow)
+		report, err := repostate.Diff(sa, sb, allow)
+		if err != nil {
+			return nil, err
+		}
 		if jsonOut != "" {
 			data, err := json.MarshalIndent(report, "", "  ")
 			if err != nil {
