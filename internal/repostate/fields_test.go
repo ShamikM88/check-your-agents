@@ -125,11 +125,11 @@ func fieldsFixture() *fieldFixture {
 	return &fieldFixture{
 		rest: map[string][]map[string]any{
 			fixtureIssues: {
-				{"number": json.Number("8"), "node_id": "I8", "title": "Ledger", "state": "open", "assignees": []any{}, "milestone": nil},
-				{"number": json.Number("57"), "pull_request": map[string]any{}, "node_id": "skip-this-row"},
+				{"number": float64(8), "node_id": "I8", "title": "Ledger", "state": "open", "assignees": []any{}, "milestone": nil},
+				{"number": float64(57), "pull_request": map[string]any{}, "node_id": "skip-this-row"},
 			},
 			fixturePulls: {{
-				"number": json.Number("57"), "node_id": "P57", "state": "open", "draft": true,
+				"number": float64(57), "node_id": "P57", "state": "open", "draft": true,
 				"base": map[string]any{"ref": "main"}, "head": map[string]any{"sha": "abc"},
 				"assignees": []any{}, "milestone": nil,
 			}},
@@ -230,16 +230,16 @@ func TestFields_Reactions(t *testing.T) {
 	build := func(node, nodes string, addedComment bool) *Snapshot {
 		f := fieldsFixture()
 		f.rest[fixtureChats] = []map[string]any{
-			{"id": json.Number("23"), "node_id": "C23", "issue_url": "https://api.github.com/repos/example/app/issues/8"},
-			{"id": json.Number("24"), "node_id": "C24", "issue_url": "https://api.github.com/repos/example/app/issues/57"},
+			{"id": float64(23), "node_id": "C23", "issue_url": "https://api.github.com/repos/example/app/issues/8"},
+			{"id": float64(24), "node_id": "C24", "issue_url": "https://api.github.com/repos/example/app/issues/57"},
 		}
 		f.rest[fixtureReview] = []map[string]any{
-			{"id": json.Number("41"), "node_id": "R41", "state": "COMMENTED"},
-			{"id": json.Number("42"), "state": "PENDING"},
+			{"id": float64(41), "node_id": "R41", "state": "COMMENTED"},
+			{"id": float64(42), "state": "PENDING"},
 		}
 		f.rest[fixtureInline] = []map[string]any{
-			{"id": json.Number("12"), "node_id": "L12", "pull_request_url": "https://api.github.com/repos/example/app/pulls/57"},
-			{"id": json.Number("13"), "node_id": "L13", "pull_request_url": "https://api.github.com/repos/example/app/pulls/57", "in_reply_to_id": json.Number("12")},
+			{"id": float64(12), "node_id": "L12", "pull_request_url": "https://api.github.com/repos/example/app/pulls/57"},
+			{"id": float64(13), "node_id": "L13", "pull_request_url": "https://api.github.com/repos/example/app/pulls/57", "in_reply_to_id": float64(12)},
 		}
 		var pages []graphPage
 		for _, target := range targets {
@@ -251,7 +251,7 @@ func TestFields_Reactions(t *testing.T) {
 		}
 		if addedComment {
 			f.rest[fixtureChats] = append(f.rest[fixtureChats], map[string]any{
-				"id": json.Number("25"), "node_id": "C25", "issue_url": "https://api.github.com/repos/example/app/issues/8",
+				"id": float64(25), "node_id": "C25", "issue_url": "https://api.github.com/repos/example/app/issues/8",
 			})
 			// Reaction reads preserve collection order: Issue, conversations,
 			// PR and its reviews, then inline review comments.
