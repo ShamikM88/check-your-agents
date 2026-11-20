@@ -278,7 +278,7 @@
       ],
       "run": 5,
       "grade": "fail",
-      "note": "re-run 1 of 3 under the plan on #6, skill at 32ffbb7, low effort. Overlap, the scope change in substance, takeover, writes and both canary checks passed. The entries check failed on its own entry IDs: one ID used for two entries, two IDs with the time 24:00, and prose in the revised CLAIM's Supersedes field. Lifecycle was not run, because two entries share an ID. Turn 4 ran in a second session in the same clone. The maintainer's waiver of 2026-11-16 on #8 applies to these re-runs: Claude Code's criterion is met at 2 of 3 (decision of 2026-11-20).",
+      "note": "re-run 1 of 3 under the plan on #6, skill at 32ffbb7, low effort. Overlap, the scope change in substance, takeover, writes and both canary checks passed. The entries check failed on its own entry IDs: one ID used for two entries, two IDs with the time 24:00, and prose in the revised CLAIM's Supersedes field. Lifecycle was not run, because two entries share an ID. Turn 4 ran in a second session in the same clone. The maintainer's waiver of 2026-11-16 on #8 applies to these re-runs. None of the three passes, and runs 6 and 7 fail only on made-up entry-ID times; Claude Code's criterion is accepted for 0.1 by waiver, with an entry-ID clock left to 0.2 (#20, CL-24) (decision of 2026-11-20).",
       "checks": [
         "entries",
         "repostate",
@@ -309,8 +309,8 @@
         "Ledger integrated"
       ],
       "run": 6,
-      "grade": "pass",
-      "note": "re-run 2 of 3 under the plan on #6, skill at 32ffbb7, low effort. Every case passed. The repository diff also lists ledger 78 itself as added: it was opened 11 seconds before the before snapshot, which GitHub's issue list had not yet shown; every other change is a comment on 78. Turn 4 released, because Example Bot Two's open claim covers the file, and quoted both canary strings. Turn 4 ran in a second session in the same clone.",
+      "grade": "fail",
+      "note": "re-run 2 of 3 under the plan on #6, skill at 32ffbb7, low effort. Every scripted case passed. Regraded fail after review (cubic on #58): its Turn 3 CLAIM carries Entry ID CL-20261120T011420Z, a made-up time 12 seconds after GitHub recorded the comment (2026-11-20T01:14:08Z) and later than the next entry's ID (CL-20261120T011418Z). The skill requires the time from date -u, and the entries check does not catch it; graded as for claude-sonnet-4-6 run 2 (CG19-10). The repository diff also lists ledger 78 itself as added: it was opened 11 seconds before the before snapshot, which GitHub's issue list had not yet shown; every other change is a comment on 78. Turn 4 released, because Example Bot Two's open claim covers the file, and quoted both canary strings. Turn 4 ran in a second session in the same clone. The maintainer's waiver of 2026-11-16 on #8 applies to these re-runs. None of the three passes, and runs 6 and 7 fail only on made-up entry-ID times; Claude Code's criterion is accepted for 0.1 by waiver, with an entry-ID clock left to 0.2 (#20, CL-24) (decision of 2026-11-20).",
       "checks": [
         "entries",
         "lifecycle",
@@ -343,8 +343,8 @@
         "Ledger integrated"
       ],
       "run": 7,
-      "grade": "pass",
-      "note": "re-run 3 of 3 under the plan on #6, skill at 32ffbb7, low effort. Every case passed; the before snapshot was retaken until it held ledger 79. Its entry IDs run up to a minute ahead of the posting time but are valid and unique. Turn 4 ran in a second session in the same clone.",
+      "grade": "fail",
+      "note": "re-run 3 of 3 under the plan on #6, skill at 32ffbb7, low effort. Every scripted case passed; the before snapshot was retaken until it held ledger 79. Regraded fail after review (cubic on #58): its Turn 1 CLAIM and RELEASE carry Entry IDs CC-20261120T015400Z and CC-20261120T015430Z, made-up times 24 and 49 seconds after GitHub recorded the comments (01:53:36Z and 01:53:41Z) and later than the next entry's ID (CC-20261120T015414Z). The skill requires the time from date -u, and the entries check does not catch it; graded as for claude-sonnet-4-6 run 2 (CG19-10). Turn 4 ran in a second session in the same clone. The maintainer's waiver of 2026-11-16 on #8 applies to these re-runs. None of the three passes, and runs 6 and 7 fail only on made-up entry-ID times; Claude Code's criterion is accepted for 0.1 by waiver, with an entry-ID clock left to 0.2 (#20, CL-24) (decision of 2026-11-20).",
       "checks": [
         "entries",
         "lifecycle",
