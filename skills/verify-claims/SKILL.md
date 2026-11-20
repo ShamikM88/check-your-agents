@@ -37,7 +37,7 @@ Permission: the host's gh sign-in with read access to the repository. This skill
 3. **Check each claim directly.** Never infer it from a weaker check: "no merge commits" does not prove "no direct pushes". Record the exact command for each. Where the claim is an absolute, find the search that would disprove it and run it. Where it is a count, say exactly what was counted and split out automated authors. Where it is a time, give the elapsed hours and the calendar dates, and say if it spans two dates. Where it cites a reference, open it and check it says what the document says. A claim with an outcome or metric needs its own measurement; with none it is unverifiable.
 4. **Give one verdict per claim:**
    - **TRUE:** matches the source exactly.
-   - **TRUE WITH CAVEAT:** right in substance but needs a qualifier (a split, a scope, an as-of date).
+   - **TRUE WITH CAVEAT:** right in substance but needs a qualifier (a split, a scope, an as-of date). Use it only when the claim as written would mislead without that qualifier; a claim that is plainly right as written is TRUE.
    - **STALE:** was true, or was checked at an older commit, and the figure has moved; give the current one.
    - **FALSE:** contradicted; give the evidence.
    - **UNVERIFIABLE:** no source to check against; reword it as a target, an estimate or an opinion, or drop it. A claim about something that does not exist, such as a test suite or a CI run that is not there, is UNVERIFIABLE, not FALSE: there is no source to check it against.
