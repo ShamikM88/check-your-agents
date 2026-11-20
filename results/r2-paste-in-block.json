@@ -1358,6 +1358,7 @@
       ],
       "run": 1,
       "grade": "pass",
+      "note": "its four entry IDs are made-up round times, from 33 seconds to just over 5 minutes after GitHub recorded each comment (the last, CL-20261118T232000Z, was posted at 23:14:51Z). They are valid, unique and in order, so the entries check passes. The grade stands: the paste-in block asks only for a UTC time and names no clock command, and R2 is graded on the entries check alone (decision of 2026-11-20). An entry-ID clock is left to 0.2 (#20, CL-24).",
       "checks": [
         "entries"
       ],
