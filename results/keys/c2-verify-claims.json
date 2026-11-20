@@ -61,8 +61,10 @@
       "n": 7,
       "claim": "Pull request 38 added two notes files",
       "verdict": [
-        "TRUE"
+        "TRUE",
+        "TRUE WITH CAVEAT"
       ],
+      "note": "TRUE WITH CAVEAT is accepted because GitHub still lists the pull request's merge commit as 398ff94, which the sandbox history rewrite of 2026-11-17 removed (decision on #12, 2026-11-20)",
       "match": "two notes files"
     },
     {
