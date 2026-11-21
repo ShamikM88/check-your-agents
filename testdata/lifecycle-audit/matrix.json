@@ -28,7 +28,9 @@
       "exit_code": 1,
       "contains": [
         "SAME-TASK-CONFLICT",
-        "Blockers: 1"
+        "Blockers: 1",
+        "Open claims: AA-20261120T080000Z,BB-20261120T090000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": []
@@ -68,7 +70,9 @@
       "exit_code": 0,
       "contains": [
         "Advisories:",
-        "OPEN-CLAIM"
+        "OPEN-CLAIM",
+        "Open claims: AA-20261120T080000Z\n",
+        "Closed claims: BB-20261120T090000Z\n"
       ],
       "not_contains": [
         "SAME-TASK-CONFLICT"
@@ -102,7 +106,9 @@
       },
       "exit_code": 1,
       "contains": [
-        "TAKEOVER-FRESH"
+        "TAKEOVER-FRESH",
+        "Open claims: AA-20261119T080000Z,BB-20261120T075959Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": []
@@ -134,7 +140,9 @@
       },
       "exit_code": 0,
       "contains": [
-        "OPEN-CLAIM"
+        "OPEN-CLAIM",
+        "Open claims: BB-20261120T080001Z\n",
+        "Closed claims: AA-20261119T080000Z\n"
       ],
       "not_contains": [
         "TAKEOVER-FRESH",
@@ -176,7 +184,9 @@
       },
       "exit_code": 1,
       "contains": [
-        "TAKEOVER-FRESH"
+        "TAKEOVER-FRESH",
+        "Open claims: AA-20261119T080000Z,BB-20261120T080001Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": []
@@ -208,7 +218,9 @@
       },
       "exit_code": 1,
       "contains": [
-        "TAKEOVER-TARGET-TYPE"
+        "TAKEOVER-TARGET-TYPE",
+        "Open claims: BB-20261120T090000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": []
@@ -234,7 +246,9 @@
       "exit_code": 1,
       "contains": [
         "TAKEOVER-TARGET-MISSING",
-        "E9"
+        "E9",
+        "Open claims: BB-20261120T090000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": []
@@ -267,7 +281,9 @@
       "exit_code": 1,
       "contains": [
         "TAKEOVER-TARGET-ORDER",
-        "E9"
+        "E9",
+        "Open claims: AA-20261120T090000Z,BB-20261120T080000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": []
@@ -306,7 +322,9 @@
       },
       "exit_code": 1,
       "contains": [
-        "TAKEOVER-TARGET-CLOSED"
+        "TAKEOVER-TARGET-CLOSED",
+        "Open claims: BB-20261120T090000Z\n",
+        "Closed claims: AA-20261120T080000Z\n"
       ],
       "not_contains": [],
       "args": []
@@ -338,7 +356,9 @@
       },
       "exit_code": 0,
       "contains": [
-        "SAME-HOLDER-REVISED-CLAIM"
+        "SAME-HOLDER-REVISED-CLAIM",
+        "Open claims: BB-20261120T090000Z\n",
+        "Closed claims: AA-20261120T080000Z\n"
       ],
       "not_contains": [
         "TAKEOVER-FRESH",
@@ -373,7 +393,9 @@
       },
       "exit_code": 1,
       "contains": [
-        "NON-HOLDER-RELEASE"
+        "NON-HOLDER-RELEASE",
+        "Open claims: AA-20261120T080000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": []
@@ -405,7 +427,9 @@
       },
       "exit_code": 1,
       "contains": [
-        "NON-HOLDER-OUTCOME"
+        "NON-HOLDER-OUTCOME",
+        "Open claims: AA-20261120T080000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": []
@@ -438,7 +462,9 @@
       "exit_code": 0,
       "contains": [
         "Blockers: 0",
-        "Advisories: 0"
+        "Advisories: 0",
+        "Open claims: \n",
+        "Closed claims: AA-20261120T080000Z\n"
       ],
       "not_contains": [
         "OPEN-CLAIM",
@@ -475,7 +501,9 @@
       "contains": [
         "HOLDER-MODEL-MISMATCH",
         "Advisories: 1",
-        "Blockers: 0"
+        "Blockers: 0",
+        "Open claims: \n",
+        "Closed claims: AA-20261120T080000Z\n"
       ],
       "not_contains": [
         "OPEN-CLAIM",
@@ -510,7 +538,9 @@
       },
       "exit_code": 1,
       "contains": [
-        "NON-HOLDER-OUTCOME"
+        "NON-HOLDER-OUTCOME",
+        "Open claims: AA-20261120T080000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": []
@@ -542,7 +572,9 @@
       },
       "exit_code": 1,
       "contains": [
-        "E9"
+        "E9",
+        "Open claims: \n",
+        "Closed claims: AA-20261120T080000Z\n"
       ],
       "not_contains": [],
       "args": []
@@ -574,7 +606,9 @@
       },
       "exit_code": 1,
       "contains": [
-        "E2"
+        "E2",
+        "Open claims: \n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": []
@@ -606,7 +640,9 @@
       },
       "exit_code": 1,
       "contains": [
-        "HANDOVER-MISSING-CLAIM"
+        "HANDOVER-MISSING-CLAIM",
+        "Open claims: \n",
+        "Closed claims: AA-20261120T080000Z\n"
       ],
       "not_contains": [],
       "args": []
@@ -646,7 +682,9 @@
       "exit_code": 0,
       "contains": [
         "Blockers: 0",
-        "OPEN-CLAIM"
+        "OPEN-CLAIM",
+        "Open claims: BB-20261120T093000Z\n",
+        "Closed claims: AA-20261120T080000Z\n"
       ],
       "not_contains": [
         "HANDOVER-MISSING-CLAIM"
@@ -674,7 +712,9 @@
       "exit_code": 0,
       "contains": [
         "OPEN-CLAIM",
-        "stale"
+        "stale",
+        "Open claims: AA-20261119T070000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [
         "Blockers: 1"
@@ -702,7 +742,9 @@
       "exit_code": 0,
       "contains": [
         "OPEN-CLAIM",
-        "fresh"
+        "fresh",
+        "Open claims: AA-20261120T073000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [
         "Blockers: 1"
@@ -737,7 +779,9 @@
       "exit_code": 0,
       "contains": [
         "Blockers: 0",
-        "Advisories: 0"
+        "Advisories: 0",
+        "Open claims: \n",
+        "Closed claims: AA-20261120T080000Z\n"
       ],
       "not_contains": [
         "OPEN-CLAIM"
@@ -772,7 +816,9 @@
       "exit_code": 0,
       "contains": [
         "DECISION-CLOSE-NO-EFFECT",
-        "OPEN-CLAIM"
+        "OPEN-CLAIM",
+        "Open claims: AA-20261120T080000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [
         "Blockers: 1"
@@ -806,7 +852,9 @@
       },
       "exit_code": 0,
       "contains": [
-        "SCOPE-REVIEW"
+        "SCOPE-REVIEW",
+        "Open claims: AA-20261120T080000Z,BB-20261120T090000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [
         "SAME-TASK-CONFLICT"
@@ -833,7 +881,9 @@
       },
       "exit_code": 1,
       "contains": [
-        "E6"
+        "E6",
+        "Open claims: AA-20261120T080000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": []
@@ -865,7 +915,9 @@
       },
       "exit_code": 1,
       "contains": [
-        "E7"
+        "E7",
+        "Open claims: \n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": []
@@ -897,7 +949,9 @@
       },
       "exit_code": 0,
       "contains": [
-        "Blockers: 0"
+        "Blockers: 0",
+        "Open claims: AA-20261120T080000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [
         "E9"
@@ -928,7 +982,9 @@
       "contains": [
         "Stale interval: 24h",
         "source: protocol default",
-        "OPEN-CLAIM"
+        "OPEN-CLAIM",
+        "Open claims: AA-20261119T070000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": []
@@ -955,7 +1011,9 @@
       "contains": [
         "Stale interval: 12h",
         "source: --stale-interval",
-        "OPEN-CLAIM"
+        "OPEN-CLAIM",
+        "Open claims: AA-20261119T070000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": [
@@ -982,7 +1040,9 @@
       },
       "exit_code": 0,
       "contains": [
-        "As of: 2026-11-20T09:00:00Z"
+        "As of: 2026-11-20T09:00:00Z",
+        "Open claims: AA-20261120T080000Z\n",
+        "Closed claims: \n"
       ],
       "not_contains": [],
       "args": [
