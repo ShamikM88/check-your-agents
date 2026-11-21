@@ -337,7 +337,8 @@ emoji), assignee and milestone attachment changes, and PR retargets even when
 the head is unchanged. Output is deterministic; `--json <out>` also writes
 the differences as JSON. `--allow-comments-on <issue>` exempts only new
 comments on that issue, not edits, removals, reactions on allowed comments
-or any other change.
+or any other change. A pull request number or any other number that is not
+an issue in the after snapshot is a usage error.
 
 The snapshot does not record standalone milestone objects: editing a
 milestone's title or description without changing an attachment is not

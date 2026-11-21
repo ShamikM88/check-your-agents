@@ -616,9 +616,11 @@ func runRepostate(args []string) ([]string, error) {
 				if i >= len(rest) {
 					return nil, fmt.Errorf("--allow-comments-on needs an issue number")
 				}
-				if _, err := fmt.Sscanf(rest[i], "%d", &allow); err != nil {
-					return nil, fmt.Errorf("--allow-comments-on: %w", err)
+				n, err := strconv.Atoi(rest[i])
+				if err != nil || n < 1 {
+					return nil, fmt.Errorf("--allow-comments-on %q: expected a positive issue number", rest[i])
 				}
+				allow = n
 			case "--json":
 				i++
 				if i >= len(rest) {

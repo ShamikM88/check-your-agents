@@ -32,7 +32,10 @@ func (a *Assignments) sort() {
 func restID(raw any) int64 {
 	switch n := raw.(type) {
 	case json.Number:
-		i, _ := n.Int64()
+		i, err := n.Int64()
+		if err != nil {
+			return 0
+		}
 		return i
 	case float64:
 		if n > 0 && n < 1<<53 && n == float64(int64(n)) {
@@ -268,15 +271,95 @@ func snapshotFormat(s *Snapshot) int {
 	return s.FormatVersion
 }
 
-func readFormat(data []byte, s *Snapshot) error {
+// Inspect the top-level keys before decoding the snapshot into a struct.
+// encoding/json otherwise uses the last duplicate member and ignores null
+// when decoding into a non-pointer integer.
+func readSnapshotVersion(data []byte) (int, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	start, err := dec.Token()
+	if err != nil {
+		return 0, err
+	}
+	if start != json.Delim('{') {
+		return 0, errors.New("snapshot must be a JSON object")
+	}
+	var marker, value json.RawMessage
+	for dec.More() {
+		key, err := dec.Token()
+		if err != nil {
+			return 0, err
+		}
+		name, ok := key.(string)
+		if !ok {
+			return 0, errors.New("snapshot member name must be a string")
+		}
+		if strings.EqualFold(name, "format_version") {
+			if marker != nil {
+				return 0, errors.New("duplicate format_version")
+			}
+			if err := dec.Decode(&marker); err != nil {
+				return 0, err
+			}
+		} else if err := dec.Decode(&value); err != nil {
+			return 0, err
+		}
+	}
+	if _, err := dec.Token(); err != nil {
+		return 0, err
+	}
+	if marker == nil {
+		return 1, nil
+	}
+	var version int
+	if err := json.Unmarshal(marker, &version); err != nil || (version != 1 && version != currentFormat) {
+		return 0, incompatibleFormats
+	}
+	return version, nil
+}
+
+func (s *Snapshot) validateNumberIdentities() error {
+	seen := make(map[int]struct{}, len(s.Issues)+len(s.Pulls))
+	for _, i := range s.Issues {
+		if _, ok := seen[i.Number]; ok {
+			return fmt.Errorf("duplicate issue number #%d", i.Number)
+		}
+		seen[i.Number] = struct{}{}
+	}
+	for _, p := range s.Pulls {
+		if _, ok := seen[p.Number]; ok {
+			return fmt.Errorf("duplicate pull request number #%d", p.Number)
+		}
+		seen[p.Number] = struct{}{}
+	}
+	return nil
+}
+
+func (s *Snapshot) validateGraphIdentities() error {
+	threads := make(map[string]struct{}, len(s.ReviewThreads))
+	for _, th := range s.ReviewThreads {
+		if _, ok := threads[th.ID]; ok {
+			return fmt.Errorf("duplicate review thread id %q", th.ID)
+		}
+		threads[th.ID] = struct{}{}
+	}
+	reactions := make(map[string]struct{}, len(s.Reactions))
+	for _, r := range s.Reactions {
+		if _, ok := reactions[r.ID]; ok {
+			return fmt.Errorf("duplicate reaction id %q", r.ID)
+		}
+		reactions[r.ID] = struct{}{}
+	}
+	return nil
+}
+
+func (s *Snapshot) validateV2(data []byte) error {
 	type assignmentFields struct {
 		Assignees []int64         `json:"assignee_ids"`
 		Milestone json.RawMessage `json:"milestone_number"`
 	}
 	var fields struct {
-		Version json.RawMessage    `json:"format_version"`
-		Issues  []assignmentFields `json:"issues"`
-		Pulls   []struct {
+		Issues []assignmentFields `json:"issues"`
+		Pulls  []struct {
 			assignmentFields
 			Base string `json:"base_ref"`
 		} `json:"pulls"`
@@ -287,21 +370,8 @@ func readFormat(data []byte, s *Snapshot) error {
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
-	if len(fields.Version) == 0 {
-		if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
-			return errors.New("snapshot must be a JSON object")
-		}
-		s.FormatVersion = 1
-	}
-	switch s.FormatVersion {
-	case 1:
-		return nil
-	case currentFormat:
-		// Keep a truncated or partially populated v2 file from comparing
-		// cleanly as if its missing observations were known empty.
-	default:
-		return incompatibleFormats
-	}
+	// A partially populated v2 file must not compare cleanly as if its
+	// missing observations were known empty.
 	if s.Issues == nil || s.Pulls == nil || s.ReviewThreads == nil || s.Reactions == nil {
 		return errors.New("format 2 snapshot requires issues, pulls, review_threads and reactions arrays")
 	}
@@ -334,5 +404,8 @@ func readFormat(data []byte, s *Snapshot) error {
 			return errors.New("format 2 snapshot contains an invalid reaction")
 		}
 	}
-	return nil
+	if err := s.validateNumberIdentities(); err != nil {
+		return err
+	}
+	return s.validateGraphIdentities()
 }

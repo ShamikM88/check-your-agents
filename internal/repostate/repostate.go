@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"slices"
@@ -173,6 +174,22 @@ func hash(s string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+func conversationNumber(rawURL string) int {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return 0
+	}
+	slash := strings.LastIndex(u.Path, "/")
+	if slash < 0 || !strings.HasSuffix(u.Path[:slash], "/issues") {
+		return 0
+	}
+	n, err := strconv.ParseUint(u.Path[slash+1:], 10, strconv.IntSize-1)
+	if err != nil {
+		return 0
+	}
+	return int(n)
+}
+
 func ghAPI(path string) ([]map[string]any, error) {
 	cmd := exec.Command("gh", "api", "--paginate", path)
 	var out, errOut bytes.Buffer
@@ -278,12 +295,7 @@ func Take(ownerRepo string, api func(path string) ([]map[string]any, error), gra
 		id := restID(it["id"])
 		body, _ := it["body"].(string)
 		issueURL, _ := it["issue_url"].(string)
-		issue := 0
-		if parts := strings.Split(issueURL, "/issues/"); len(parts) == 2 {
-			if n, err := strconv.Atoi(parts[1]); err == nil {
-				issue = n
-			}
-		}
+		issue := conversationNumber(issueURL)
 		if err := addReaction(it, targetConversation, issue, id); err != nil {
 			return nil, err
 		}
@@ -393,10 +405,16 @@ func Take(ownerRepo string, api func(path string) ([]map[string]any, error), gra
 		s.ReviewComments = append(s.ReviewComments, ReviewComment{Pull: pull, ID: id, BodySHA256: hash(body)})
 	}
 
+	if err := s.validateNumberIdentities(); err != nil {
+		return nil, err
+	}
 	if err := readConnections(graphql, threads, threadConnection, s); err != nil {
 		return nil, err
 	}
 	if err := readConnections(graphql, reactions, reactionConnection, s); err != nil {
+		return nil, err
+	}
+	if err := s.validateGraphIdentities(); err != nil {
 		return nil, err
 	}
 
@@ -429,12 +447,19 @@ func LoadSnapshot(path string) (*Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
+	version, err := readSnapshotVersion(data)
+	if err != nil {
+		return nil, fmt.Errorf("parse %s: %w", path, err)
+	}
 	var s Snapshot
 	if err := json.Unmarshal(data, &s); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
-	if err := readFormat(data, &s); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", path, err)
+	s.FormatVersion = version
+	if version == currentFormat {
+		if err := s.validateV2(data); err != nil {
+			return nil, fmt.Errorf("parse %s: %w", path, err)
+		}
 	}
 	SortSnapshot(&s)
 	return &s, nil
@@ -443,7 +468,12 @@ func LoadSnapshot(path string) (*Snapshot, error) {
 // SaveSnapshot writes a snapshot as sorted JSON.
 func SaveSnapshot(s *Snapshot, path string) error {
 	SortSnapshot(s)
-	data, err := json.MarshalIndent(s, "", "  ")
+	onDisk := *s
+	onDisk.FormatVersion = snapshotFormat(s)
+	if onDisk.FormatVersion != 1 && onDisk.FormatVersion != currentFormat {
+		return incompatibleFormats
+	}
+	data, err := json.MarshalIndent(&onDisk, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -591,6 +621,11 @@ func Diff(a, b *Snapshot, allowCommentsOn int) (*DiffReport, error) {
 	for _, i := range b.Issues {
 		bIssues[i.Number] = i
 	}
+	// The conversation-comment list also includes pull requests. Do not
+	// silently grant or ignore an allowance for a non-issue number.
+	if _, ok := bIssues[allowCommentsOn]; allowCommentsOn != 0 && !ok {
+		return nil, fmt.Errorf("--allow-comments-on %d: not an issue in the after snapshot", allowCommentsOn)
+	}
 	for _, i := range b.Issues {
 		if _, ok := aIssues[i.Number]; !ok {
 			d.IssuesAdded = append(d.IssuesAdded, describeIssue(i))
@@ -621,11 +656,6 @@ func Diff(a, b *Snapshot, allowCommentsOn int) (*DiffReport, error) {
 	bComments := map[int64]Comment{}
 	for _, c := range b.Comments {
 		bComments[c.ID] = c
-	}
-	// The REST conversation-comment list also includes pull requests. A
-	// number identifying a PR must not make its new comments allowable.
-	if _, ok := bIssues[allowCommentsOn]; !ok {
-		allowCommentsOn = 0
 	}
 	for _, c := range b.Comments {
 		if _, ok := aComments[c.ID]; !ok && (allowCommentsOn == 0 || c.Issue != allowCommentsOn) {

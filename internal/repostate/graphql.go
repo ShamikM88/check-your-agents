@@ -180,6 +180,9 @@ func readGraphBatch(query func(string, map[string]any) ([]byte, error), batch []
 			return nil, fmt.Errorf("invalid endCursor for %s #%d (id %d): %w", t.kind, t.number, t.id, err)
 		}
 		if *page.PageInfo.HasNextPage {
+			if len(page.Nodes) == 0 {
+				return nil, fmt.Errorf("connection page made no progress for %s #%d (id %d)", t.kind, t.number, t.id)
+			}
 			if cursor == "" || job.seenCursors[cursor] {
 				return nil, fmt.Errorf("missing or repeated endCursor for %s #%d (id %d)", t.kind, t.number, t.id)
 			}
