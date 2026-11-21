@@ -713,17 +713,16 @@ func splitHeadingActor(headingActor string) (product, model string) {
 // ActorProductModel parses the exact product and declared model from an Actor field.
 func ActorProductModel(actorField string) (product, model string) {
 	v := strings.TrimSpace(actorField)
+	product, rest := v, ""
 	if i := strings.Index(v, ","); i >= 0 {
-		product = strings.TrimSpace(v[:i])
-		model = fieldModel(v[i:])
-		return product, model
+		product, rest = v[:i], v[i:]
 	}
-	// With no comma there is no model; the product ends where a
-	// parenthesised note such as "(self-declared)" begins.
-	if i := strings.Index(v, " ("); i >= 0 {
-		v = strings.TrimSpace(v[:i])
+	// The product ends where a parenthesised note such as "(GPT-6.2 Sol)"
+	// or "(self-declared)" begins, as in a heading's actor.
+	if i := strings.Index(product, " ("); i >= 0 {
+		product = product[:i]
 	}
-	return v, ""
+	return strings.TrimSpace(product), fieldModel(rest)
 }
 
 // SameActorProduct compares exact declared product names; prefixes are not matches.

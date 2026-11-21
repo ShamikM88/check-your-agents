@@ -259,6 +259,16 @@ func TestReviewCL4BoundaryFailureAddsNoDerivedFindings(t *testing.T) {
 	}
 }
 
+func TestReviewActorFieldWithParenthesisedNoteIsTheSameProduct(t *testing.T) {
+	a := reviewC(101, "2026-11-20T08:00:00Z", reviewBody("CLAIM", "AA-20261120T080000Z", "example/app#20", "Agent A", "Agent A (Model 1), reviewer only"))
+	o := reviewC(102, "2026-11-20T09:00:00Z", reviewBody("OUTCOME", "AA-20261120T090000Z", "example/app#20", "Agent A", "Agent A (Model 1)",
+		"- **Cites:** AA-20261120T080000Z\n"))
+	r := reviewRun(t, reviewSnapshot(a, o), AuditOptions{})
+	if r.Blockers != 0 || strings.Join(r.ClosedClaims, ",") != "AA-20261120T080000Z" {
+		t.Fatalf("the same product with a parenthesised note did not close its claim:\n%s", r.Text())
+	}
+}
+
 func TestReviewPX7CL5HolderComparisonsArePairwiseNotGrouped(t *testing.T) {
 	s := reviewStatus("AA-20261120T070000Z", "2026-11-20T07:00:00Z", "example/app#99", "ChatGPT", "GPT-6.2", 100)
 	a := reviewClaim("BB-20261120T080000Z", "2026-11-20T08:00:00Z", "example/app#20", "ChatGPT", "GPT-6.2 Sol", "", 101)
