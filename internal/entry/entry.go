@@ -710,6 +710,37 @@ func splitHeadingActor(headingActor string) (product, model string) {
 	return product, model
 }
 
+// ActorProductModel parses the exact product and declared model from an Actor field.
+func ActorProductModel(actorField string) (product, model string) {
+	v := strings.TrimSpace(actorField)
+	if i := strings.Index(v, ","); i >= 0 {
+		product = strings.TrimSpace(v[:i])
+		model = fieldModel(v[len(product):])
+		return product, model
+	}
+	return v, ""
+}
+
+// SameActorProduct compares exact declared product names; prefixes are not matches.
+func SameActorProduct(a, b string) bool {
+	pa, _ := ActorProductModel(a)
+	pb, _ := ActorProductModel(b)
+	return pa != "" && pa == pb
+}
+
+// SameActorModel compares declared models with the existing #51 sameModel rule.
+func SameActorModel(a, b string) bool {
+	_, ma := ActorProductModel(a)
+	_, mb := ActorProductModel(b)
+	if ma == "" || mb == "" { return ma == mb }
+	return sameModel(ma, mb)
+}
+
+// SameActorHolder compares exact products and #51-equivalent models.
+func SameActorHolder(a, b string) bool {
+	return SameActorProduct(a, b) && SameActorModel(a, b)
+}
+
 // fieldModel returns the model the Actor field declares right after the
 // product name ("model X" in "Product, model X (self-declared)"), or "" when
 // it declares none.
