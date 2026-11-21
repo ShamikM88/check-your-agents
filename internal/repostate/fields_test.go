@@ -522,5 +522,8 @@ func TestFields_CommentAllowanceIsForIssues(t *testing.T) {
 		{"C23", "IssueComment", nil, emptyGraphPage},
 		{"P57", "PullRequest", nil, emptyGraphPage},
 	}, false)
-	requireDiff(t, a, f.take(t), 57, "comment added on issue 57 (id 23)")
+	d, err := Diff(a, f.take(t), 57)
+	if d != nil || err == nil || !strings.Contains(err.Error(), "--allow-comments-on 57: not an issue in the after snapshot") {
+		t.Fatalf("expected a usage error naming the PR number and no report, got %+v, %v", d, err)
+	}
 }
