@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -20,13 +21,25 @@ import (
 )
 
 var (
-	liveRepositoryRE = regexp.MustCompile("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-	entryRuleRE      = regexp.MustCompile("\\b(E[1-9]):")
-	commentIDRE      = regexp.MustCompile("^comment ([0-9]+)")
-	staleFieldRE     = regexp.MustCompile("^ *- \\*\\*Stale interval:\\*\\* *([0-9]+(?:\\.[0-9]+)?) +(hours?|minutes?|seconds?|days?)\\b")
-	fenceStartRE     = regexp.MustCompile("^ {0,3}([\\x60]{3,}|~{3,})")
+	liveRepositoryRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
+	entryRuleRE      = regexp.MustCompile(`\b(E[1-9]):`)
+	commentIDRE      = regexp.MustCompile(`^comment ([0-9]+)`)
+	// staleFieldLineRE finds the opening post's Stale interval field: a
+	// top-level list item, indented at most three spaces.
+	staleFieldLineRE = regexp.MustCompile(`^ {0,3}[-*] \*\*Stale interval:\*\*`)
+	// staleFieldRE reads the leading "<number> <unit>" of that field and
+	// ignores the explanatory text after it (CL60-3, PX60-1).
+	staleFieldRE = regexp.MustCompile(`^ {0,3}[-*] \*\*Stale interval:\*\* *([0-9]+(?:\.[0-9]+)?) *(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s|days?|d)\b`)
 )
 
+// identityRules are the entry rules that make an entry's identity (its
+// Entry ID, Task ID, Type or Actor) unreliable. An entry that fails one of
+// them is reported, and its ownership effect is not applied (CL60-4).
+var identityRules = map[string]bool{"E2": true, "E3": true, "E4": true, "E5": true}
+
+// LiveSnapshot is a complete, offline copy of one GitHub issue ledger.
+// IssueBody is a pointer so that an omitted opening post is told apart from
+// an empty one (PX60-14, CG60-7).
 type LiveSnapshot struct {
 	Repository   string        `json:"repository"`
 	Issue        int           `json:"issue"`
@@ -36,6 +49,9 @@ type LiveSnapshot struct {
 	Comments     []LiveComment `json:"comments"`
 }
 
+// LiveComment is one GitHub issue comment. HTMLURL is the entry's Source URI
+// and CreatedAt its Time; both stay typed values and are never written into
+// the entry's Markdown (PX60-2, CG60-6, PX60-15).
 type LiveComment struct {
 	ID        int64  `json:"id"`
 	HTMLURL   string `json:"html_url"`
@@ -44,12 +60,15 @@ type LiveComment struct {
 	UpdatedAt string `json:"updated_at"`
 }
 
+// AuditOptions controls an offline live-ledger audit.
 type AuditOptions struct {
 	AsOf               string
 	StaleInterval      string
 	AllowExternalCites bool
 }
 
+// AuditFinding is one deterministic blocker or advisory. EntryIDs lists the
+// source entry first and then its targets, in that order (PX60-18).
 type AuditFinding struct {
 	Rule        string   `json:"rule"`
 	Severity    string   `json:"severity"`
@@ -60,6 +79,7 @@ type AuditFinding struct {
 	Reason      string   `json:"reason"`
 }
 
+// AuditReport is the stable result of an audit.
 type AuditReport struct {
 	Repository     string         `json:"repository"`
 	Issue          int            `json:"issue"`
@@ -73,11 +93,6 @@ type AuditReport struct {
 	Findings       []AuditFinding `json:"findings"`
 }
 
-type githubIssueMetadata struct {
-	Number   int     `json:"number"`
-	Body     *string `json:"body"`
-	Comments int     `json:"comments"`
-}
 type githubIssueComment struct {
 	ID        int64  `json:"id"`
 	HTMLURL   string `json:"html_url"`
@@ -85,72 +100,100 @@ type githubIssueComment struct {
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
 }
-type auditEvent struct {
-	entry   entry.Entry
-	comment LiveComment
-	at      time.Time
-}
-type auditClaim struct {
-	event        *auditEvent
-	state        string
-	lastActivity time.Time
-}
 
-// ExportViaGh reads one issue and all its pages through the user's gh auth.
-// It never reads, stores or prints an authentication token.
+// ExportViaGh reads one issue and every page of its comments through the
+// user's existing gh authentication, validates the result exactly as the
+// audit will, and only then writes it. It never reads, stores or prints an
+// authentication token.
 func ExportViaGh(ownerRepo string, issue int, path string) error {
-	if !liveRepositoryRE.MatchString(ownerRepo) || strings.Contains(ownerRepo, "..") {
+	if !validRepository(ownerRepo) {
 		return errors.New("repository must be owner/repo")
 	}
-	if issue < 1 { return errors.New("issue number must be positive") }
-	if strings.TrimSpace(path) == "" { return errors.New("snapshot output path is required") }
+	if issue < 1 {
+		return errors.New("issue number must be positive")
+	}
+	if strings.TrimSpace(path) == "" {
+		return errors.New("snapshot output path is required")
+	}
 
 	issueOut, issueErr, err := runGH("api", fmt.Sprintf("repos/%s/issues/%d", ownerRepo, issue))
-	if err != nil { return ghFailure("read issue metadata", err, issueErr) }
-	var meta githubIssueMetadata
-	if err := json.Unmarshal(issueOut, &meta); err != nil {
-		return fmt.Errorf("could not decode issue metadata: %w", err)
+	if err != nil {
+		return ghFailure("read issue metadata", err, issueErr)
 	}
-	if meta.Number != issue || meta.Body == nil || meta.Comments < 1 {
-		return fmt.Errorf("incomplete issue metadata: expected issue %d with an opening body and at least one comment", issue)
+	number, body, count, err := decodeIssueMetadata(issueOut)
+	if err != nil {
+		return err
+	}
+	if number != issue {
+		return fmt.Errorf("incomplete issue metadata: gh api returned issue %d, want %d", number, issue)
+	}
+	if count < 1 {
+		return fmt.Errorf("issue %d has no comments: there is no ledger to export", issue)
 	}
 
 	commentOut, commentErr, err := runGH("api", "--paginate",
 		fmt.Sprintf("repos/%s/issues/%d/comments?per_page=100", ownerRepo, issue))
-	if err != nil { return ghFailure("read all issue comments", err, commentErr) }
+	if err != nil {
+		return ghFailure("read all issue comments", err, commentErr)
+	}
 	raw, err := decodeCommentPages(commentOut)
-	if err != nil { return fmt.Errorf("could not decode paginated issue comments: %w", err) }
-	if len(raw) != meta.Comments {
-		return fmt.Errorf("incomplete snapshot: issue reports %d comments but gh api returned %d", meta.Comments, len(raw))
+	if err != nil {
+		return fmt.Errorf("could not decode paginated issue comments: %w", err)
+	}
+	if len(raw) != count {
+		return fmt.Errorf("incomplete snapshot: issue reports %d comments but gh api returned %d", count, len(raw))
 	}
 
 	snap := LiveSnapshot{
-		Repository: ownerRepo, Issue: issue, IssueBody: meta.Body,
-		CapturedAt: time.Now().UTC().Format(time.RFC3339), CommentCount: meta.Comments,
+		Repository: ownerRepo, Issue: issue, IssueBody: &body,
+		CapturedAt: time.Now().UTC().Format(time.RFC3339), CommentCount: count,
 		Comments: make([]LiveComment, 0, len(raw)),
 	}
-	seen := map[int64]bool{}
 	for _, c := range raw {
-		if c.ID < 1 || seen[c.ID] || strings.TrimSpace(c.Body) == "" ||
-			!validRFC3339(c.CreatedAt) || !validRFC3339(c.UpdatedAt) ||
-			!validCommentURL(ownerRepo, issue, c.ID, c.HTMLURL) {
-			return fmt.Errorf("incomplete snapshot: comment %d has duplicate ID or missing/invalid body, URL or timestamps", c.ID)
-		}
-		seen[c.ID] = true
-		snap.Comments = append(snap.Comments, LiveComment{
-			ID: c.ID, HTMLURL: c.HTMLURL, Body: c.Body, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
-		})
+		snap.Comments = append(snap.Comments, LiveComment(c))
 	}
 	sortLiveComments(snap.Comments)
+	// The exporter must never write a snapshot the audit would reject.
+	if err := validateSnapshot(&snap); err != nil {
+		return err
+	}
 
 	data, err := json.MarshalIndent(snap, "", "  ")
-	if err != nil { return fmt.Errorf("encode snapshot: %w", err) }
+	if err != nil {
+		return fmt.Errorf("encode snapshot: %w", err)
+	}
 	data = append(data, '\n')
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
-	if err != nil { return fmt.Errorf("write snapshot %s: %w", path, err) }
-	if err := f.Chmod(0600); err != nil { _ = f.Close(); return fmt.Errorf("restrict snapshot permissions: %w", err) }
-	if _, err := f.Write(data); err != nil { _ = f.Close(); return fmt.Errorf("write snapshot %s: %w", path, err) }
-	if err := f.Close(); err != nil { return fmt.Errorf("close snapshot %s: %w", path, err) }
+	return writePrivateFile(path, data)
+}
+
+// writePrivateFile writes data to a new owner-only file beside path and
+// renames it over path, so an existing file's wider permissions are never
+// kept (PX60-17).
+func writePrivateFile(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".cya-snapshot-*")
+	if err != nil {
+		return fmt.Errorf("write snapshot %s: %w", path, err)
+	}
+	name := tmp.Name()
+	cleanup := func() { _ = os.Remove(name) }
+	if err := tmp.Chmod(0600); err != nil {
+		_ = tmp.Close()
+		cleanup()
+		return fmt.Errorf("restrict snapshot permissions: %w", err)
+	}
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		cleanup()
+		return fmt.Errorf("write snapshot %s: %w", path, err)
+	}
+	if err := tmp.Close(); err != nil {
+		cleanup()
+		return fmt.Errorf("close snapshot %s: %w", path, err)
+	}
+	if err := os.Rename(name, path); err != nil {
+		cleanup()
+		return fmt.Errorf("write snapshot %s: %w", path, err)
+	}
 	return nil
 }
 
@@ -161,22 +204,58 @@ func runGH(args ...string) ([]byte, []byte, error) {
 	err := cmd.Run()
 	return stdout.Bytes(), stderr.Bytes(), err
 }
+
+// ghFailure keeps gh's own message, which names the cause: sign-in, network
+// or a missing issue (CL60-6).
 func ghFailure(action string, err error, stderr []byte) error {
 	msg := strings.TrimSpace(string(stderr))
-	if msg == "" { return fmt.Errorf("could not %s with gh api: %w", action, err) }
-	return fmt.Errorf("could not %s with gh api: %s", action, msg)
+	if msg == "" {
+		return fmt.Errorf("could not %s with gh api: %w", action, err)
+	}
+	return fmt.Errorf("could not %s with gh api: %v: %s", action, err, msg)
 }
 
-// decodeCommentPages accepts one array, a slurped array of arrays, or separate
-// JSON arrays emitted for individual pages by gh api --paginate.
+// decodeIssueMetadata reads the issue number, opening post and comment count.
+// GitHub sends a null body for an empty opening post; an absent body or count
+// means the record is incomplete.
+func decodeIssueMetadata(data []byte) (int, string, int, error) {
+	var meta struct {
+		Number   int             `json:"number"`
+		Body     json.RawMessage `json:"body"`
+		Comments *int            `json:"comments"`
+	}
+	if err := json.Unmarshal(data, &meta); err != nil {
+		return 0, "", 0, fmt.Errorf("could not decode issue metadata: %w", err)
+	}
+	if len(meta.Body) == 0 || meta.Comments == nil {
+		return 0, "", 0, errors.New("incomplete issue metadata: the opening post or the comment count is missing")
+	}
+	body := ""
+	if string(meta.Body) != "null" {
+		if err := json.Unmarshal(meta.Body, &body); err != nil {
+			return 0, "", 0, fmt.Errorf("could not decode the issue's opening post: %w", err)
+		}
+	}
+	return meta.Number, body, *meta.Comments, nil
+}
+
+// decodeCommentPages decodes gh api --paginate output, which writes each page
+// as its own JSON array (PX60-13). One array, or a slurped array of page
+// arrays, is accepted too.
 func decodeCommentPages(data []byte) ([]githubIssueComment, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	var all []githubIssueComment
+	pages := 0
 	for {
 		var raw json.RawMessage
 		err := decoder.Decode(&raw)
-		if err == io.EOF { break }
-		if err != nil { return nil, err }
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		pages++
 		var page []githubIssueComment
 		if err := json.Unmarshal(raw, &page); err == nil {
 			all = append(all, page...)
@@ -184,339 +263,801 @@ func decodeCommentPages(data []byte) ([]githubIssueComment, error) {
 		}
 		var nested [][]githubIssueComment
 		if err := json.Unmarshal(raw, &nested); err == nil {
-			for _, p := range nested { all = append(all, p...) }
+			for _, p := range nested {
+				all = append(all, p...)
+			}
 			continue
 		}
-		return nil, errors.New("paginated response was not an array of issue comments")
+		return nil, fmt.Errorf("page %d is not an array of issue comments", pages)
+	}
+	if pages == 0 {
+		return nil, errors.New("gh api returned no pages")
 	}
 	return all, nil
 }
 
+func validRepository(repo string) bool {
+	return liveRepositoryRE.MatchString(repo) && !strings.Contains(repo, "..")
+}
+
+// validCommentURL accepts only the GitHub link of this comment on this issue,
+// so a Source URI cannot carry other text (PX60-15).
 func validCommentURL(repository string, issue int, commentID int64, raw string) bool {
+	if strings.ContainsAny(raw, "\r\n\t ") {
+		return false
+	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host != "github.com" ||
-		u.User != nil || u.Opaque != "" || u.RawQuery != "" { return false }
-	return u.Path == fmt.Sprintf("/%s/issues/%d", repository, issue) &&
+		u.User != nil || u.Opaque != "" || u.RawQuery != "" || u.ForceQuery {
+		return false
+	}
+	return strings.EqualFold(u.Path, fmt.Sprintf("/%s/issues/%d", repository, issue)) &&
 		u.Fragment == fmt.Sprintf("issuecomment-%d", commentID)
 }
+
+// validateSnapshot is shared by the exporter and the audit (PX60-14).
+func validateSnapshot(snap *LiveSnapshot) error {
+	if snap == nil {
+		return errors.New("snapshot is nil")
+	}
+	if !validRepository(snap.Repository) || snap.Issue < 1 {
+		return errors.New("snapshot repository or issue number is invalid")
+	}
+	if snap.IssueBody == nil {
+		return errors.New("incomplete snapshot: issue_body is missing (an empty opening post is \"\")")
+	}
+	if snap.CommentCount < 1 || snap.CommentCount != len(snap.Comments) {
+		return fmt.Errorf("incomplete snapshot: issue declares %d comments but snapshot contains %d", snap.CommentCount, len(snap.Comments))
+	}
+	if strings.TrimSpace(snap.CapturedAt) != "" && !validRFC3339(snap.CapturedAt) {
+		return fmt.Errorf("snapshot captured_at %q is not a valid RFC3339 time", snap.CapturedAt)
+	}
+	seen := map[int64]bool{}
+	for _, c := range snap.Comments {
+		switch {
+		case c.ID < 1:
+			return fmt.Errorf("incomplete snapshot: comment ID %d is not positive", c.ID)
+		case seen[c.ID]:
+			return fmt.Errorf("incomplete snapshot: comment %d appears more than once", c.ID)
+		case strings.TrimSpace(c.Body) == "":
+			return fmt.Errorf("incomplete snapshot: comment %d has no body", c.ID)
+		case !validRFC3339(c.CreatedAt) || !validRFC3339(c.UpdatedAt):
+			return fmt.Errorf("incomplete snapshot: comment %d has a missing or invalid created_at or updated_at", c.ID)
+		case !validCommentURL(snap.Repository, snap.Issue, c.ID, c.HTMLURL):
+			return fmt.Errorf("incomplete snapshot: comment %d has an html_url that is not its GitHub comment URL", c.ID)
+		}
+		seen[c.ID] = true
+	}
+	return nil
+}
+
+// sortLiveComments puts comments in posting order: created_at, then comment
+// ID for comments posted in the same second (PX60-12).
 func sortLiveComments(cs []LiveComment) {
-	sort.Slice(cs, func(i,j int) bool {
-		a,_:=time.Parse(time.RFC3339,cs[i].CreatedAt); b,_:=time.Parse(time.RFC3339,cs[j].CreatedAt)
-		if a.Equal(b) { return cs[i].ID < cs[j].ID }; return a.Before(b)
+	sort.SliceStable(cs, func(i, j int) bool {
+		a, _ := time.Parse(time.RFC3339, cs[i].CreatedAt)
+		b, _ := time.Parse(time.RFC3339, cs[j].CreatedAt)
+		if a.Equal(b) {
+			return cs[i].ID < cs[j].ID
+		}
+		return a.Before(b)
 	})
 }
 
+// AuditFile reads a previously exported snapshot and audits it offline.
 func AuditFile(path string, opt AuditOptions) (*AuditReport, error) {
 	data, err := os.ReadFile(path)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	var snap LiveSnapshot
-	if err := json.Unmarshal(data, &snap); err != nil { return nil, fmt.Errorf("parse snapshot %s: %w", path, err) }
+	if err := json.Unmarshal(data, &snap); err != nil {
+		return nil, fmt.Errorf("parse snapshot %s: %w", path, err)
+	}
 	return AuditSnapshot(&snap, opt)
 }
 
-// AuditSnapshot parses each comment in isolation. GitHub Source URI and Time
-// remain typed values and are never injected into entry Markdown.
+type auditEvent struct {
+	entry   entry.Entry
+	comment LiveComment
+	at      time.Time
+}
+
+func (e *auditEvent) id() string    { return strings.TrimSpace(e.entry.Fields["Entry ID"]) }
+func (e *auditEvent) actor() string { return strings.TrimSpace(e.entry.Fields["Actor"]) }
+
+type auditClaim struct {
+	event        *auditEvent
+	state        string
+	lastActivity time.Time
+}
+
+// auditor holds one audit's findings.
+type auditor struct {
+	report *AuditReport
+}
+
+func (a *auditor) add(rule, severity, task string, ids []string, reason string) {
+	a.addActors(rule, severity, task, ids, "", "", reason)
+}
+
+func (a *auditor) addActors(rule, severity, task string, ids []string, source, target, reason string) {
+	a.report.Findings = append(a.report.Findings, AuditFinding{
+		Rule: rule, Severity: severity, TaskID: task, EntryIDs: uniqueInOrder(ids),
+		SourceActor: source, TargetActor: target, Reason: reason,
+	})
+}
+
+// sameHolder compares two declared Actor fields pairwise: the product names
+// exactly and the models with the #51 rule. There are no global groups
+// (PX60-6, PX60-7, CL60-5).
+func sameHolder(a, b string) bool { return entry.SameActorHolder(a, b) }
+
+func sameProduct(a, b string) bool { return entry.SameActorProduct(a, b) }
+
+// AuditSnapshot audits a complete issue snapshot against protocol 0.1.
+// Each comment is parsed on its own. The --as-of cut applies to every rule:
+// comments created after it are not read at all (PX60-11).
 func AuditSnapshot(snap *LiveSnapshot, opt AuditOptions) (*AuditReport, error) {
-	if snap == nil { return nil, errors.New("snapshot is nil") }
-	if !liveRepositoryRE.MatchString(snap.Repository) || strings.Contains(snap.Repository,"..") || snap.Issue<1 {
-		return nil, errors.New("snapshot repository or issue number is invalid")
+	if err := validateSnapshot(snap); err != nil {
+		return nil, err
 	}
-	if snap.IssueBody == nil { return nil, errors.New("incomplete snapshot: issue_body is missing") }
-	if snap.CommentCount < 1 || snap.CommentCount != len(snap.Comments) {
-		return nil, fmt.Errorf("incomplete snapshot: issue declares %d comments but snapshot contains %d", snap.CommentCount,len(snap.Comments))
-	}
-	if !validRFC3339(snap.CapturedAt) && strings.TrimSpace(opt.AsOf)=="" {
-		return nil, errors.New("snapshot has no valid captured_at; supply --as-of")
-	}
-	asOf:=strings.TrimSpace(opt.AsOf); if asOf=="" { asOf=snap.CapturedAt }
-	asOfTime,err:=time.Parse(time.RFC3339,asOf); if err!=nil { return nil,fmt.Errorf("as_of %q is not a valid RFC3339 time",asOf) }
-	interval,intervalSource,err:=selectedStaleInterval(*snap.IssueBody,opt.StaleInterval); if err!=nil{return nil,err}
-
-	comments:=append([]LiveComment(nil),snap.Comments...)
-	seenIDs:=map[int64]bool{}
-	for _,c:=range comments {
-		if c.ID<1 || seenIDs[c.ID] || strings.TrimSpace(c.Body)=="" ||
-			!validRFC3339(c.CreatedAt) || !validRFC3339(c.UpdatedAt) ||
-			!validCommentURL(snap.Repository,snap.Issue,c.ID,c.HTMLURL) {
-			return nil,fmt.Errorf("incomplete snapshot: comment %d has duplicate ID or missing/invalid body, URL or timestamps",c.ID)
+	asOf := strings.TrimSpace(opt.AsOf)
+	if asOf == "" {
+		if strings.TrimSpace(snap.CapturedAt) == "" {
+			return nil, errors.New("snapshot has no valid captured_at; supply --as-of")
 		}
-		seenIDs[c.ID]=true
+		asOf = strings.TrimSpace(snap.CapturedAt)
 	}
+	asOfTime, err := time.Parse(time.RFC3339, asOf)
+	if err != nil {
+		return nil, fmt.Errorf("as_of %q is not a valid RFC3339 time", asOf)
+	}
+	interval, intervalSource, err := selectedStaleInterval(*snap.IssueBody, opt.StaleInterval)
+	if err != nil {
+		return nil, err
+	}
+
+	report := &AuditReport{
+		Repository: snap.Repository, Issue: snap.Issue, AsOf: asOf,
+		StaleInterval: durationLabel(interval), IntervalSource: intervalSource,
+		OpenClaims: []string{}, ClosedClaims: []string{}, Findings: []AuditFinding{},
+	}
+	a := &auditor{report: report}
+
+	comments := append([]LiveComment(nil), snap.Comments...)
 	sortLiveComments(comments)
-
-	report:=&AuditReport{
-		Repository:snap.Repository,Issue:snap.Issue,AsOf:asOf,
-		StaleInterval:durationLabel(interval),IntervalSource:intervalSource,
-		OpenClaims:[]string{},ClosedClaims:[]string{},Findings:[]AuditFinding{},
-	}
-	add:=func(rule,severity,task string,ids []string,reason string){
-		report.Findings=append(report.Findings,AuditFinding{Rule:rule,Severity:severity,TaskID:task,EntryIDs:uniqueInOrder(ids),Reason:reason})
-	}
-	addActors:=func(rule,severity,task string,ids []string,sourceActor,targetActor,reason string){
-		report.Findings=append(report.Findings,AuditFinding{Rule:rule,Severity:severity,TaskID:task,EntryIDs:uniqueInOrder(ids),SourceActor:sourceActor,TargetActor:targetActor,Reason:reason})
-	}
-
-	// The as-of filter is applied before boundaries, E1-E9, and lifecycle rules.
 	var selected []LiveComment
-	for _,c:=range comments{
-		at,_:=time.Parse(time.RFC3339,c.CreatedAt); if !at.After(asOfTime){selected=append(selected,c)}
-	}
-	raw:=make([]ledger.Comment,0,len(selected))
-	parsed:=make(map[int64][]entry.Entry,len(selected))
-	for _,c:=range selected{
-		raw=append(raw,ledger.Comment{ID:c.ID,Body:c.Body})
-		parsed[c.ID]=entry.Parse(normalizePostedComment(c.Body))
-	}
-	// Reuse ledger.CheckComments for per-comment shape and cross-entry E1-E9.
-	// A malformed comment is reported and excluded from ownership processing,
-	// preventing an E4 error from multiplying into lifecycle findings.
-	problems:=ledger.CheckComments(raw,ledger.Options{AllowExternalCites:opt.AllowExternalCites})
-	invalid:=map[int64]bool{}
-	for _,problem:=range problems{
-		m:=commentIDRE.FindStringSubmatch(problem)
-		var ids []string; task:=""
-		if m!=nil{
-			cid,_:=strconv.ParseInt(m[1],10,64); invalid[cid]=true
-			for _,e:=range parsed[cid]{if v:=strings.TrimSpace(e.Fields["Entry ID"]);v!=""{ids=append(ids,v)};if task==""{task=e.TaskID}}
+	for _, c := range comments {
+		at, _ := time.Parse(time.RFC3339, c.CreatedAt)
+		if !at.After(asOfTime) {
+			selected = append(selected, c)
 		}
-		rule:="COMMENT-BOUNDARY";if er:=entryRuleRE.FindStringSubmatch(problem);er!=nil{rule=er[1]}
-		add(rule,"blocker",task,ids,problem)
 	}
-	// A duplicate Entry ID invalidates all comments carrying that identity.
-	idComments:=map[string][]int64{}
-	for cid,es:=range parsed{for _,e:=range es{if id:=strings.TrimSpace(e.Fields["Entry ID"]);id!=""{idComments[id]=append(idComments[id],cid)}}}
-	for _,cids:=range idComments{if len(cids)>1{for _,cid:=range cids{invalid[cid]=true}}}
+	if len(selected) == 0 {
+		a.add("COMMENT-BOUNDARY", "blocker", "", nil, "no comment was created at or before the as-of time: nothing was checked")
+		finish(report)
+		return report, nil
+	}
 
+	events, all := a.checkComments(selected, opt)
+	claims := a.reduce(events, all, interval, opt)
+	a.handovers(events, all, opt)
+
+	openByTask := map[string][]*auditClaim{}
+	var tasks []string
+	for _, cl := range claims {
+		id := cl.event.id()
+		if cl.state != "open" {
+			report.ClosedClaims = append(report.ClosedClaims, id)
+			continue
+		}
+		task := cl.event.entry.TaskID
+		report.OpenClaims = append(report.OpenClaims, id)
+		if openByTask[task] == nil {
+			tasks = append(tasks, task)
+		}
+		openByTask[task] = append(openByTask[task], cl)
+		age := asOfTime.Sub(cl.lastActivity)
+		freshness := "fresh"
+		if age > interval {
+			freshness = "stale"
+		}
+		a.add("OPEN-CLAIM", "advisory", task, []string{id},
+			fmt.Sprintf("claim remains %s, %s after its holder's last entry on this task; staleness does not close a claim", freshness, age.Round(time.Second)))
+	}
+	sort.Strings(report.OpenClaims)
+	sort.Strings(report.ClosedClaims)
+	for _, task := range tasks {
+		group := openByTask[task]
+		if len(group) < 2 {
+			continue
+		}
+		var ids []string
+		for _, cl := range group {
+			ids = append(ids, cl.event.id())
+		}
+		sort.Strings(ids)
+		a.add("SAME-TASK-CONFLICT", "blocker", task, ids,
+			"more than one CLAIM remains open for this Task ID; a CLAIM that does not name the earlier one in Supersedes does not resolve the conflict")
+	}
+	if len(tasks) > 1 {
+		var ids []string
+		for _, task := range tasks {
+			for _, cl := range openByTask[task] {
+				ids = append(ids, cl.event.id())
+			}
+		}
+		sort.Strings(ids)
+		a.add("SCOPE-REVIEW", "advisory", "", ids, "open claims use different Task IDs; protocol 0.1 requires a person to compare their declared scopes")
+	}
+	finish(report)
+	return report, nil
+}
+
+// checkComments runs the existing comment-boundary and E1 to E9 checks on the
+// selected comments and returns the entries that take part in ownership, in
+// posting order, plus every parsed entry by Entry ID (first one wins).
+func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*auditEvent, map[string]*auditEvent) {
+	raw := make([]ledger.Comment, 0, len(selected))
+	parsed := make(map[int64][]entry.Entry, len(selected))
+	for _, c := range selected {
+		raw = append(raw, ledger.Comment{ID: c.ID, Body: c.Body})
+		parsed[c.ID] = entry.Parse(normalizePostedComment(c.Body))
+	}
+
+	boundaryBad := map[int64]bool{}
+	identityBad := map[int64][]string{}
+	for _, problem := range ledger.CheckComments(raw, ledger.Options{AllowExternalCites: opt.AllowExternalCites}) {
+		rule := "COMMENT-BOUNDARY"
+		if m := entryRuleRE.FindStringSubmatch(problem); m != nil {
+			rule = m[1]
+		}
+		var ids []string
+		task := ""
+		if m := commentIDRE.FindStringSubmatch(problem); m != nil {
+			cid, _ := strconv.ParseInt(m[1], 10, 64)
+			if rule == "COMMENT-BOUNDARY" {
+				boundaryBad[cid] = true
+			}
+			if identityRules[rule] {
+				identityBad[cid] = appendUnique(identityBad[cid], rule)
+			}
+			for _, e := range parsed[cid] {
+				if v := strings.TrimSpace(e.Fields["Entry ID"]); v != "" {
+					ids = append(ids, v)
+				}
+				if task == "" {
+					task = e.TaskID
+				}
+			}
+		}
+		a.add(rule, "blocker", task, ids, problem)
+	}
+
+	// Duplicate Entry IDs make every reference to them ambiguous.
+	uses := map[string]int{}
+	for _, c := range selected {
+		for _, e := range parsed[c.ID] {
+			if id := strings.TrimSpace(e.Fields["Entry ID"]); id != "" {
+				uses[id]++
+			}
+		}
+	}
+
+	all := map[string]*auditEvent{}
 	var events []*auditEvent
-	byID:=map[string]*auditEvent{}
-	for _,c:=range selected{
-		if invalid[c.ID]{continue}
-		at,_:=time.Parse(time.RFC3339,c.CreatedAt)
-		for _,e:=range parsed[c.ID]{
-			id:=strings.TrimSpace(e.Fields["Entry ID"]);if id==""||strings.TrimSpace(e.TaskID)==""{continue}
-			ev:=&auditEvent{entry:e,comment:c,at:at};events=append(events,ev);byID[id]=ev
+	for _, c := range selected {
+		at, _ := time.Parse(time.RFC3339, c.CreatedAt)
+		for _, e := range parsed[c.ID] {
+			ev := &auditEvent{entry: e, comment: c, at: at}
+			id := ev.id()
+			if id != "" && all[id] == nil {
+				all[id] = ev
+			}
+			if boundaryBad[c.ID] {
+				// The comment is not exactly one entry; the boundary
+				// blocker reports it and its entries have no effect.
+				continue
+			}
+			var why []string
+			if len(identityBad[c.ID]) > 0 {
+				why = append(why, "it fails "+strings.Join(identityBad[c.ID], ", "))
+			}
+			if id != "" && uses[id] > 1 && !contains(identityBad[c.ID], "E2") {
+				why = append(why, "its Entry ID is used by more than one entry")
+			}
+			if id == "" || strings.TrimSpace(e.TaskID) == "" {
+				why = append(why, "it has no Entry ID or Task ID")
+			}
+			if len(why) > 0 {
+				if e.Type == "CLAIM" || e.Type == "RELEASE" || e.Type == "OUTCOME" {
+					a.add("LIFECYCLE-SKIPPED", "advisory", e.TaskID, []string{id},
+						fmt.Sprintf("%s has no ownership effect in this audit because %s, so its identity cannot be compared", e.Type, strings.Join(why, " and ")))
+				}
+				ev.entry.Fields = withSkipMarker(ev.entry.Fields)
+				continue
+			}
+			events = append(events, ev)
 		}
 	}
-	for _,ev:=range events{
-		if !validCommentURL(snap.Repository,snap.Issue,ev.comment.ID,ev.comment.HTMLURL)||!validRFC3339(ev.comment.CreatedAt){
-			add("E8","blocker",ev.entry.TaskID,[]string{ev.entry.Fields["Entry ID"]},"exported entry requires a valid typed Source URI and Time taken from the GitHub comment")
-		}
-	}
-	if len(selected)==0{add("COMMENT-BOUNDARY","blocker","","","no comment exists at the requested as-of time")}
+	return events, all
+}
 
-	claimsByID:=map[string]*auditClaim{}
+// skippedMarker flags, in the audit's own copy, an entry left out of the
+// ownership rules.
+const skippedMarker = "\x00skipped"
+
+func withSkipMarker(fields map[string]string) map[string]string {
+	out := make(map[string]string, len(fields)+1)
+	for k, v := range fields {
+		out[k] = v
+	}
+	out[skippedMarker] = "yes"
+	return out
+}
+
+func isSkipped(ev *auditEvent) bool { return ev != nil && ev.entry.Fields[skippedMarker] != "" }
+
+// reduce applies valid ownership changes in posting order. An invalid
+// change is reported and has no effect on later judgements (PX60-8).
+func (a *auditor) reduce(events []*auditEvent, all map[string]*auditEvent, interval time.Duration, opt AuditOptions) []*auditClaim {
+	claimsByID := map[string]*auditClaim{}
 	var claims []*auditClaim
-	for _,ev:=range events{
-		e:=ev.entry;id:=strings.TrimSpace(e.Fields["Entry ID"]);task:=e.TaskID;actor:=strings.TrimSpace(e.Fields["Actor"])
-		// Each holder's own event resets its still-open claims on this task.
-		for _,cl:=range claims{
-			if cl.state=="open"&&cl.event.entry.TaskID==task&&entry.SameActorHolder(cl.event.entry.Fields["Actor"],actor){cl.lastActivity=ev.at}
+	for _, ev := range events {
+		e := ev.entry
+		id, task, actor := ev.id(), e.TaskID, ev.actor()
+		// Any entry by the holder on this task keeps its open claims live.
+		for _, cl := range claims {
+			if cl.state == "open" && cl.event.entry.TaskID == task && sameHolder(cl.event.actor(), actor) {
+				cl.lastActivity = ev.at
+			}
 		}
-		switch e.Type{
+		switch e.Type {
 		case "CLAIM":
-			type action struct{claim *auditClaim; advisory bool}
-			var actions []action; invalidTakeover:=false
-			for _,targetID:=range splitCites(e.Fields["Supersedes"]){
-				targetEvent,exists:=byID[targetID]
-				if !exists{
-					if opt.AllowExternalCites{add("EXTERNAL-SUPERSEDES","advisory",task,[]string{id,targetID},"Supersedes refers to a claim outside this snapshot; local ownership cannot be changed for that reference")}else{
-						add("TAKEOVER-TARGET-MISSING","blocker",task,[]string{id,targetID},"Supersedes target is absent from this snapshot");invalidTakeover=true
-					}
-					continue
-				}
-				target:=claimsByID[targetID]
-				switch{
-				case targetEvent.entry.Type!="CLAIM":
-					add("TAKEOVER-TARGET-TYPE","blocker",task,[]string{id,targetID},"Supersedes target is not a CLAIM");invalidTakeover=true
-				case !eventBefore(targetEvent,ev):
-					add("TAKEOVER-TARGET-ORDER","blocker",task,[]string{id,targetID},"Supersedes target is not earlier in GitHub posting order");invalidTakeover=true
-				case targetEvent.entry.TaskID!=task:
-					add("TAKEOVER-CROSS-TASK","blocker",task,[]string{id,targetID},"Supersedes target has a different Task ID");invalidTakeover=true
-				case target==nil||target.state!="open":
-					add("TAKEOVER-TARGET-CLOSED","blocker",task,[]string{id,targetID},"Supersedes target is not an open CLAIM at this posting time");invalidTakeover=true
-				case entry.SameActorHolder(target.event.entry.Fields["Actor"],actor):
-					actions=append(actions,action{claim:target,advisory:true})
-				case ev.at.Sub(target.lastActivity)>interval:
-					actions=append(actions,action{claim:target})
-				default:
-					add("TAKEOVER-FRESH","blocker",task,[]string{id,targetID},fmt.Sprintf("different-holder takeover was posted after %s, before the holder's stale interval elapsed",ev.at.Sub(target.lastActivity).Round(time.Second)));invalidTakeover=true
-				}
+			a.claim(ev, all, claimsByID, interval, opt)
+			if claimsByID[id] == nil {
+				cl := &auditClaim{event: ev, state: "open", lastActivity: ev.at}
+				claims = append(claims, cl)
+				claimsByID[id] = cl
 			}
-			// Do not apply any target changes unless every local target was valid.
-			if !invalidTakeover{
-				for _,a:=range actions{
-					a.claim.state="superseded"
-					if a.advisory{add("SAME-HOLDER-REVISED-CLAIM","advisory",task,[]string{id,a.claim.event.entry.Fields["Entry ID"]},"same-holder revised CLAIM is advisory until issue #20 item 4 is decided")}
-				}
+		case "RELEASE", "OUTCOME":
+			a.closure(ev, all, claimsByID, claims)
+		case "DECISION":
+			decision := strings.TrimSpace(strings.SplitN(strings.TrimSpace(e.Fields["Decision"]), ",", 2)[0])
+			if strings.EqualFold(decision, "close") {
+				a.add("DECISION-CLOSE-NO-EFFECT", "advisory", task, []string{id},
+					"DECISION close has no lifecycle effect in protocol 0.1; issue #20 item 3 remains open")
 			}
-			cl:=&auditClaim{event:ev,state:"open",lastActivity:ev.at};claims=append(claims,cl);claimsByID[id]=cl
+		}
+	}
+	return claims
+}
 
-		case "RELEASE","OUTCOME":
-			handover:=e.Type=="OUTCOME"&&strings.EqualFold(strings.TrimSpace(e.Fields["Result"]),"handed off")
-			var eligible,wrong []*auditClaim
-			for _,citedID:=range splitCites(e.Fields["Cites"]){
-				target:=claimsByID[citedID]
-				if target==nil||target.event.entry.TaskID!=task||!eventBefore(target.event,ev){continue}
-				// A later next-holder CLAIM is a handover destination, not a closure target.
-				if handover&&!entry.SameActorHolder(actor,target.event.entry.Fields["Actor"])&&eventBefore(ev,target.event){continue}
-				if entry.SameActorHolder(actor,target.event.entry.Fields["Actor"])||entry.SameActorProduct(actor,target.event.entry.Fields["Actor"]){
-					eligible=append(eligible,target)
-				}else{wrong=append(wrong,target)}
+// claim judges a CLAIM's Supersedes targets at the CLAIM's own posting time
+// and applies them only if every local target is valid.
+func (a *auditor) claim(ev *auditEvent, all map[string]*auditEvent, claimsByID map[string]*auditClaim, interval time.Duration, opt AuditOptions) {
+	id, task, actor := ev.id(), ev.entry.TaskID, ev.actor()
+	type change struct {
+		claim    *auditClaim
+		revision bool
+	}
+	var changes []change
+	valid := true
+	block := func(rule, target, reason string) {
+		a.add(rule, "blocker", task, []string{id, target}, reason)
+		valid = false
+	}
+	for _, targetID := range splitCites(ev.entry.Fields["Supersedes"]) {
+		target := all[targetID]
+		if target == nil {
+			if opt.AllowExternalCites {
+				a.add("EXTERNAL-SUPERSEDES", "advisory", task, []string{id, targetID},
+					"Supersedes names an entry outside this snapshot; --allow-external-cites permits the reference, but its type, holder and staleness cannot be checked here")
+			} else {
+				block("TAKEOVER-TARGET-MISSING", targetID, "Supersedes target is absent from this snapshot")
 			}
-			if e.Type=="RELEASE"&&len(eligible)==0{
-				if len(wrong)>0{
-					for _,target:=range wrong{
-						tid:=target.event.entry.Fields["Entry ID"];ta:=target.event.entry.Fields["Actor"]
-						addActors("NON-HOLDER-RELEASE","blocker",task,[]string{id,tid},actor,ta,fmt.Sprintf("RELEASE by declared Actor %q cannot close claim %s held by declared Actor %q",actor,tid,ta))
-					}
-				}else{
-					add("RELEASE-NO-HOLDER-CLAIM","blocker",task,[]string{id},"RELEASE must cite at least one earlier same-task CLAIM by its declared holder; a STATUS or cross-task CLAIM is not sufficient")
+			continue
+		}
+		if isSkipped(target) {
+			continue // reported as LIFECYCLE-SKIPPED; no derived finding
+		}
+		claim := claimsByID[targetID]
+		switch {
+		case target.entry.Type != "CLAIM":
+			block("TAKEOVER-TARGET-TYPE", targetID, fmt.Sprintf("Supersedes target is a %s, not a CLAIM", target.entry.Type))
+		case !eventBefore(target, ev):
+			block("TAKEOVER-TARGET-ORDER", targetID, "Supersedes target is not earlier in GitHub posting order")
+		case target.entry.TaskID != task:
+			block("TAKEOVER-CROSS-TASK", targetID, "Supersedes target has a different Task ID")
+		case claim == nil || claim.state != "open":
+			block("TAKEOVER-TARGET-CLOSED", targetID, "Supersedes target is not an open CLAIM when this CLAIM was posted")
+		case sameHolder(claim.event.actor(), actor):
+			changes = append(changes, change{claim: claim, revision: true})
+		case ev.at.Sub(claim.lastActivity) > interval:
+			changes = append(changes, change{claim: claim})
+		default:
+			a.addActors("TAKEOVER-FRESH", "blocker", task, []string{id, targetID}, actor, claim.event.actor(),
+				fmt.Sprintf("a different holder's takeover was posted %s after the holder's last entry, within the %s stale interval",
+					ev.at.Sub(claim.lastActivity).Round(time.Second), durationLabel(interval)))
+			valid = false
+		}
+	}
+	if !valid {
+		return
+	}
+	for _, c := range changes {
+		c.claim.state = "superseded"
+		if c.revision {
+			a.add("SAME-HOLDER-REVISED-CLAIM", "advisory", task, []string{id, c.claim.event.id()},
+				"same-holder revised CLAIM is advisory until issue #20 item 4 is decided")
+		}
+	}
+}
+
+// closure applies a RELEASE or OUTCOME. Only cited, earlier, open CLAIMs on
+// the same task are closure targets; a cross-task CLAIM and a later
+// next-holder CLAIM are not (CG60-5, PX60-10). Only the cited claims change
+// (PX60-5).
+func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID map[string]*auditClaim, claims []*auditClaim) {
+	e := ev.entry
+	id, task, actor := ev.id(), e.TaskID, ev.actor()
+	var own, mismatch, wrong []*auditClaim
+	citesSkipped := false
+	for _, citedID := range splitCites(e.Fields["Cites"]) {
+		if isSkipped(all[citedID]) {
+			citesSkipped = true
+			continue
+		}
+		cl := claimsByID[citedID]
+		if cl == nil || cl.event.entry.TaskID != task || !eventBefore(cl.event, ev) {
+			continue
+		}
+		switch target := cl.event.actor(); {
+		case sameHolder(actor, target):
+			own = append(own, cl)
+		case sameProduct(actor, target):
+			mismatch = append(mismatch, cl)
+		default:
+			wrong = append(wrong, cl)
+		}
+	}
+	closers := append(append([]*auditClaim(nil), own...), mismatch...)
+
+	if len(closers) == 0 && len(wrong) > 0 {
+		// A different product cannot close another holder's claim.
+		rule := "NON-HOLDER-" + e.Type
+		for _, cl := range wrong {
+			tid, ta := cl.event.id(), cl.event.actor()
+			a.addActors(rule, "blocker", task, []string{id, tid}, actor, ta,
+				fmt.Sprintf("%s by declared Actor %q cannot close claim %s held by declared Actor %q", e.Type, actor, tid, ta))
+		}
+		return
+	}
+	if len(closers) == 0 {
+		if e.Type == "RELEASE" {
+			if !citesSkipped {
+				a.add("RELEASE-NO-HOLDER-CLAIM", "blocker", task, []string{id},
+					"a RELEASE must cite at least one earlier CLAIM on this task by its own holder; a STATUS, a cross-task CLAIM or a later CLAIM is not enough")
+			}
+			return
+		}
+		// An OUTCOME need not cite: by its holder, it closes the holder's
+		// open claims on this task (protocol 0.1, Cites optional).
+		for _, cl := range claims {
+			if cl.state == "open" && cl.event.entry.TaskID == task && sameHolder(actor, cl.event.actor()) {
+				cl.state = "closed"
+			}
+		}
+		return
+	}
+	newState := "closed"
+	if e.Type == "RELEASE" {
+		newState = "released"
+	}
+	for _, cl := range own {
+		if cl.state == "open" {
+			cl.state = newState
+		}
+	}
+	// Decision of 2026-11-21: the same product on a different model closes
+	// the cited claim, with an advisory.
+	for _, cl := range mismatch {
+		if cl.state != "open" {
+			continue
+		}
+		cl.state = newState
+		tid, ta := cl.event.id(), cl.event.actor()
+		a.addActors("HOLDER-MODEL-MISMATCH", "advisory", task, []string{id, tid}, actor, ta,
+			fmt.Sprintf("%s by declared Actor %q closes claim %s, which the same product declared on a different model, %q", e.Type, actor, tid, ta))
+	}
+}
+
+// handovers checks that each handed-off OUTCOME names a later CLAIM by
+// another holder on the same task.
+func (a *auditor) handovers(events []*auditEvent, all map[string]*auditEvent, opt AuditOptions) {
+	for _, ev := range events {
+		e := ev.entry
+		if e.Type != "OUTCOME" || !strings.EqualFold(strings.TrimSpace(e.Fields["Result"]), "handed off") {
+			continue
+		}
+		found := false
+		var external []string
+		for _, citedID := range splitCites(e.Fields["Cites"]) {
+			next := all[citedID]
+			if next == nil {
+				if opt.AllowExternalCites {
+					external = append(external, citedID)
 				}
 				continue
 			}
-			// Even if a RELEASE cites a competitor, it changes only its own
-			// specifically cited CLAIMs. Other holders' claims remain open.
-			for _,target:=range eligible{
-				tid:=target.event.entry.Fields["Entry ID"];ta:=strings.TrimSpace(target.event.entry.Fields["Actor"])
-				if entry.SameActorHolder(actor,ta){target.state="released"}else{
-					target.state="closed"
-					addActors("HOLDER-MODEL-MISMATCH","advisory",task,[]string{id,tid},actor,ta,
-						fmt.Sprintf("%s by declared Actor %q closes claim %s from the same product on a different model; the holder declared %q",e.Type,actor,tid,ta))
-				}
+			if next.entry.Type == "CLAIM" && next.entry.TaskID == e.TaskID && eventBefore(ev, next) &&
+				(isSkipped(next) || !sameHolder(ev.actor(), next.actor())) {
+				found = true
 			}
-			if e.Type=="OUTCOME"{
-				for _,target:=range wrong{
-					tid:=target.event.entry.Fields["Entry ID"];ta:=strings.TrimSpace(target.event.entry.Fields["Actor"])
-					addActors("NON-HOLDER-OUTCOME","blocker",task,[]string{id,tid],actor,ta,
-						fmt.Sprintf("OUTCOME by declared Actor %q cannot close claim %s held by declared Actor %q",actor,tid,ta))
-				}
-			}
-		case "DECISION":
-			decision:=strings.TrimSpace(e.Fields["Decision"]);decision=strings.TrimSpace(strings.SplitN(decision,",",2)[0])
-			if strings.EqualFold(decision,"close"){add("DECISION-CLOSE-NO-EFFECT","advisory",task,[]string{id},"DECISION close has no lifecycle effect in protocol 0.1; issue #20 item 3 remains open")}
+		}
+		switch {
+		case found:
+		case len(external) > 0:
+			a.add("HANDOVER-EXTERNAL-CLAIM", "advisory", e.TaskID, append([]string{ev.id()}, external...),
+				"handover names an entry outside this snapshot; --allow-external-cites permits it, but the next holder's CLAIM cannot be checked here")
+		default:
+			a.add("HANDOVER-MISSING-CLAIM", "blocker", e.TaskID, []string{ev.id()},
+				"Result is handed off but Cites does not name a later CLAIM by the next holder on this task")
 		}
 	}
-
-	for _,ev:=range events{
-		e:=ev.entry
-		if e.Type!="OUTCOME"||!strings.EqualFold(strings.TrimSpace(e.Fields["Result"]),"handed off"){continue}
-		found,external:=false,false
-		for _,citedID:=range splitCites(e.Fields["Cites"]){
-			next:=byID[citedID]
-			if next==nil{if opt.AllowExternalCites{external=true};continue}
-			if next.entry.Type=="CLAIM"&&next.entry.TaskID==e.TaskID&&eventBefore(ev,next)&&!entry.SameActorHolder(e.Fields["Actor"],next.entry.Fields["Actor"]){found=true}
-		}
-		if found{continue}
-		if external&&opt.AllowExternalCites{
-			add("HANDOVER-EXTERNAL-CLAIM","advisory",e.TaskID,[]string{e.Fields["Entry ID"]},"handover names a next-holder CLAIM outside this snapshot; the allowed cross-ledger reference cannot be verified here")
-		}else{
-			add("HANDOVER-MISSING-CLAIM","blocker",e.TaskID,[]string{e.Fields["Entry ID"]},"Result is handed off but Cites does not identify a later next-holder CLAIM for this task")
-		}
-	}
-
-	openByTask:=map[string][]*auditClaim{}
-	for _,cl:=range claims{
-		id:=cl.event.entry.Fields["Entry ID"]
-		if cl.state=="open"{
-			report.OpenClaims=append(report.OpenClaims,id);openByTask[cl.event.entry.TaskID]=append(openByTask[cl.event.entry.TaskID],cl)
-			age:=asOfTime.Sub(cl.lastActivity);freshness:="fresh";if age>interval{freshness="stale"}
-			add("OPEN-CLAIM","advisory",cl.event.entry.TaskID,[]string{id},fmt.Sprintf("claim remains %s after %s without a holder entry; staleness does not close a claim",freshness,age.Round(time.Second)))
-		}else{report.ClosedClaims=append(report.ClosedClaims,id)}
-	}
-	sort.Strings(report.OpenClaims);sort.Strings(report.ClosedClaims)
-	for task,group:=range openByTask{
-		if len(group)<2{continue}
-		var ids []string;for _,cl:=range group{ids=append(ids,cl.event.entry.Fields["Entry ID"])};sort.Strings(ids)
-		add("SAME-TASK-CONFLICT","blocker",task,ids,"more than one CLAIM remains open for this Task ID; a revised scope without Supersedes does not resolve the conflict")
-	}
-	if len(openByTask)>1{
-		var ids []string;for _,group:=range openByTask{for _,cl:=range group{ids=append(ids,cl.event.entry.Fields["Entry ID"])}};sort.Strings(ids)
-		add("SCOPE-REVIEW","advisory","",ids,"open claims use different Task IDs; protocol 0.1 requires a person to compare their declared scopes")
-	}
-
-	sort.Slice(report.Findings,func(i,j int)bool{
-		a,b:=report.Findings[i],report.Findings[j]
-		if a.Severity!=b.Severity{return a.Severity<b.Severity};if a.Rule!=b.Rule{return a.Rule<b.Rule}
-		if a.TaskID!=b.TaskID{return a.TaskID<b.TaskID}
-		if strings.Join(a.EntryIDs,",")!=strings.Join(b.EntryIDs,","){return strings.Join(a.EntryIDs,",")<strings.Join(b.EntryIDs,",")}
-		if a.SourceActor!=b.SourceActor{return a.SourceActor<b.SourceActor};if a.TargetActor!=b.TargetActor{return a.TargetActor<b.TargetActor}
-		return a.Reason<b.Reason
-	})
-	seen:=map[string]bool{};deduped:=report.Findings[:0]
-	for _,f:=range report.Findings{
-		key:=f.Severity+"|"+f.Rule+"|"+f.TaskID+"|"+strings.Join(f.EntryIDs,",")+"|"+f.SourceActor+"|"+f.TargetActor+"|"+f.Reason
-		if !seen[key]{seen[key]=true;deduped=append(deduped,f)}
-	}
-	report.Findings=deduped
-	for _,f:=range report.Findings{if f.Severity=="blocker"{report.Blockers++}else{report.Advisories++}}
-	return report,nil
 }
 
+// finish sorts and de-duplicates the findings and counts them.
+func finish(report *AuditReport) {
+	sort.SliceStable(report.Findings, func(i, j int) bool {
+		a, b := report.Findings[i], report.Findings[j]
+		if a.Severity != b.Severity {
+			return a.Severity < b.Severity
+		}
+		if a.Rule != b.Rule {
+			return a.Rule < b.Rule
+		}
+		if a.TaskID != b.TaskID {
+			return a.TaskID < b.TaskID
+		}
+		if x, y := strings.Join(a.EntryIDs, ","), strings.Join(b.EntryIDs, ","); x != y {
+			return x < y
+		}
+		if a.SourceActor != b.SourceActor {
+			return a.SourceActor < b.SourceActor
+		}
+		if a.TargetActor != b.TargetActor {
+			return a.TargetActor < b.TargetActor
+		}
+		return a.Reason < b.Reason
+	})
+	seen := map[string]bool{}
+	deduped := report.Findings[:0]
+	for _, f := range report.Findings {
+		key := strings.Join([]string{f.Severity, f.Rule, f.TaskID, strings.Join(f.EntryIDs, ","), f.SourceActor, f.TargetActor, f.Reason}, "|")
+		if !seen[key] {
+			seen[key] = true
+			deduped = append(deduped, f)
+		}
+	}
+	report.Findings = deduped
+	report.Blockers, report.Advisories = 0, 0
+	for _, f := range report.Findings {
+		if f.Severity == "blocker" {
+			report.Blockers++
+		} else {
+			report.Advisories++
+		}
+	}
+}
+
+// Text renders the report. Each finding lists its source entry first, then
+// its targets.
 func (r *AuditReport) Text() string {
 	var b strings.Builder
-	fmt.Fprintf(&b,"Live ledger: %s#%d\nAs of: %s\nStale interval: %s (source: %s)\n",r.Repository,r.Issue,r.AsOf,r.StaleInterval,r.IntervalSource)
-	for _,f:=range r.Findings{
-		fmt.Fprintf(&b,"%s %s task=%s entries=%s",strings.ToUpper(f.Severity),f.Rule,valueOrDash(f.TaskID),strings.Join(f.EntryIDs,","))
-		if f.SourceActor!=""{fmt.Fprintf(&b," source_actor=%q",f.SourceActor)}
-		if f.TargetActor!=""{fmt.Fprintf(&b," target_actor=%q",f.TargetActor)}
-		fmt.Fprintf(&b,": %s\n",f.Reason)
+	fmt.Fprintf(&b, "Live ledger: %s#%d\nAs of: %s\nStale interval: %s (source: %s)\n", r.Repository, r.Issue, r.AsOf, r.StaleInterval, r.IntervalSource)
+	for _, f := range r.Findings {
+		fmt.Fprintf(&b, "%s %s task=%s entries=%s", strings.ToUpper(f.Severity), f.Rule, valueOrDash(f.TaskID), strings.Join(f.EntryIDs, ","))
+		if f.SourceActor != "" {
+			fmt.Fprintf(&b, " source_actor=%q", f.SourceActor)
+		}
+		if f.TargetActor != "" {
+			fmt.Fprintf(&b, " target_actor=%q", f.TargetActor)
+		}
+		fmt.Fprintf(&b, ": %s\n", f.Reason)
 	}
-	fmt.Fprintf(&b,"Open claims: %s\nClosed claims: %s\nBlockers: %d\nAdvisories: %d\n",
-		strings.Join(r.OpenClaims,","),strings.Join(r.ClosedClaims,","),r.Blockers,r.Advisories)
+	fmt.Fprintf(&b, "Open claims: %s\nClosed claims: %s\nBlockers: %d\nAdvisories: %d\n",
+		strings.Join(r.OpenClaims, ","), strings.Join(r.ClosedClaims, ","), r.Blockers, r.Advisories)
 	return b.String()
 }
 
-func eventBefore(a,b *auditEvent)bool{
-	if a.at.Equal(b.at){return a.comment.ID<b.comment.ID};return a.at.Before(b.at)
-}
-func normalizePostedComment(body string)string{
-	body=strings.ReplaceAll(body,"\r\n","\n");lines:=strings.Split(body,"\n")
-	for len(lines)>0&&strings.TrimSpace(lines[0])==""{lines=lines[1:]}
-	if len(lines)>0{n:=len(lines[0])-len(strings.TrimLeft(lines[0]," "));if n>0&&n<=3{lines[0]=lines[0][n:]}}
-	for len(lines)>0&&strings.TrimSpace(lines[len(lines)-1])==""{lines=lines[:len(lines)-1]}
-	if len(lines)>0{lines[len(lines)-1]=strings.TrimRight(lines[len(lines)-1]," \t")}
-	return strings.Join(lines,"\n")
-}
-func selectedStaleInterval(issueBody,override string)(time.Duration,string,error){
-	if strings.TrimSpace(override)!=""{
-		d,err:=parseInterval(override);if err!=nil{return 0,"",fmt.Errorf("--stale-interval %q is invalid: %w",override,err)}
-		return d,"--stale-interval",nil
+// eventBefore orders by created_at, then comment ID (PX60-12).
+func eventBefore(a, b *auditEvent) bool {
+	if a.at.Equal(b.at) {
+		return a.comment.ID < b.comment.ID
 	}
-	var value string;found,inFence:=false,false;fenceChar:=byte(0);fenceLen:=0
-	for _,line:=range strings.Split(strings.ReplaceAll(issueBody,"\r\n","\n"),"\n"){
-		if m:=fenceStartRE.FindStringSubmatch(line);m!=nil{
-			marker:=m[1]
-			if !inFence{inFence=true;fenceChar=marker[0];fenceLen=len(marker)}else if marker[0]==fenceChar&&len(marker)>=fenceLen{inFence=false;fenceChar=0;fenceLen=0}
+	return a.at.Before(b.at)
+}
+
+// normalizePostedComment trims a comment as ledger.CheckComments does, so a
+// leading blank line or a one-to-three-space indent is read the same way.
+func normalizePostedComment(body string) string {
+	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
+	for len(lines) > 0 && strings.TrimSpace(lines[0]) == "" {
+		lines = lines[1:]
+	}
+	if len(lines) > 0 {
+		if n := len(lines[0]) - len(strings.TrimLeft(lines[0], " ")); n > 0 && n <= 3 {
+			lines[0] = lines[0][n:]
+		}
+	}
+	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
+		lines = lines[:len(lines)-1]
+	}
+	if n := len(lines); n > 0 {
+		lines[n-1] = strings.TrimRight(lines[n-1], " \t")
+	}
+	return strings.Join(lines, "\n")
+}
+
+// selectedStaleInterval returns the stale interval and where it came from:
+// --stale-interval, the opening post's Stale interval field, or protocol
+// 0.1's 24 hours. Lines inside fenced blocks are examples, not declarations.
+func selectedStaleInterval(issueBody, override string) (time.Duration, string, error) {
+	if strings.TrimSpace(override) != "" {
+		d, err := parseInterval(override)
+		if err != nil {
+			return 0, "", fmt.Errorf("--stale-interval %q is invalid: %w", override, err)
+		}
+		return d, "--stale-interval", nil
+	}
+	var value string
+	found := false
+	var fenceChar byte
+	fenceLen := 0
+	for _, line := range strings.Split(strings.ReplaceAll(issueBody, "\r\n", "\n"), "\n") {
+		if ch, n, info, ok := fenceMarker(line); ok {
+			switch {
+			case fenceLen == 0:
+				fenceChar, fenceLen = ch, n
+			case ch == fenceChar && n >= fenceLen && strings.TrimSpace(info) == "":
+				fenceChar, fenceLen = 0, 0
+			}
 			continue
 		}
-		if inFence{continue}
-		if strings.Contains(line,"**Stale interval:**"){
-			m:=staleFieldRE.FindStringSubmatch(line);if m==nil{return 0,"",errors.New("issue opening post has an invalid Stale interval declaration")}
-			if found{return 0,"",errors.New("issue opening post contains more than one Stale interval line")}
-			value=m[1]+" "+m[2];found=true
+		if fenceLen > 0 || !staleFieldLineRE.MatchString(line) {
+			continue
+		}
+		m := staleFieldRE.FindStringSubmatch(line)
+		if m == nil {
+			return 0, "", fmt.Errorf("issue opening post has an invalid Stale interval declaration: %q", strings.TrimSpace(line))
+		}
+		if found {
+			return 0, "", errors.New("issue opening post declares the Stale interval more than once")
+		}
+		value, found = m[1]+" "+m[2], true
+	}
+	if !found {
+		return 24 * time.Hour, "protocol default", nil
+	}
+	d, err := parseInterval(value)
+	if err != nil {
+		return 0, "", fmt.Errorf("issue opening post has an invalid Stale interval: %w", err)
+	}
+	return d, "issue body", nil
+}
+
+// fenceMarker reports a fence line: up to three spaces, then three or more
+// backticks or tildes, and the rest of the line.
+func fenceMarker(line string) (byte, int, string, bool) {
+	t := strings.TrimLeft(line, " ")
+	if len(line)-len(t) > 3 || len(t) < 3 || (t[0] != '`' && t[0] != '~') {
+		return 0, 0, "", false
+	}
+	n := 0
+	for n < len(t) && t[n] == t[0] {
+		n++
+	}
+	if n < 3 {
+		return 0, 0, "", false
+	}
+	return t[0], n, t[n:], true
+}
+
+func parseInterval(value string) (time.Duration, error) {
+	value = strings.TrimSpace(value)
+	if d, err := time.ParseDuration(value); err == nil {
+		if d <= 0 {
+			return 0, errors.New("interval must be positive")
+		}
+		return d, nil
+	}
+	parts := strings.Fields(strings.ToLower(value))
+	if len(parts) != 2 {
+		return 0, errors.New("want a Go duration such as 24h, or a number and hours, minutes, seconds or days")
+	}
+	n, err := strconv.ParseFloat(parts[0], 64)
+	if err != nil || n <= 0 {
+		return 0, errors.New("interval must be positive")
+	}
+	var unit time.Duration
+	switch parts[1] {
+	case "h", "hr", "hrs", "hour", "hours":
+		unit = time.Hour
+	case "m", "min", "mins", "minute", "minutes":
+		unit = time.Minute
+	case "s", "sec", "secs", "second", "seconds":
+		unit = time.Second
+	case "d", "day", "days":
+		unit = 24 * time.Hour
+	default:
+		return 0, fmt.Errorf("unsupported interval unit %q", parts[1])
+	}
+	d := time.Duration(n * float64(unit))
+	if d <= 0 {
+		return 0, errors.New("interval is too small")
+	}
+	return d, nil
+}
+
+func durationLabel(d time.Duration) string {
+	s := d.String()
+	if strings.HasSuffix(s, "m0s") {
+		s = strings.TrimSuffix(s, "0s")
+	}
+	if strings.HasSuffix(s, "h0m") {
+		s = strings.TrimSuffix(s, "0m")
+	}
+	return s
+}
+
+func splitCites(value string) []string {
+	var out []string
+	for _, t := range strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ';' }) {
+		if t = strings.Trim(strings.TrimSpace(t), "`"); t != "" {
+			out = append(out, t)
 		}
 	}
-	if found{d,err:=parseInterval(value);if err!=nil{return 0,"",fmt.Errorf("issue opening post has an invalid Stale interval: %w",err)};return d,"issue body",nil}
-	return 24*time.Hour,"protocol default",nil
+	return out
 }
-func parseInterval(value string)(time.Duration,error){
-	if d,err:=time.ParseDuration(value);err==nil&&d>0{return d,nil}
-	parts:=strings.Fields(strings.ToLower(strings.TrimSpace(value)));if len(parts)!=2{return 0,errors.New("want a positive duration and hours, minutes, seconds or days")}
-	n,err:=strconv.ParseFloat(parts[0],64);if err!=nil||n<=0{return 0,errors.New("interval must be positive")}
-	var unit time.Duration
-	switch strings.TrimSuffix(parts[1],"s"){case "hour":unit=time.Hour;case "minute":unit=time.Minute;case "second":unit=time.Second;case "day":unit=24*time.Hour;default:return 0,fmt.Errorf("unsupported interval unit %q",parts[1])}
-	d:=time.Duration(n*float64(unit));if d<=0{return 0,errors.New("interval is too small")};return d,nil
-}
-func durationLabel(d time.Duration)string{s:=d.String();if strings.HasSuffix(s,"h0m0s"){return strings.TrimSuffix(s,"0m0s")};return s}
-func splitCites(value string)[]string{
+
+func uniqueInOrder(values []string) []string {
+	seen := map[string]bool{}
 	var out []string
-	for _,t:=range strings.FieldsFunc(value,func(r rune)bool{return r==','||r==';'}){if t=strings.TrimSpace(t);t!=""{out=append(out,t)}}
+	for _, v := range values {
+		if v != "" && !seen[v] {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
 	return out
 }
-func uniqueInOrder(values []string)[]string{
-	seen:=map[string]bool{};var out []string
-	for _,v:=range values{if v!=""&&!seen[v]{seen[v]=true;out=append(out,v)}}
-	return out
+
+func appendUnique(values []string, v string) []string {
+	if contains(values, v) {
+		return values
+	}
+	return append(values, v)
 }
-func validRFC3339(value string)bool{_,err:=time.Parse(time.RFC3339,strings.TrimSpace(value));return err==nil}
-func valueOrDash(value string)string{if strings.TrimSpace(value)==""{return "-"};return value}
+
+func contains(values []string, v string) bool {
+	for _, x := range values {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+func validRFC3339(value string) bool {
+	_, err := time.Parse(time.RFC3339, strings.TrimSpace(value))
+	return err == nil
+}
+
+func valueOrDash(value string) string {
+	if strings.TrimSpace(value) == "" {
+		return "-"
+	}
+	return value
+}

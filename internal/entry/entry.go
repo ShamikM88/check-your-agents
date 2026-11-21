@@ -718,6 +718,11 @@ func ActorProductModel(actorField string) (product, model string) {
 		model = fieldModel(v[i:])
 		return product, model
 	}
+	// With no comma there is no model; the product ends where a
+	// parenthesised note such as "(self-declared)" begins.
+	if i := strings.Index(v, " ("); i >= 0 {
+		v = strings.TrimSpace(v[:i])
+	}
 	return v, ""
 }
 
@@ -732,7 +737,9 @@ func SameActorProduct(a, b string) bool {
 func SameActorModel(a, b string) bool {
 	_, ma := ActorProductModel(a)
 	_, mb := ActorProductModel(b)
-	if ma == "" || mb == "" { return ma == mb }
+	if ma == "" || mb == "" {
+		return ma == mb
+	}
 	return sameModel(ma, mb)
 }
 
