@@ -248,6 +248,17 @@ func TestReviewPX6AndCL4ActorFieldsUseExactPairwiseIdentity(t *testing.T) {
 	})
 }
 
+func TestReviewCL4BoundaryFailureAddsNoDerivedFindings(t *testing.T) {
+	two := reviewC(101, "2026-11-20T08:00:00Z",
+		reviewClaim("AA-20261120T080000Z", "2026-11-20T08:00:00Z", "example/app#20", "Agent A", "Model 1", "", 101).Body+"\n\n"+
+			reviewStatus("AA-20261120T080100Z", "2026-11-20T08:00:00Z", "example/app#20", "Agent A", "Model 1", 101).Body)
+	c := reviewClaim("CC-20261120T090000Z", "2026-11-20T09:00:00Z", "example/app#20", "Agent C", "Model 3", "AA-20261120T080000Z", 102)
+	r := reviewRun(t, reviewSnapshot(two, c), AuditOptions{})
+	if !reviewHas(r, "COMMENT-BOUNDARY", "") || reviewHas(r, "TAKEOVER-TARGET-CLOSED", "") || reviewHas(r, "TAKEOVER-FRESH", "") {
+		t.Fatalf("a boundary failure added derived lifecycle findings:\n%s", r.Text())
+	}
+}
+
 func TestReviewPX7CL5HolderComparisonsArePairwiseNotGrouped(t *testing.T) {
 	s := reviewStatus("AA-20261120T070000Z", "2026-11-20T07:00:00Z", "example/app#99", "ChatGPT", "GPT-6.2", 100)
 	a := reviewClaim("BB-20261120T080000Z", "2026-11-20T08:00:00Z", "example/app#20", "ChatGPT", "GPT-6.2 Sol", "", 101)

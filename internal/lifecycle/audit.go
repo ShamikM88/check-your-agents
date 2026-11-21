@@ -558,6 +558,7 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 			if boundaryBad[c.ID] {
 				// The comment is not exactly one entry; the boundary
 				// blocker reports it and its entries have no effect.
+				ev.entry.Fields = withSkipMarker(ev.entry.Fields)
 				continue
 			}
 			var why []string

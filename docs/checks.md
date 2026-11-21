@@ -240,8 +240,8 @@ cya-check lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval du
 
 `export` reads the issue opening post and every page of comments with the
 user's existing `gh` authentication (`gh api --paginate`, each page decoded
-on its own), then writes a local JSON snapshot readable only by its owner,
-replacing any existing file. It does not write to GitHub, and does not store
+on its own), then writes a local JSON snapshot with owner-only (0600) permissions on
+Unix-like systems, replacing any existing file rather than keeping its mode. It does not write to GitHub, and does not store
 or print an authentication token; when `gh` fails, its own message is kept.
 The snapshot records the issue body (`""` for an empty opening post),
 declared comment count, each comment's body, URL and GitHub timestamps, and
