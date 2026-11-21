@@ -715,7 +715,7 @@ func ActorProductModel(actorField string) (product, model string) {
 	v := strings.TrimSpace(actorField)
 	if i := strings.Index(v, ","); i >= 0 {
 		product = strings.TrimSpace(v[:i])
-		model = fieldModel(v[len(product):])
+		model = fieldModel(v[i:])
 		return product, model
 	}
 	return v, ""

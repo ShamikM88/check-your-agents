@@ -244,9 +244,11 @@ does not write to GitHub, and does not store or print an authentication token.
 The snapshot records the issue body, declared comment count, each comment's
 body, URL and GitHub timestamps, and the capture time. The audit is offline:
 it refuses an incomplete snapshot, validates each comment boundary, adds the
-exported Source URI and Time fields, and runs the existing E1–E9 rules
-(including E8). Export is manual only; neither command is part of
-`cya-check all` or pull-request CI. CI uses synthetic snapshots only.
+keeps Source URI and Time as typed GitHub metadata (not text injected into
+the comment body), and checks E8 alongside the existing E1–E9 rules. Export is
+manual only and is not part of `cya-check all`. Pull-request CI runs the
+offline audit only against synthetic snapshots; it never exports or audits a
+live ledger.
 
 The audit uses the issue opening post's single `Stale interval` line when
 present; otherwise it uses protocol 0.1's 24-hour default. The
@@ -257,21 +259,24 @@ still open.
 
 **Blockers** (exit code 1) include malformed comment boundaries and E1–E9
 entry failures; duplicate Entry IDs and unresolved citations unless
-`--allow-external-cites` is supplied; multiple open or stale claims for one
-Task ID held by different product/model identities; a different-holder
-takeover whose target is absent, not an earlier open CLAIM, already closed,
-or not stale at the new CLAIM's GitHub posting time; a RELEASE or explicitly
-cited OUTCOME that attempts to close another product/model's same-task claim;
-and a handed-off OUTCOME that does not cite a later next-holder CLAIM for
-the same task.
+`--allow-external-cites` is supplied; more than one open CLAIM for a Task ID,
+including two claims by the same holder when the later one does not
+`Supersedes` the earlier; a different-holder takeover whose target is absent,
+not an earlier open CLAIM, already closed, or not stale at the new CLAIM's
+GitHub posting time; a RELEASE that does not cite an earlier same-task CLAIM
+by its own holder; a different-product RELEASE or OUTCOME that attempts to
+close another holder's same-task CLAIM; and a handed-off OUTCOME that does
+not cite a later next-holder CLAIM for the same task.
 
 **Advisories** do not change the exit code. They include fresh and stale open
-claims (a stale claim is not automatically closed); a same-holder revised or
-narrowed CLAIM pending issue #20 item 4; a closing entry by the same product
-on a different model (it does not close the original claim); a `close`
-DECISION (which has no lifecycle effect in 0.1); and open claims on different
-Task IDs, whose declared scopes must be compared by a person. Scope overlap
-is not guessed by string or path heuristics.
+claims (a stale claim is not automatically closed); a same-holder revised
+CLAIM that Supersedes an earlier claim pending issue #20 item 4; a closing
+entry by the same product on a different model (the cited claim closes and
+the mismatch is reported); allowed external Supersedes or handover references
+that cannot be checked in this snapshot; a `close` DECISION (which has no
+lifecycle effect in 0.1); and open claims on different Task IDs, whose
+declared scopes must be compared by a person. Scope overlap is not guessed
+by string or path heuristics.
 
 The report sorts findings deterministically and gives blocker and advisory
 counts. Exit code 0 means no blockers (advisories may remain); 1 means one or

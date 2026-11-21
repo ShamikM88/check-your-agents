@@ -54,7 +54,8 @@ func reviewOutcome(id,at,task,product,model,cites,result string,cid int64) LiveC
 		"\n**Assertions**\n\n1. Synthetic.\n   - **Level:** reported\n"))
 }
 func reviewSnapshot(comments ...LiveComment) *LiveSnapshot {
-	return &LiveSnapshot{Repository:"example/app",Issue:20,IssueBody:"- **Stale interval:** 24 hours.",
+	issueBody := "- **Stale interval:** 24 hours."
+	return &LiveSnapshot{Repository:"example/app",Issue:20,IssueBody:&issueBody,
 		CapturedAt:"2026-11-20T12:00:00Z",CommentCount:len(comments),Comments:comments}
 }
 func reviewRun(t *testing.T, snap *LiveSnapshot, opts AuditOptions) *AuditReport {
