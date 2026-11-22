@@ -290,13 +290,25 @@ lifecycle finding. Other entry failures (E6, E7, E9) do not stop an entry's
 ownership effect.
 
 A RELEASE or OUTCOME closes only the earlier, same-task CLAIMs it cites. A
-CLAIM on another task, and a later next-holder CLAIM named by a handover, are
+CLAIM on another task, and the next holder's CLAIM named by a handover, are
 not closure targets. A cited CLAIM by the same holder closes. Under the
 maintainer's decision of 2026-11-21, a cited CLAIM held by the same product
 on a different model also closes, with a `HOLDER-MODEL-MISMATCH` advisory;
 a different product does not close it and is a blocker. An OUTCOME by the
 holder that cites no eligible claim closes the holder's open claims on its
 task, as protocol 0.1's optional Cites allows; a RELEASE must cite one.
+
+A handed-off OUTCOME passes when the next holder's CLAIM it names is in the
+snapshot, on the same task and by another holder, whether that CLAIM was
+posted before or after the OUTCOME (maintainer decision of 2026-11-22 on
+#20). The OUTCOME closes the outgoing holder's claim, so the two claims that
+are briefly open together are not a same-task conflict.
+
+The audit uses its own posting-order engine rather than the reference
+`lifecycle` command's state computation. Under the same decision, a test
+converts each reference fixture in `testdata/lifecycle/` that has an expected
+file into a snapshot, audits it at the expected `as_of`, and checks that it
+reports the same open and closed claims.
 
 **Blockers** (exit code 1) include malformed comment boundaries and E1–E9
 entry failures; duplicate Entry IDs and unresolved citations unless
@@ -307,8 +319,8 @@ not a CLAIM, not earlier in posting order, on another task, not open, or not
 stale at the new CLAIM's posting time; a RELEASE that does not cite an earlier
 same-task CLAIM by its own holder (a STATUS is not enough); a different-product
 RELEASE or OUTCOME whose cited same-task CLAIMs are all another product's;
-and a handed-off OUTCOME that does not cite a CLAIM by the next holder on the
-same task, posted after it.
+and a handed-off OUTCOME that does not cite a CLAIM in the snapshot by the
+next holder on the same task.
 
 **Advisories** do not change the exit code. They include fresh and stale open
 claims (a stale claim is not automatically closed); a same-holder revised
