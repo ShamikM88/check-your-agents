@@ -1,6 +1,7 @@
 package repostate
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -82,6 +83,10 @@ func useFakeGh(t *testing.T, pages map[string]string) {
 	t.Setenv("PATH", tmp+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
+// restViaGh is the real REST reader with no deadline, for tests that check
+// what it decodes.
+func restViaGh(path string) ([]map[string]any, error) { return ghAPI(context.Background(), path) }
+
 func rawREST(issues, pulls string) map[string]string {
 	return map[string]string{
 		fixtureIssues: issues, fixturePulls: pulls, fixtureReview: "[]",
@@ -125,7 +130,7 @@ func TestRoundOne_RESTIntegerBoundary(t *testing.T) {
 			useFakeGh(t, rawREST(`[{"number":8,"node_id":"I8","assignees":[{"id":`+id+`}],"milestone":null}]`, `[]`))
 			f := fieldsFixture()
 			f.gql.add(false, []graphPage{{"I8", "Issue", nil, emptyGraphPage}}, false)
-			s, err := Take(fixtureRepo, ghAPI, f.gql.query)
+			s, err := Take(fixtureRepo, restViaGh, f.gql.query)
 			if id == "9223372036854775807" {
 				if err != nil || len(s.Issues[0].AssigneeIDs) != 1 || s.Issues[0].AssigneeIDs[0] != 9223372036854775807 {
 					t.Fatalf("lost valid int64 boundary: %+v, %v", s, err)
@@ -151,7 +156,7 @@ func TestRoundOne_RESTPageTwoChanges(t *testing.T) {
 		pulls := []graphPage{{"P56", "PullRequest", nil, emptyGraphPage}, {"P57", "PullRequest", nil, emptyGraphPage}}
 		f.gql.add(true, pulls, false)
 		f.gql.add(false, append([]graphPage{{"I7", "Issue", nil, emptyGraphPage}, {"I8", "Issue", nil, emptyGraphPage}}, pulls...), false)
-		s, err := Take(fixtureRepo, ghAPI, f.gql.query)
+		s, err := Take(fixtureRepo, restViaGh, f.gql.query)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -181,7 +186,7 @@ func TestRoundOne_RESTPageTwoDuplicates(t *testing.T) {
 				f.gql.add(false, []graphPage{p, p}, false)
 			}
 			useFakeGh(t, pages)
-			s, err := Take(fixtureRepo, ghAPI, f.gql.query)
+			s, err := Take(fixtureRepo, restViaGh, f.gql.query)
 			if s != nil || err == nil || !strings.Contains(err.Error(), "duplicate "+kind) {
 				t.Fatalf("expected duplicate %s error and no snapshot, got %+v, %v", kind, s, err)
 			}

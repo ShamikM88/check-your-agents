@@ -586,8 +586,8 @@ func runScan(args []string) ([]string, error) {
 	return scan.ScanPaths(files, denylist), nil
 }
 
-// repostateSnapshotLimit bounds a repostate snapshot's gh calls (PX59-6).
-// Tests shorten it. Stub: the fix passes it to the snapshot.
+// repostateSnapshotLimit bounds all the gh calls of one repostate snapshot
+// (PX59-6). Tests shorten it.
 var repostateSnapshotLimit = repostate.DefaultSnapshotLimit
 
 func runRepostate(args []string) ([]string, error) {
@@ -599,7 +599,7 @@ func runRepostate(args []string) ([]string, error) {
 		if len(args) != 3 {
 			return nil, fmt.Errorf("usage: cya-check repostate snapshot <owner/repo> <out.json>")
 		}
-		s, err := repostate.SnapshotViaGh(args[1])
+		s, err := repostate.SnapshotViaGhWithin(args[1], repostateSnapshotLimit)
 		if err != nil {
 			return nil, err
 		}
@@ -616,6 +616,9 @@ func runRepostate(args []string) ([]string, error) {
 		for i := 0; i < len(rest); i++ {
 			switch rest[i] {
 			case "--allow-comments-on":
+				if allow != 0 {
+					return nil, fmt.Errorf("--allow-comments-on given more than once")
+				}
 				i++
 				if i >= len(rest) {
 					return nil, fmt.Errorf("--allow-comments-on needs an issue number")

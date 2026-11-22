@@ -16,7 +16,7 @@ import (
 
 const (
 	fakeGhStall    = "CYA_REPOSTATE_TEST_STALL"
-	fakeGhStallFor = 20 * time.Second
+	fakeGhStallFor = 30 * time.Second
 )
 
 func roundTwoIssue(n int) Issue {
@@ -133,14 +133,20 @@ func TestRoundTwo_RepeatedMembers(t *testing.T) {
 // PX59-6, the deadline part: a stalled gh, REST or GraphQL, fails the
 // snapshot with a deadline error instead of hanging.
 func TestRoundTwo_GhDeadline(t *testing.T) {
-	for _, stall := range []string{"rest", "graphql"} {
-		t.Run(stall, func(t *testing.T) {
+	// The limit leaves the REST calls ample time on a slow runner, so the
+	// GraphQL case does reach the GraphQL call; the error names the call.
+	for _, tc := range []struct{ stall, call string }{
+		{"rest", "gh api repos/example/app/issues?"},
+		{"graphql", "gh api graphql"},
+	} {
+		t.Run(tc.stall, func(t *testing.T) {
 			useFakeGh(t, rawREST(`[{"number":8,"node_id":"I8","assignees":[],"milestone":null}]`, `[]`))
-			t.Setenv(fakeGhStall, stall)
+			t.Setenv(fakeGhStall, tc.stall)
 			start := time.Now()
-			s, err := SnapshotViaGhWithin(fixtureRepo, 500*time.Millisecond)
-			if took := time.Since(start); s != nil || !errors.Is(err, context.DeadlineExceeded) || took > fakeGhStallFor/2 {
-				t.Fatalf("want a deadline error well before the stall ends; got %+v, %v after %s", s, err, took)
+			s, err := SnapshotViaGhWithin(fixtureRepo, 5*time.Second)
+			if took := time.Since(start); s != nil || !errors.Is(err, context.DeadlineExceeded) ||
+				!strings.Contains(err.Error(), tc.call) || took > fakeGhStallFor*2/3 {
+				t.Fatalf("want a deadline error from %q well before the stall ends; got %+v, %v after %s", tc.call, s, err, took)
 			}
 		})
 	}

@@ -5,6 +5,7 @@ package repostate
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -191,13 +192,31 @@ func conversationNumber(rawURL string) int {
 	return int(n)
 }
 
-func ghAPI(path string) ([]map[string]any, error) {
-	cmd := exec.Command("gh", "api", "--paginate", path)
+// ghCommand runs gh under ctx: when the deadline passes, gh is killed and
+// the call fails with an error that wraps context.DeadlineExceeded.
+func ghCommand(ctx context.Context, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "gh", args...)
+	// Do not wait for ever on output pipes held open after gh is killed.
+	cmd.WaitDelay = 5 * time.Second
+	return cmd
+}
+
+// ghFailure names a gh call that failed, saying so when the snapshot's
+// deadline stopped it.
+func ghFailure(ctx context.Context, what string, err error, stderr string) error {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return fmt.Errorf("%s: stopped at the snapshot deadline: %w", what, ctxErr)
+	}
+	return fmt.Errorf("%s: %v: %s", what, err, strings.TrimSpace(stderr))
+}
+
+func ghAPI(ctx context.Context, path string) ([]map[string]any, error) {
+	cmd := ghCommand(ctx, "api", "--paginate", path)
 	var out, errOut bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errOut
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("gh api %s: %v: %s", path, err, strings.TrimSpace(errOut.String()))
+		return nil, ghFailure(ctx, "gh api "+path, err, errOut.String())
 	}
 	// gh --paginate writes one JSON array per page. Decode all of them and
 	// keep integer IDs exact rather than routing them through float64.
@@ -228,20 +247,25 @@ func ghAPI(path string) ([]map[string]any, error) {
 	return items, nil
 }
 
-// SnapshotViaGh reads the repository's state through gh api (never a stored
-// token) and returns it.
-func SnapshotViaGh(ownerRepo string) (*Snapshot, error) {
-	return Take(ownerRepo, ghAPI, ghGraphQL)
-}
-
-// DefaultSnapshotLimit is a stub for the PX59-6 tests; the fix gives it
-// meaning.
+// DefaultSnapshotLimit is the generous deadline for all the gh calls of
+// one snapshot, REST and GraphQL together (PX59-6).
 const DefaultSnapshotLimit = 30 * time.Minute
 
-// SnapshotViaGhWithin is a stub for the PX59-6 tests: it ignores limit
-// until the fix.
+// SnapshotViaGh reads the repository's state through gh api (never a stored
+// token) and returns it, within DefaultSnapshotLimit.
+func SnapshotViaGh(ownerRepo string) (*Snapshot, error) {
+	return SnapshotViaGhWithin(ownerRepo, DefaultSnapshotLimit)
+}
+
+// SnapshotViaGhWithin is SnapshotViaGh with its own deadline. A stalled gh,
+// or a connection that keeps returning fresh cursors, fails the snapshot
+// once limit has passed, with an error wrapping context.DeadlineExceeded.
 func SnapshotViaGhWithin(ownerRepo string, limit time.Duration) (*Snapshot, error) {
-	return SnapshotViaGh(ownerRepo)
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	return Take(ownerRepo,
+		func(path string) ([]map[string]any, error) { return ghAPI(ctx, path) },
+		func(query string, variables map[string]any) ([]byte, error) { return ghGraphQL(ctx, query, variables) })
 }
 
 // Take reads the repository's state through a paginated REST reader and a
@@ -633,9 +657,17 @@ func Diff(a, b *Snapshot, allowCommentsOn int) (*DiffReport, error) {
 		bIssues[i.Number] = i
 	}
 	// The conversation-comment list also includes pull requests. Do not
-	// silently grant or ignore an allowance for a non-issue number.
-	if _, ok := bIssues[allowCommentsOn]; allowCommentsOn != 0 && !ok {
-		return nil, fmt.Errorf("--allow-comments-on %d: not an issue in the after snapshot", allowCommentsOn)
+	// silently grant or ignore an allowance for a non-issue number. An
+	// issue that existed before and is gone after (PX59-9) exempts nothing,
+	// so the full diff, "issue removed" included, is still reported.
+	if allowCommentsOn != 0 {
+		if _, ok := bIssues[allowCommentsOn]; !ok {
+			_, wasIssue := aIssues[allowCommentsOn]
+			if !wasIssue || slices.ContainsFunc(b.Pulls, func(p Pull) bool { return p.Number == allowCommentsOn }) {
+				return nil, fmt.Errorf("--allow-comments-on %d: not an issue in the after snapshot", allowCommentsOn)
+			}
+			allowCommentsOn = 0
+		}
 	}
 	for _, i := range b.Issues {
 		if _, ok := aIssues[i.Number]; !ok {

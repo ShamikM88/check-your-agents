@@ -2,9 +2,9 @@ package repostate
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"strings"
 )
 
@@ -54,7 +54,7 @@ type graphJob struct {
 	seenIDs     map[string]bool
 }
 
-func ghGraphQL(query string, variables map[string]any) ([]byte, error) {
+func ghGraphQL(ctx context.Context, query string, variables map[string]any) ([]byte, error) {
 	payload, err := json.Marshal(struct {
 		Query     string         `json:"query"`
 		Variables map[string]any `json:"variables"`
@@ -62,13 +62,13 @@ func ghGraphQL(query string, variables map[string]any) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.Command("gh", "api", "graphql", "--input", "-")
+	cmd := ghCommand(ctx, "api", "graphql", "--input", "-")
 	cmd.Stdin = bytes.NewReader(payload)
 	var errOut bytes.Buffer
 	cmd.Stderr = &errOut
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("gh api graphql: %w: %s", err, strings.TrimSpace(errOut.String()))
+		return nil, ghFailure(ctx, "gh api graphql", err, errOut.String())
 	}
 	return out, nil
 }

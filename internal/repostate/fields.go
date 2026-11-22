@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -352,7 +353,93 @@ func (s *Snapshot) validateGraphIdentities() error {
 	return nil
 }
 
+// jsonMember is one struct field as encoding/json names it.
+type jsonMember struct {
+	name string
+	typ  reflect.Type
+}
+
+// jsonMembers lists the members encoding/json decodes into t, with
+// embedded structs flattened, as the decoder does.
+func jsonMembers(t reflect.Type) []jsonMember {
+	var out []jsonMember
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		tag, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if tag == "-" {
+			continue
+		}
+		if f.Anonymous && tag == "" && f.Type.Kind() == reflect.Struct {
+			out = append(out, jsonMembers(f.Type)...)
+			continue
+		}
+		if !f.IsExported() {
+			continue
+		}
+		if tag == "" {
+			tag = f.Name
+		}
+		out = append(out, jsonMember{tag, f.Type})
+	}
+	return out
+}
+
+// rejectRepeatedMembers fails when one object in the file names a member of
+// the snapshot, or of one of its records, more than once (PX59-10).
+// encoding/json keeps the last of them, so a recorded change could vanish.
+// A member name is matched as the decoder matches it: exactly, or else
+// with letter case folded (strings.EqualFold, which is the decoder's rule),
+// so "Reactions" or "ſtate" shadows "reactions" or "state".
+func rejectRepeatedMembers(raw []byte, t reflect.Type, where string) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	start, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	if start != json.Delim('{') {
+		// null, or a type the decoder has already accepted or refused.
+		return nil
+	}
+	members := jsonMembers(t)
+	seen := make(map[string]string, len(members))
+	for dec.More() {
+		key, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		name, _ := key.(string)
+		var value json.RawMessage
+		if err := dec.Decode(&value); err != nil {
+			return err
+		}
+		i := slices.IndexFunc(members, func(m jsonMember) bool { return strings.EqualFold(m.name, name) })
+		if i < 0 {
+			continue
+		}
+		m := members[i]
+		if first, ok := seen[m.name]; ok {
+			return fmt.Errorf("format 2 %s has a repeated member %q (first written %q)", where, m.name, first)
+		}
+		seen[m.name] = name
+		if m.typ.Kind() == reflect.Slice && m.typ.Elem().Kind() == reflect.Struct {
+			var items []json.RawMessage
+			if json.Unmarshal(value, &items) != nil {
+				continue
+			}
+			for j, item := range items {
+				if err := rejectRepeatedMembers(item, m.typ.Elem(), fmt.Sprintf("%s[%d]", m.name, j)); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
 func (s *Snapshot) validateV2(data []byte) error {
+	if err := rejectRepeatedMembers(data, reflect.TypeOf(Snapshot{}), "snapshot"); err != nil {
+		return err
+	}
 	type assignmentFields struct {
 		Assignees []int64         `json:"assignee_ids"`
 		Milestone json.RawMessage `json:"milestone_number"`
