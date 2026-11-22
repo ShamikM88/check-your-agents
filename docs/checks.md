@@ -551,9 +551,16 @@ For each run, it fails on:
 - a `date` that is not a valid YYYY-MM-DD date;
 - a `version` that is present but empty. The field is optional, because many
   chat products show no version; it must never be made up;
-- a run on a Claude-family model (Claude, Opus, Sonnet, Haiku or Fable in the model name),
-  or by a Claude product, whose `independence` is not `lower independence: <reason>`,
-  because Claude Code builds this repository (#61);
+- a run whose `independence` is not `lower independence: <reason>` although its model is
+  in the Claude family, through any product, because Claude Code builds this repository
+  (#61). The product does not count, only the model. A model is in the family when, with
+  case and full-width letters folded, its name contains `claude`, `anthropic` or
+  `mythos`, or starts with Opus, Sonnet, Haiku or Fable followed by a version (`Opus 4.1`,
+  `sonnet-4-6`). So `Haiku-7B` and `Helsinki-NLP/opus-mt-en-de` are not. Accented and
+  look-alike letters are not folded, a known limit as in #51;
+- a run whose `independence` is not `lower independence: <reason>` although its model is
+  not shown (`not shown`, `unknown`, `n/a`, `-`, `none` or `?`), as the independence rule in
+  `AGENTS.md` says;
 - a level other than the PRD's four, written exactly as the PRD writes them:
   Protocol compatible, Skill compatible, Repository integrated, Ledger
   integrated;

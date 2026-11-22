@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Levels are the PRD's four tool-support level names, verbatim.
@@ -126,9 +127,13 @@ func Check(data []byte, root string) []string {
 		if r.Version != nil && strings.TrimSpace(*r.Version) == "" {
 			at("version is present but empty; leave it out when the product shows none")
 		}
-		if (strings.HasPrefix(strings.ToLower(strings.TrimSpace(r.Product)), "claude") || claudeFamily(r.Model)) &&
-			!strings.HasPrefix(r.Independence, lowerPrefix) {
-			at("a run on a Claude model must be labelled lower independence, because Claude Code builds this repository, got %q", r.Independence)
+		if r.Model != "" && !strings.HasPrefix(r.Independence, lowerPrefix) {
+			switch {
+			case modelNotShown(r.Model):
+				at("%s, got %q for model %q", modelNotShownProblem, r.Independence, r.Model)
+			case claudeFamily(r.Model):
+				at("%s, got %q for model %q", claudeModelProblem, r.Independence, r.Model)
+			}
 		}
 		if len(r.LevelsTested) == 0 {
 			at("no level tested")
@@ -369,15 +374,40 @@ func unwrapFences(text string) string {
 var entryHeadingRe = regexp.MustCompile(`^### (CLAIM|RELEASE|STATUS|OUTCOME|CHECK|CORRECTION|DECISION) · .+ · .+$`)
 
 // claudeFamily reports whether a model name is in the Claude family, through
-// any product (#61): Claude itself or one of its model lines.
+// any product (#61). It folds case and full-width letters, then matches
+// "claude", "anthropic" or "mythos" anywhere, so glued spellings such as
+// ClaudeOpus count. The bare line names Opus, Sonnet, Haiku and Fable count
+// only as the first word followed by a version, as in "Opus 4.1" or
+// "sonnet-4-6", so "Haiku-7B" or "Helsinki-NLP/opus-mt" do not. Accented
+// and look-alike letters are not folded (a known limit, as in #51).
 func claudeFamily(model string) bool {
-	for _, w := range strings.FieldsFunc(strings.ToLower(model), func(r rune) bool {
-		return !(r >= 'a' && r <= 'z')
-	}) {
-		switch w {
-		case "claude", "opus", "sonnet", "haiku", "fable":
+	s := foldModel(model)
+	for _, w := range []string{"claude", "anthropic", "mythos"} {
+		if strings.Contains(s, w) {
 			return true
 		}
+	}
+	return claudeLine.MatchString(s)
+}
+
+var claudeLine = regexp.MustCompile(`^(opus|sonnet|haiku|fable)[ _-]*[0-9]+([.-][0-9]+)*([^a-z0-9]|$)`)
+
+// foldModel lower-cases a model name and maps full-width forms to ASCII.
+func foldModel(model string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 0xFF01 && r <= 0xFF5E {
+			r -= 0xFEE0
+		}
+		return unicode.ToLower(r)
+	}, strings.TrimSpace(model))
+}
+
+// modelNotShown reports whether a model field holds a placeholder for a model
+// the product did not show (#61, PX62-2).
+func modelNotShown(model string) bool {
+	switch foldModel(model) {
+	case "not shown", "unknown", "n/a", "-", "none", "?":
+		return true
 	}
 	return false
 }

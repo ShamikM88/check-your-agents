@@ -250,7 +250,7 @@ func render(files []loaded, defs map[string]string) string {
 		}
 		w("\n")
 	}
-	w("\nA run counts toward every level it tested. Runs on a Claude model carry lower independence through any product, because Claude Code builds this repository; the table below says which. A pass can come from an earlier skill revision or from a partial re-run of one case, not a full sequence on the current skill; the notes after that table say which.\n\n")
+	w("\nA run counts toward every level it tested. Runs on a Claude model, through any product, or on a model that is not shown, carry lower independence, because Claude Code builds this repository; the table below says which. A pass can come from an earlier skill revision or from a partial re-run of one case, not a full sequence on the current skill; the notes after that table say which.\n\n")
 
 	w("## Every graded run\n\n")
 	w("Each row is one run recorded in a results file, with its evidence.\n\n")
