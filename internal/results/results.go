@@ -381,3 +381,10 @@ func claudeFamily(model string) bool {
 	}
 	return false
 }
+
+// The two independence problems the results check reports for a run's model
+// (#61). Tests match these, not the wording around them.
+const (
+	claudeModelProblem   = "a run on a Claude-family model must be labelled lower independence, because Claude Code builds this repository"
+	modelNotShownProblem = "a run whose model is not shown must be labelled lower independence"
+)
