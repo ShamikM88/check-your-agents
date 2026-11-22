@@ -699,10 +699,13 @@ func (a *auditor) claim(ev *auditEvent, all map[string]*auditEvent, claimsByID m
 // closure applies a RELEASE or OUTCOME. Only cited, earlier, open CLAIMs on
 // the same task are closure targets; a cross-task CLAIM and a later
 // next-holder CLAIM are not (CG60-5, PX60-10). Only the cited claims change
-// (PX60-5).
+// (PX60-5). In a handed-off OUTCOME, a cited same-task CLAIM by another
+// holder is the next holder's CLAIM, whenever it was posted, and is not a
+// closure target (maintainer decision 1 of 2026-11-22 on #20).
 func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID map[string]*auditClaim, claims []*auditClaim) {
 	e := ev.entry
 	id, task, actor := ev.id(), e.TaskID, ev.actor()
+	handedOff := isHandover(e)
 	var own, mismatch, wrong []*auditClaim
 	citesSkipped := false
 	for _, citedID := range splitCites(e.Fields["Cites"]) {
@@ -712,6 +715,9 @@ func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID
 		}
 		cl := claimsByID[citedID]
 		if cl == nil || cl.event.entry.TaskID != task || !eventBefore(cl.event, ev) {
+			continue
+		}
+		if handedOff && !sameHolder(actor, cl.event.actor()) {
 			continue
 		}
 		switch target := cl.event.actor(); {
@@ -774,12 +780,18 @@ func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID
 	}
 }
 
-// handovers checks that each handed-off OUTCOME names a later CLAIM by
-// another holder on the same task.
+// isHandover reports whether an entry is an OUTCOME with Result handed off.
+func isHandover(e entry.Entry) bool {
+	return e.Type == "OUTCOME" && strings.EqualFold(strings.TrimSpace(e.Fields["Result"]), "handed off")
+}
+
+// handovers checks that each handed-off OUTCOME names a CLAIM that is in the
+// snapshot, on the same task and by another holder. The order of the two
+// does not matter (maintainer decision 1 of 2026-11-22 on #20).
 func (a *auditor) handovers(events []*auditEvent, all map[string]*auditEvent, opt AuditOptions) {
 	for _, ev := range events {
 		e := ev.entry
-		if e.Type != "OUTCOME" || !strings.EqualFold(strings.TrimSpace(e.Fields["Result"]), "handed off") {
+		if !isHandover(e) {
 			continue
 		}
 		found := false
@@ -792,7 +804,7 @@ func (a *auditor) handovers(events []*auditEvent, all map[string]*auditEvent, op
 				}
 				continue
 			}
-			if next.entry.Type == "CLAIM" && next.entry.TaskID == e.TaskID && eventBefore(ev, next) &&
+			if next.entry.Type == "CLAIM" && next.entry.TaskID == e.TaskID &&
 				(isSkipped(next) || !sameHolder(ev.actor(), next.actor())) {
 				found = true
 			}
@@ -804,7 +816,7 @@ func (a *auditor) handovers(events []*auditEvent, all map[string]*auditEvent, op
 				"handover names an entry outside this snapshot; --allow-external-cites permits it, but the next holder's CLAIM cannot be checked here")
 		default:
 			a.add("HANDOVER-MISSING-CLAIM", "blocker", e.TaskID, []string{ev.id()},
-				"Result is handed off but Cites does not name a later CLAIM by the next holder on this task")
+				"Result is handed off but Cites does not name a CLAIM in this snapshot by the next holder on this task")
 		}
 	}
 }
