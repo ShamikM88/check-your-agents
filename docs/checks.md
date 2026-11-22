@@ -302,7 +302,11 @@ A handed-off OUTCOME passes when the next holder's CLAIM it names is in the
 snapshot, on the same task and by another holder, whether that CLAIM was
 posted before or after the OUTCOME (maintainer decision of 2026-11-22 on
 #20). The OUTCOME closes the outgoing holder's claim, so the two claims that
-are briefly open together are not a same-task conflict.
+are briefly open together are not a same-task conflict. A cited CLAIM by
+another holder counts as the next holder's only when the OUTCOME comes from
+the outgoing holder: its author holds an earlier open claim on the task, or
+the OUTCOME closes one of the claims it cites. A handed-off OUTCOME by anyone
+else follows the ordinary closure rules above.
 
 The audit uses its own posting-order engine rather than the reference
 `lifecycle` command's state computation. Under the same decision, a test
