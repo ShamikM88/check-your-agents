@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 const fakeGhPages = "CYA_REPOSTATE_TEST_REST_PAGES"
@@ -16,6 +17,14 @@ const fakeGhPages = "CYA_REPOSTATE_TEST_REST_PAGES"
 // Run this test binary as a synthetic gh executable, so the test covers the
 // same command invocation and raw page decoder on Unix and Windows.
 func TestMain(m *testing.M) {
+	// A stalled gh (PX59-6): the named kind of call ("rest" or "graphql")
+	// answers nothing for far longer than any test's deadline.
+	if stall := os.Getenv(fakeGhStall); stall != "" && len(os.Args) > 2 &&
+		(stall == "graphql") == (os.Args[2] == "graphql") {
+		time.Sleep(fakeGhStallFor)
+		fmt.Fprintln(os.Stderr, "synthetic gh stalled")
+		os.Exit(3)
+	}
 	if path := os.Getenv(fakeGhPages); path != "" {
 		raw, err := os.ReadFile(path)
 		var pages map[string]string

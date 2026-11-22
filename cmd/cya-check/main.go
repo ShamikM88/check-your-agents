@@ -586,6 +586,10 @@ func runScan(args []string) ([]string, error) {
 	return scan.ScanPaths(files, denylist), nil
 }
 
+// repostateSnapshotLimit bounds a repostate snapshot's gh calls (PX59-6).
+// Tests shorten it. Stub: the fix passes it to the snapshot.
+var repostateSnapshotLimit = repostate.DefaultSnapshotLimit
+
 func runRepostate(args []string) ([]string, error) {
 	if len(args) < 1 {
 		return nil, fmt.Errorf("usage: cya-check repostate snapshot <owner/repo> <out.json> | repostate diff <a.json> <b.json> [--allow-comments-on N] [--json out.json]")

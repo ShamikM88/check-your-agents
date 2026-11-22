@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Issue is one issue (pull requests excluded).
@@ -231,6 +232,16 @@ func ghAPI(path string) ([]map[string]any, error) {
 // token) and returns it.
 func SnapshotViaGh(ownerRepo string) (*Snapshot, error) {
 	return Take(ownerRepo, ghAPI, ghGraphQL)
+}
+
+// DefaultSnapshotLimit is a stub for the PX59-6 tests; the fix gives it
+// meaning.
+const DefaultSnapshotLimit = 30 * time.Minute
+
+// SnapshotViaGhWithin is a stub for the PX59-6 tests: it ignores limit
+// until the fix.
+func SnapshotViaGhWithin(ownerRepo string, limit time.Duration) (*Snapshot, error) {
+	return SnapshotViaGh(ownerRepo)
 }
 
 // Take reads the repository's state through a paginated REST reader and a
