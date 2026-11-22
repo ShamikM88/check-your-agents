@@ -16,8 +16,10 @@ These rules apply to every agent and every person working in this repository. Th
 
 - Plan before code. Each issue gets a written plan that the maintainer signs off before any build work starts.
 - Every pull request gets an independent review before it is merged: a reviewer that did not write the change
-  posts its findings before reading anyone else's. A review by the same product that wrote the change counts as
-  lower independence and is labelled so.
+  posts its findings before reading anyone else's. Independence is judged by model family, not by product. A
+  review counts as lower independence, and is labelled so, when its model is in the same family as a model that
+  wrote any part of the change, through any product, or when its model is not shown. A review on a different model
+  family counts as independent, even through the same product; it says so when the product is shared.
 - Review first, fixes second, merge last. Every finding is fixed or explicitly waived by the maintainer.
 - Merges need the maintainer's explicit approval, given separately from plan sign-off and from "review done".
 

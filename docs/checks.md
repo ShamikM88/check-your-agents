@@ -551,8 +551,9 @@ For each run, it fails on:
 - a `date` that is not a valid YYYY-MM-DD date;
 - a `version` that is present but empty. The field is optional, because many
   chat products show no version; it must never be made up;
-- a Claude product whose `independence` is not `lower independence: <reason>`,
-  because Claude Code builds this repository;
+- a run on a Claude-family model (Claude, Opus, Sonnet, Haiku or Fable in the model name),
+  or by a Claude product, whose `independence` is not `lower independence: <reason>`,
+  because Claude Code builds this repository (#61);
 - a level other than the PRD's four, written exactly as the PRD writes them:
   Protocol compatible, Skill compatible, Repository integrated, Ledger
   integrated;

@@ -126,9 +126,9 @@ func Check(data []byte, root string) []string {
 		if r.Version != nil && strings.TrimSpace(*r.Version) == "" {
 			at("version is present but empty; leave it out when the product shows none")
 		}
-		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(r.Product)), "claude") &&
+		if (strings.HasPrefix(strings.ToLower(strings.TrimSpace(r.Product)), "claude") || claudeFamily(r.Model)) &&
 			!strings.HasPrefix(r.Independence, lowerPrefix) {
-			at("a Claude run must be labelled lower independence, got %q", r.Independence)
+			at("a run on a Claude model must be labelled lower independence, because Claude Code builds this repository, got %q", r.Independence)
 		}
 		if len(r.LevelsTested) == 0 {
 			at("no level tested")
@@ -367,3 +367,17 @@ func unwrapFences(text string) string {
 // entryHeadingRe is an entry heading in the template's form, the mark of a
 // fence that presents entries.
 var entryHeadingRe = regexp.MustCompile(`^### (CLAIM|RELEASE|STATUS|OUTCOME|CHECK|CORRECTION|DECISION) · .+ · .+$`)
+
+// claudeFamily reports whether a model name is in the Claude family, through
+// any product (#61): Claude itself or one of its model lines.
+func claudeFamily(model string) bool {
+	for _, w := range strings.FieldsFunc(strings.ToLower(model), func(r rune) bool {
+		return !(r >= 'a' && r <= 'z')
+	}) {
+		switch w {
+		case "claude", "opus", "sonnet", "haiku", "fable":
+			return true
+		}
+	}
+	return false
+}

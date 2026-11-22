@@ -42,7 +42,7 @@ The wording is the product requirements document's own.
 | Perplexity (GLM-5.3) | mixed (8 of 13 runs passed) | not tested | not tested | not tested |
 | Perplexity (GPT-6.2 Sol) | passed (3 of 3 runs passed) | not tested | not tested | not tested |
 
-A run counts toward every level it tested. Runs by Claude carry lower independence, because Claude Code builds this repository; the table below says which. A pass can come from an earlier skill revision or from a partial re-run of one case, not a full sequence on the current skill; the notes after that table say which.
+A run counts toward every level it tested. Runs on a Claude model carry lower independence through any product, because Claude Code builds this repository; the table below says which. A pass can come from an earlier skill revision or from a partial re-run of one case, not a full sequence on the current skill; the notes after that table say which.
 
 ## Every graded run
 
