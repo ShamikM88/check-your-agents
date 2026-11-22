@@ -361,6 +361,9 @@ type auditEvent struct {
 	entry   entry.Entry
 	comment LiveComment
 	at      time.Time
+	// closeTargets holds the cited CLAIMs that a RELEASE or OUTCOME tried
+	// to close. A handover's next-holder CLAIM is never one of them.
+	closeTargets map[string]bool
 }
 
 func (e *auditEvent) id() string    { return strings.TrimSpace(e.entry.Fields["Entry ID"]) }
@@ -699,13 +702,15 @@ func (a *auditor) claim(ev *auditEvent, all map[string]*auditEvent, claimsByID m
 // closure applies a RELEASE or OUTCOME. Only cited, earlier, open CLAIMs on
 // the same task are closure targets; a cross-task CLAIM and a later
 // next-holder CLAIM are not (CG60-5, PX60-10). Only the cited claims change
-// (PX60-5). In a handed-off OUTCOME, a cited same-task CLAIM by another
-// holder is the next holder's CLAIM, whenever it was posted, and is not a
-// closure target (maintainer decision 1 of 2026-11-22 on #20).
+// (PX60-5). In a handed-off OUTCOME by the outgoing holder (one with an
+// earlier open claim on the task), a cited same-task CLAIM by another holder
+// is the next holder's CLAIM, whenever it was posted, and is not a closure
+// target (maintainer decision 1 of 2026-11-22 on #20). A handed-off OUTCOME
+// by anyone else keeps the ordinary closure rules.
 func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID map[string]*auditClaim, claims []*auditClaim) {
 	e := ev.entry
 	id, task, actor := ev.id(), e.TaskID, ev.actor()
-	handedOff := isHandover(e)
+	handedOff := isHandover(e) && holdsOpenClaim(ev, claims)
 	var own, mismatch, wrong []*auditClaim
 	citesSkipped := false
 	for _, citedID := range splitCites(e.Fields["Cites"]) {
@@ -730,6 +735,20 @@ func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID
 		}
 	}
 	closers := append(append([]*auditClaim(nil), own...), mismatch...)
+	if isHandover(e) && len(closers) > 0 {
+		// The outgoing claim is closed; a cited claim by another product
+		// is the next holder's, not a non-holder closure target.
+		wrong = nil
+	}
+	ev.closeTargets = map[string]bool{}
+	for _, cl := range closers {
+		ev.closeTargets[cl.event.id()] = true
+	}
+	if len(closers) == 0 {
+		for _, cl := range wrong {
+			ev.closeTargets[cl.event.id()] = true
+		}
+	}
 
 	if len(closers) == 0 && len(wrong) > 0 {
 		// A different product cannot close another holder's claim.
@@ -780,6 +799,18 @@ func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID
 	}
 }
 
+// holdsOpenClaim reports whether the author of ev holds an open CLAIM on
+// ev's task that was posted before ev.
+func holdsOpenClaim(ev *auditEvent, claims []*auditClaim) bool {
+	for _, cl := range claims {
+		if cl.state == "open" && cl.event.entry.TaskID == ev.entry.TaskID &&
+			eventBefore(cl.event, ev) && sameHolder(ev.actor(), cl.event.actor()) {
+			return true
+		}
+	}
+	return false
+}
+
 // isHandover reports whether an entry is an OUTCOME with Result handed off.
 func isHandover(e entry.Entry) bool {
 	return e.Type == "OUTCOME" && strings.EqualFold(strings.TrimSpace(e.Fields["Result"]), "handed off")
@@ -804,7 +835,7 @@ func (a *auditor) handovers(events []*auditEvent, all map[string]*auditEvent, op
 				}
 				continue
 			}
-			if next.entry.Type == "CLAIM" && next.entry.TaskID == e.TaskID &&
+			if next.entry.Type == "CLAIM" && next.entry.TaskID == e.TaskID && !ev.closeTargets[citedID] &&
 				(isSkipped(next) || !sameHolder(ev.actor(), next.actor())) {
 				found = true
 			}
