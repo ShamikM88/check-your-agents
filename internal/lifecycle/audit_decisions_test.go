@@ -100,3 +100,24 @@ func TestDecisionHandoverByANonHolderKeepsClosureRules(t *testing.T) {
 		}
 	})
 }
+
+// The holder's product on a different model hands off to a next holder that
+// claimed first: the outgoing claim closes with HOLDER-MODEL-MISMATCH and the
+// next holder's CLAIM is neither a closure target nor a conflict.
+func TestDecisionHandoverByTheHolderProductOnAnotherModel(t *testing.T) {
+	const task = "example/app#20"
+	claimA := reviewClaim("AA-20261120T080000Z", "2026-11-20T08:00:00Z", task, "Agent A", "Model 2", "", 101)
+	claimB := reviewClaim("BB-20261120T083000Z", "2026-11-20T08:30:00Z", task, "Agent B", "Model 3", "", 102)
+	out := reviewOutcome("AA-20261120T090000Z", "2026-11-20T09:00:00Z", task, "Agent A", "Model 1",
+		"AA-20261120T080000Z, BB-20261120T083000Z", "handed off", 103)
+	r := reviewRun(t, reviewSnapshot(claimA, claimB, out), AuditOptions{})
+	if r.Blockers != 0 || !reviewHas(r, "HOLDER-MODEL-MISMATCH", "AA-20261120T090000Z") {
+		t.Fatalf("expected no blockers and a HOLDER-MODEL-MISMATCH advisory:\n%s", r.Text())
+	}
+	if got := r.ClosedClaims; len(got) != 1 || got[0] != "AA-20261120T080000Z" {
+		t.Errorf("closed claims = %v, want AA-20261120T080000Z", got)
+	}
+	if got := r.OpenClaims; len(got) != 1 || got[0] != "BB-20261120T083000Z" {
+		t.Errorf("open claims = %v, want BB-20261120T083000Z", got)
+	}
+}
