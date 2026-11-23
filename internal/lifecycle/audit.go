@@ -528,15 +528,18 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 
 	boundaryBad := map[int64]bool{}
 	identityBad := map[int64][]string{}
-	for _, c := range selected {
-		// Blanking fences cannot make a comment start with its heading
-		// (PX60-31): the heading must be the posted first line.
-		lines := strings.SplitN(normalizePostedComment(c.Body), "\n", 2)
-		posted := strings.SplitN(normalizePostedComment(blankFences(c.Body)), "\n", 2)
-		if !entry.IsHeading(lines[0]) && entry.IsHeading(posted[0]) {
-			boundaryBad[c.ID] = true
-			a.add("COMMENT-BOUNDARY", "blocker", "", nil, fmt.Sprintf("comment %d: not an entry: a ledger comment is one entry and starts with its heading, `### TYPE · task ID · actor`", c.ID))
+	commentEntries := func(cid int64) (string, []string) {
+		var ids []string
+		task := ""
+		for _, e := range parsed[cid] {
+			if v := strings.TrimSpace(e.Fields["Entry ID"]); v != "" {
+				ids = append(ids, v)
+			}
+			if task == "" {
+				task = e.TaskID
+			}
 		}
+		return task, ids
 	}
 	for _, problem := range ledger.CheckComments(raw, ledger.Options{AllowExternalCites: opt.AllowExternalCites}) {
 		rule := "COMMENT-BOUNDARY"
@@ -553,16 +556,21 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 			if identityRules[rule] {
 				identityBad[cid] = appendUnique(identityBad[cid], rule)
 			}
-			for _, e := range parsed[cid] {
-				if v := strings.TrimSpace(e.Fields["Entry ID"]); v != "" {
-					ids = append(ids, v)
-				}
-				if task == "" {
-					task = e.TaskID
-				}
-			}
+			task, ids = commentEntries(cid)
 		}
 		a.add(rule, "blocker", task, ids, problem)
+	}
+	for _, c := range selected {
+		// Blanking fences cannot make a comment start with its heading
+		// (PX60-31): the heading must be the posted first line. A comment
+		// already reported for its boundary gets no second finding (PX60-39).
+		lines := strings.SplitN(normalizePostedComment(c.Body), "\n", 2)
+		posted := strings.SplitN(normalizePostedComment(blankFences(c.Body)), "\n", 2)
+		if !boundaryBad[c.ID] && !entry.IsHeading(lines[0]) && entry.IsHeading(posted[0]) {
+			boundaryBad[c.ID] = true
+			task, ids := commentEntries(c.ID)
+			a.add("COMMENT-BOUNDARY", "blocker", task, ids, fmt.Sprintf("comment %d: not an entry: a ledger comment is one entry and starts with its heading, `### TYPE · task ID · actor`", c.ID))
+		}
 	}
 
 	// Duplicate Entry IDs make every reference to them ambiguous.
@@ -737,12 +745,14 @@ func (a *auditor) claim(ev *auditEvent, all map[string]*auditEvent, claimsByID m
 //
 // A handed-off OUTCOME is by the outgoing holder when its author holds an
 // earlier open claim on the task, or closes one with it. Roles are assigned
-// before any state changes (PX60-22): the outgoing claim is the earliest
-// cited claim the author may close (its own, or the same product's on another
-// model), with any cited claim of that same holder; every other cited CLAIM
-// by another holder is the next holder's, whenever it was posted, and is not
-// closed (maintainer decision 1 of 2026-11-22 on #20). A handed-off OUTCOME
-// by anyone else keeps the ordinary rules and names no next holder.
+// before any state changes (PX60-22): the outgoing holder is the holder of
+// the author's own earliest open claim on the task when it has one (PX60-30),
+// otherwise of the earliest cited claim the author may close (its own, or the
+// same product's on another model). That holder's cited claims close, or,
+// when none is cited, its open claims on the task (PX60-36); every other cited
+// CLAIM is the next holder's, whenever it was posted, and is not closed
+// (maintainer decision 1 of 2026-11-22 on #20). A handed-off OUTCOME by anyone
+// else keeps the ordinary rules and names no next holder.
 func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID map[string]*auditClaim, claims []*auditClaim) {
 	e := ev.entry
 	id, task, actor := ev.id(), e.TaskID, ev.actor()
@@ -807,9 +817,19 @@ func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID
 		}
 		// An OUTCOME that cites no eligible claim closes its holder's open
 		// claims on this task (protocol 0.1, Cites optional; decision 1 of
-		// 2026-11-22 on #20), even beside a blocked citation (CG60-8).
+		// 2026-11-22 on #20), even beside a blocked citation (CG60-8). For a
+		// handover the holder is the outgoing one, and a cited claim is the
+		// next holder's, so it stays open (PX60-36).
+		holder := actor
+		cited := map[string]bool{}
+		if ev.outgoing {
+			holder = ev.outgoingActor
+			for _, citedID := range splitCites(e.Fields["Cites"]) {
+				cited[citedID] = true
+			}
+		}
 		for _, cl := range claims {
-			if cl.state == "open" && cl.event.entry.TaskID == task && sameHolder(actor, cl.event.actor()) {
+			if cl.state == "open" && cl.event.entry.TaskID == task && sameHolder(holder, cl.event.actor()) && !cited[cl.event.id()] {
 				cl.state = "closed"
 			}
 		}
@@ -863,9 +883,10 @@ func (a *auditor) handovers(events []*auditEvent, all map[string]*auditEvent, op
 				namesSkipped = true
 			}
 		}
-		if !ev.outgoing && namesSkipped {
-			// A handover naming a skipped CLAIM adds no handover finding
-			// (decision 2 of 2026-11-22 on #20, PX60-34).
+		if namesSkipped {
+			// A handover naming a skipped CLAIM adds no handover finding, from
+			// any author and whatever task that CLAIM is on (decision 2 of
+			// 2026-11-22 on #20, PX60-34, PX60-38).
 			continue
 		}
 		if !ev.outgoing {
@@ -1042,9 +1063,10 @@ func selectedStaleInterval(issueBody, override string) (time.Duration, string, e
 			continue
 		}
 		if thematicBreakRE.MatchString(line) {
-			// A thematic break such as "- - -" is not a list item, and it
-			// ends any list (PX60-33).
-			open = nil
+			// A thematic break such as "- - -" is not a list item (PX60-33).
+			// It ends only the lists it is outside of, which the indentation
+			// check above has already closed: a break inside a list item keeps
+			// that item open (CG60-11, PX60-37).
 			continue
 		}
 		nested := false
