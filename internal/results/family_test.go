@@ -80,6 +80,9 @@ func TestClaudeFamily(t *testing.T) {
 		"Sonnet.4.5", "sonnet:4.5", "Opus　4.1",
 		// Known over-matches, accepted on the safe side and stated in Check 11.
 		"Opus Clip", "Magnum Opus 1", "Claudette 2",
+		// Round 4 (CG62-17): a letter outside a-z next to a line name is a
+		// word break, also a known over-match.
+		"Sonneté", "éSonnet",
 		// Round 3 (PX62-16, PX62-17): MT is an exception for Opus only, and a
 		// size suffix must be glued to its number.
 		"Perplexity Sonnet 5.5 MT", "Haiku MT", "Haiku 4.5 MT", "Sonnet 4.5 (B)",
@@ -91,6 +94,8 @@ func TestClaudeFamily(t *testing.T) {
 	for _, s := range []string{
 		"GPT-6", "GPT-6.2 Sol", "GLM-5.3", "Qwen 3", "Gemini 3", "example-model-3",
 		"Helsinki-NLP/opus-mt-en-de", "opus-2-mt-en-de", "Haiku-7B", "Haiku 4.5B", "Haiku v4.5B", "Opusculum", "Sonnets-7",
+		// Round 4 (PX62-21): any punctuation or dash may come before a glued size.
+		"Sonnet.4.5B", "Haiku\u20117B", "Haiku—7B", "Sonnet (7B)",
 	} {
 		if claudeFamily(s) {
 			t.Errorf("claudeFamily(%q) = true, want false", s)
@@ -111,7 +116,9 @@ func TestModelNotShown(t *testing.T) {
 			t.Errorf("modelNotShown(%q) = false, want true", s)
 		}
 	}
-	for _, s := range []string{"GPT-6", "GLM-5.3", "claude-sonnet-5-5", "example-model-3", "Nano", "Model not Shownet 2", "Nana 2"} {
+	for _, s := range []string{"GPT-6", "GLM-5.3", "claude-sonnet-5-5", "example-model-3", "Nano", "Model not Shownet 2", "Nana 2",
+		// Round 4 (PX62-20): a letter or a combining mark is not punctuation.
+		"NαA", "N\u0301A", "not\u0301 shown"} {
 		if modelNotShown(s) {
 			t.Errorf("modelNotShown(%q) = true, want false", s)
 		}
