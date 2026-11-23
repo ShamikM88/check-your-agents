@@ -408,11 +408,13 @@ var claudeLineWord = regexp.MustCompile(`(?:^|[^a-z])(opus|sonnet|haiku|fable)(?
 // or opus-2-mt-en-de.
 var opusMT = regexp.MustCompile(`^[ _-]*(?:[0-9]+[ _.-]*)*mt(?:[^a-z]|$)`)
 
-// sizeSuffix matches a version glued to a size letter right after a line
-// name, after any spaces, punctuation or dashes: "7b", "4.5b", "v4.5b",
-// ".4.5b", "(7b)" or a non-ASCII dash before "7b" (PX62-21). "4.5 (b)" is
-// not a size, and a letter or combining mark before the number ends the match.
-var sizeSuffix = regexp.MustCompile(`^[^\p{L}\p{N}\p{M}]*v?[0-9]+(?:\.[0-9]+)*[bm](?:[^\p{L}\p{N}\p{M}]|$)`)
+// sizeSuffix matches what follows a line name when it is only a size: a
+// version glued to B or M, after spaces, underscores, dots, dashes or an
+// opening bracket, with nothing after it but closing brackets: "7b", "-7b",
+// "v4.5b", ".4.5b", "(7b)" (PX62-21). Any other character before the number,
+// such as a zero-width space (CG62-18), or any text after the size (PX62-23),
+// is not a suffix, so the line name counts. "4.5 (b)" is not a size.
+var sizeSuffix = regexp.MustCompile(`^[ _.\p{Pd}(\[]*v?[0-9]+(?:\.[0-9]+)*[bm][)\]]*$`)
 
 // foldModel lower-cases a model name and maps full-width forms to ASCII.
 func foldModel(model string) string {
@@ -430,14 +432,22 @@ func foldModel(model string) string {
 // the product did not show (#61, PX62-2, PX62-11). Dashes, punctuation and
 // extra spaces are ignored, so "(not shown)", "N/A" and an em dash count.
 func modelNotShown(model string) bool {
-	f := foldModel(model)
+	// Combining marks and format characters are dropped first, so an emoji's
+	// variation selector, an accent or a zero-width space hides no
+	// placeholder (PX62-22).
+	f := strings.Map(func(r rune) rune {
+		if unicode.IsMark(r) || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, foldModel(model))
 	if notApplicable.MatchString(f) {
 		return true
 	}
 	// Every run of punctuation, dashes or spaces is one word break, so
 	// "not.shown" and "Model:not shown" read as words (PX62-18).
 	s := strings.Join(strings.FieldsFunc(f, func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r)
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
 	}), " ")
 	switch s {
 	case "", "na", "none", "null", "unknown", "unspecified", "hidden", "not stated", "not given", "not available",
@@ -448,9 +458,9 @@ func modelNotShown(model string) bool {
 }
 
 // notApplicable matches N/A written with any punctuation or spacing: "n/a",
-// "n.a.", "N / A". A letter, digit or combining mark between or around them
-// is not punctuation, so "NαA" is a shown name (PX62-20).
-var notApplicable = regexp.MustCompile(`^[^\p{L}\p{N}\p{M}]*n[^\p{L}\p{N}\p{M}]*a[^\p{L}\p{N}\p{M}]*$`)
+// "n.a.", "N / A". A letter or digit between or around them is not
+// punctuation, so "NαA" is a shown name (PX62-20).
+var notApplicable = regexp.MustCompile(`^[^\p{L}\p{N}]*n[^\p{L}\p{N}]*a[^\p{L}\p{N}]*$`)
 
 // The two independence problems the results check reports for a run's model
 // (#61). Tests match these, not the wording around them.

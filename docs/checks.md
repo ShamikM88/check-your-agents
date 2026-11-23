@@ -557,9 +557,11 @@ For each run, it fails on:
   case and full-width letters folded, its name contains `claude`, `anthropic` or
   `mythos`, or holds Opus, Sonnet, Haiku or Fable as a word anywhere, with or without a
   version (`Opus`, `Perplexity Sonnet 5.5`, `opus-4`). The exceptions are `opus-mt`
-  (Opus only: `Haiku MT` still counts) and a size glued to its number, after any
-  spaces, punctuation or dashes (`Haiku-7B`, `Haiku v4.5B`, `Sonnet.4.5B`; `Sonnet 4.5 (B)`
-  still counts). The check errs on the safe side, as the maintainer decided on
+  (Opus only: `Haiku MT` still counts) and a size suffix: a size glued to its
+  number, after a space, underscore, dot, dash or opening bracket, with nothing after it
+  but closing brackets (`Haiku-7B`, `Haiku v4.5B`, `Sonnet.4.5B`, `Sonnet (7B)`). Any other
+  character before the number, or any text after the size, leaves the name counted
+  (`Sonnet 4.5 (B)`, `Sonnet 7B tokens`, `Haiku-7B-Instruct`). The check errs on the safe side, as the maintainer decided on
   2026-11-23. Known over-matches, such as `Opus Clip`, `Claudette` or `mythosynth`, are
   counted as Claude, and accented and look-alike letters are not folded (a limit as in
   #51). A letter outside a to z next to a line name counts as a word break, so
@@ -569,8 +571,10 @@ For each run, it fails on:
   punctuation and spaces counts as one word break, and a model is not shown when it is
   empty or reads `not shown` or `model not shown` (or starts with either as whole words),
   `unknown`, `model unknown`, `na`, `none`, `null`, `unspecified`, `hidden`, `not stated`,
-  `not given` or `not available`. N/A counts with any punctuation or spacing, but not with a letter, digit or
-  combining mark between, so `NαA` is a shown name. So
+  `not given` or `not available`. Combining marks and format characters, such as an accent, an emoji's
+  variation selector or a zero-width space, are dropped first. N/A counts with any
+  punctuation or spacing, but not with a letter or digit between, so `NαA` is a shown
+  name and `⚠️ N/A` is not. So
   `(not shown)`, `Model:not shown`, `N / A` and a dash all count, and
   `Model not Shownet 2` does not;
 - a level other than the PRD's four, written exactly as the PRD writes them:
