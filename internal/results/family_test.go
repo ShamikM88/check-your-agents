@@ -80,6 +80,9 @@ func TestClaudeFamily(t *testing.T) {
 		"Sonnet.4.5", "sonnet:4.5", "Opus　4.1",
 		// Known over-matches, accepted on the safe side and stated in Check 11.
 		"Opus Clip", "Magnum Opus 1", "Claudette 2",
+		// Round 3 (PX62-16, PX62-17): MT is an exception for Opus only, and a
+		// size suffix must be glued to its number.
+		"Perplexity Sonnet 5.5 MT", "Haiku MT", "Haiku 4.5 MT", "Sonnet 4.5 (B)",
 	} {
 		if !claudeFamily(s) {
 			t.Errorf("claudeFamily(%q) = false, want true", s)
@@ -87,7 +90,7 @@ func TestClaudeFamily(t *testing.T) {
 	}
 	for _, s := range []string{
 		"GPT-6", "GPT-6.2 Sol", "GLM-5.3", "Qwen 3", "Gemini 3", "example-model-3",
-		"Helsinki-NLP/opus-mt-en-de", "opus-2-mt-en-de", "Haiku-7B", "Haiku 4.5B", "Opusculum", "Sonnets-7",
+		"Helsinki-NLP/opus-mt-en-de", "opus-2-mt-en-de", "Haiku-7B", "Haiku 4.5B", "Haiku v4.5B", "Opusculum", "Sonnets-7",
 	} {
 		if claudeFamily(s) {
 			t.Errorf("claudeFamily(%q) = true, want false", s)
@@ -102,12 +105,13 @@ func TestModelNotShown(t *testing.T) {
 		"not shown", "Not Shown", "not-shown", "not shown.", "(not shown)", "not  shown", "NA", "n/a", "n.a.",
 		"-", "--", "—", "–", "?", "unknown", "none", "null", "unspecified", "hidden", "not stated",
 		"model not shown", "not shown by the product",
+		"not.shown", "Model:not shown", "N / A", "model unknown",
 	} {
 		if !modelNotShown(s) {
 			t.Errorf("modelNotShown(%q) = false, want true", s)
 		}
 	}
-	for _, s := range []string{"GPT-6", "GLM-5.3", "claude-sonnet-5-5", "example-model-3", "Nano"} {
+	for _, s := range []string{"GPT-6", "GLM-5.3", "claude-sonnet-5-5", "example-model-3", "Nano", "Model not Shownet 2", "Nana 2"} {
 		if modelNotShown(s) {
 			t.Errorf("modelNotShown(%q) = true, want false", s)
 		}
