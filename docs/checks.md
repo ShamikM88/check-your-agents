@@ -258,7 +258,9 @@ boundary and E1–E9 checks; a comment that is not exactly one entry is a
 `COMMENT-BOUNDARY` blocker, not a parse error. A fenced block in a comment is
 quoted text: an entry inside it, closed or left open, is not posted, so it owns
 nothing, counts toward no boundary or duplicate ID, and cannot satisfy a
-citation. Source URI (`html_url`) and
+citation. A fence follows the entry parser's rule: a backtick fence's info
+string cannot hold a backtick. A comment must still start with its heading: a
+fenced preamble before the heading is a `COMMENT-BOUNDARY` blocker. Source URI (`html_url`) and
 Time (`created_at`) are typed values, never text added to the comment body,
 so a `Time` line in a body or a URL cannot move a comment. Export is manual
 only and is not part of `cya-check all`. Pull-request CI runs the offline
@@ -270,7 +272,8 @@ top-level list item `- **Stale interval:** <number> <unit>`, where the unit's
 letter case does not matter and any sentence after the value is ignored
 (ledger #1's line is `24 hours.` followed by an explanation). A line inside a
 fenced block, a field nested inside another list item (an example list, say),
-or a prose mention, is not the declaration; two top-level declarations, or one
+or a prose mention, is not the declaration. A thematic break such as `- - -`
+is not a list item, and a fence opened inside a list item ends with that item; two top-level declarations, or one
 with no readable value, are refused.
 Otherwise the audit uses protocol 0.1's 24-hour default. The
 `--stale-interval` flag overrides either value. The report identifies the
@@ -316,12 +319,14 @@ are briefly open together are not a same-task conflict. A cited CLAIM by
 another holder counts as the next holder's only when the OUTCOME comes from
 the outgoing holder: its author holds an earlier open claim on the task, or
 the OUTCOME closes one of the claims it cites. Roles are assigned before any
-claim changes: the outgoing claim is the earliest cited claim the author may
-close (its own, or the same product's on another model), with any cited claim
-of that same holder; every other cited CLAIM by another holder is the next
-holder's and stays open. A handed-off OUTCOME by anyone else, one whose author
+claim changes. The outgoing holder is the holder of the author's own open
+claim, when it has one; otherwise the holder of the earliest cited claim the
+author may close (the same product's on another model). That holder's claims
+close; every other cited CLAIM is the next holder's and stays open, and a
+cited CLAIM by the outgoing holder is never a next holder. A handed-off OUTCOME by anyone else, one whose author
 holds no open claim and closes none, names no next holder: it is a
-`HANDOVER-MISSING-CLAIM` blocker, and its citations follow the ordinary closure
+`HANDOVER-MISSING-CLAIM` blocker, unless it names a skipped CLAIM, which adds
+no handover finding under the decision on broken entries, and its citations follow the ordinary closure
 rules above.
 
 The audit uses its own posting-order engine rather than the reference

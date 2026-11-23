@@ -36,6 +36,9 @@ var (
 	// listItemRE matches a list item's marker and the space after it; its
 	// length is the item's content column.
 	listItemRE = regexp.MustCompile(`^ *(?:[-*+]|[0-9]{1,9}[.)]) +`)
+	// thematicBreakRE matches a thematic break: three or more of the same
+	// -, * or _ character, with optional spaces between them.
+	thematicBreakRE = regexp.MustCompile(`^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$`)
 )
 
 // identityRules are the entry rules that make an entry's identity (its
@@ -371,6 +374,9 @@ type auditEvent struct {
 	// with it, an open claim on the task: only then can it name a next
 	// holder (CG60-9, PX60-21).
 	outgoing bool
+	// outgoingActor is the declared Actor of the outgoing holder; a next
+	// holder's CLAIM must be by someone else (PX60-30).
+	outgoingActor string
 }
 
 func (e *auditEvent) id() string    { return strings.TrimSpace(e.entry.Fields["Entry ID"]) }
@@ -522,6 +528,16 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 
 	boundaryBad := map[int64]bool{}
 	identityBad := map[int64][]string{}
+	for _, c := range selected {
+		// Blanking fences cannot make a comment start with its heading
+		// (PX60-31): the heading must be the posted first line.
+		lines := strings.SplitN(normalizePostedComment(c.Body), "\n", 2)
+		posted := strings.SplitN(normalizePostedComment(blankFences(c.Body)), "\n", 2)
+		if !entry.IsHeading(lines[0]) && entry.IsHeading(posted[0]) {
+			boundaryBad[c.ID] = true
+			a.add("COMMENT-BOUNDARY", "blocker", "", nil, fmt.Sprintf("comment %d: not an entry: a ledger comment is one entry and starts with its heading, `### TYPE · task ID · actor`", c.ID))
+		}
+	}
 	for _, problem := range ledger.CheckComments(raw, ledger.Options{AllowExternalCites: opt.AllowExternalCites}) {
 		rule := "COMMENT-BOUNDARY"
 		if m := entryRuleRE.FindStringSubmatch(problem); m != nil {
@@ -749,17 +765,21 @@ func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID
 	}
 	sort.SliceStable(eligible, func(i, j int) bool { return eventBefore(eligible[i].event, eligible[j].event) })
 	closers := eligible
-	if isHandover(e) && (len(eligible) > 0 || holdsOpenClaim(ev, claims)) {
+	own := ownOpenClaim(ev, claims)
+	if isHandover(e) && (len(eligible) > 0 || own != nil) {
 		ev.outgoing = true
-		if len(eligible) > 0 {
-			// The earliest claim the author may close is the outgoing one; a
-			// cited claim by a different holder is the next holder's.
-			outgoingActor := eligible[0].event.actor()
-			closers = nil
-			for _, cl := range eligible {
-				if sameHolder(outgoingActor, cl.event.actor()) {
-					closers = append(closers, cl)
-				}
+		// The outgoing holder is the author when it holds an open claim on the
+		// task (PX60-30); otherwise the holder of the earliest cited claim it
+		// may close. A cited claim by any other holder is the next holder's.
+		if own != nil {
+			ev.outgoingActor = own.event.actor()
+		} else {
+			ev.outgoingActor = eligible[0].event.actor()
+		}
+		closers = nil
+		for _, cl := range eligible {
+			if sameHolder(ev.outgoingActor, cl.event.actor()) {
+				closers = append(closers, cl)
 			}
 		}
 		wrong = nil
@@ -811,16 +831,16 @@ func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID
 	}
 }
 
-// holdsOpenClaim reports whether the author of ev holds an open CLAIM on
-// ev's task that was posted before ev.
-func holdsOpenClaim(ev *auditEvent, claims []*auditClaim) bool {
+// ownOpenClaim returns the earliest open CLAIM on ev's task, posted before
+// ev, by ev's own holder; nil if there is none.
+func ownOpenClaim(ev *auditEvent, claims []*auditClaim) *auditClaim {
 	for _, cl := range claims {
 		if cl.state == "open" && cl.event.entry.TaskID == ev.entry.TaskID &&
 			eventBefore(cl.event, ev) && sameHolder(ev.actor(), cl.event.actor()) {
-			return true
+			return cl
 		}
 	}
-	return false
+	return nil
 }
 
 // isHandover reports whether an entry is an OUTCOME with Result handed off.
@@ -835,6 +855,17 @@ func (a *auditor) handovers(events []*auditEvent, all map[string]*auditEvent, op
 	for _, ev := range events {
 		e := ev.entry
 		if !isHandover(e) {
+			continue
+		}
+		namesSkipped := false
+		for _, citedID := range splitCites(e.Fields["Cites"]) {
+			if next := all[citedID]; isSkipped(next) && next.entry.Type == "CLAIM" {
+				namesSkipped = true
+			}
+		}
+		if !ev.outgoing && namesSkipped {
+			// A handover naming a skipped CLAIM adds no handover finding
+			// (decision 2 of 2026-11-22 on #20, PX60-34).
 			continue
 		}
 		if !ev.outgoing {
@@ -853,7 +884,7 @@ func (a *auditor) handovers(events []*auditEvent, all map[string]*auditEvent, op
 				continue
 			}
 			if next.entry.Type == "CLAIM" && next.entry.TaskID == e.TaskID && !ev.closeTargets[citedID] &&
-				(isSkipped(next) || !sameHolder(ev.actor(), next.actor())) {
+				(isSkipped(next) || !sameHolder(ev.outgoingActor, next.actor())) {
 				found = true
 			}
 		}
@@ -981,29 +1012,45 @@ func selectedStaleInterval(issueBody, override string) (time.Duration, string, e
 	// open holds the content columns of the list items the current line may
 	// sit inside; a list item inside one of them is nested.
 	var open []int
+	// fenceIn is the content column of the list item a fence was opened
+	// in, if any: the fence ends with that item (PX60-33).
+	fenceIn := 0
 	for _, line := range strings.Split(strings.ReplaceAll(issueBody, "\r\n", "\n"), "\n") {
-		if ch, n, info, ok := fenceMarker(line); ok {
-			switch {
-			case fenceLen == 0:
-				fenceChar, fenceLen = ch, n
-			case ch == fenceChar && n >= fenceLen && strings.TrimSpace(info) == "":
-				fenceChar, fenceLen = 0, 0
+		blank := strings.TrimSpace(line) == ""
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		if fenceLen > 0 {
+			if !blank && fenceIn > 0 && indent < fenceIn {
+				fenceChar, fenceLen, fenceIn = 0, 0, 0 // the item ended; read this line normally
+			} else {
+				if ch, n, info, ok := fenceMarker(line); ok && ch == fenceChar && n >= fenceLen && strings.TrimSpace(info) == "" {
+					fenceChar, fenceLen, fenceIn = 0, 0, 0
+				}
+				continue
+			}
+		}
+		if blank {
+			continue
+		}
+		for len(open) > 0 && open[len(open)-1] > indent {
+			open = open[:len(open)-1]
+		}
+		if ch, n, _, ok := fenceMarker(line); ok {
+			fenceChar, fenceLen, fenceIn = ch, n, 0
+			if len(open) > 0 {
+				fenceIn = open[len(open)-1]
 			}
 			continue
 		}
-		if fenceLen > 0 {
+		if thematicBreakRE.MatchString(line) {
+			// A thematic break such as "- - -" is not a list item, and it
+			// ends any list (PX60-33).
+			open = nil
 			continue
 		}
 		nested := false
-		if strings.TrimSpace(line) != "" {
-			indent := len(line) - len(strings.TrimLeft(line, " "))
-			for len(open) > 0 && open[len(open)-1] > indent {
-				open = open[:len(open)-1]
-			}
-			if m := listItemRE.FindString(line); m != "" {
-				nested = len(open) > 0
-				open = append(open, len(m))
-			}
+		if m := listItemRE.FindString(line); m != "" {
+			nested = len(open) > 0
+			open = append(open, len(m))
 		}
 		if nested || !staleFieldLineRE.MatchString(line) {
 			continue
@@ -1038,7 +1085,9 @@ func fenceMarker(line string) (byte, int, string, bool) {
 	for n < len(t) && t[n] == t[0] {
 		n++
 	}
-	if n < 3 {
+	if n < 3 || t[0] == '`' && strings.Contains(t[n:], "`") {
+		// A backtick fence's info string cannot hold a backtick, as in the
+		// entry parser and CommonMark (PX60-32).
 		return 0, 0, "", false
 	}
 	return t[0], n, t[n:], true
@@ -1131,8 +1180,9 @@ func contains(values []string, v string) bool {
 	return false
 }
 
-// validRFC3339 accepts only an exact RFC3339 time: surrounding spaces are an
-// error, not trimmed, so a time is parsed one way everywhere (PX60-20).
+// validRFC3339 accepts a time Go's RFC3339 parser accepts, and refuses
+// surrounding spaces instead of trimming them, so a time is parsed one way
+// everywhere (PX60-20, PX60-35).
 func validRFC3339(value string) bool {
 	_, err := time.Parse(time.RFC3339, value)
 	return err == nil && value == strings.TrimSpace(value)
