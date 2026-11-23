@@ -67,8 +67,9 @@ func TestRound4PX39OneBoundaryFindingPerComment(t *testing.T) {
 	for _, f := range r.Findings {
 		if f.Rule == "COMMENT-BOUNDARY" {
 			n++
-			if f.TaskID == "" || len(f.EntryIDs) == 0 {
-				t.Errorf("the boundary finding names no task or entries: %+v", f)
+			// CG60-12: the finding names the task and both entries exactly.
+			if f.TaskID != round2Task || !slices.Equal(f.EntryIDs, []string{round2FirstID, round2NextID}) {
+				t.Errorf("want the boundary finding to name %s and both entries: %+v", round2Task, f)
 			}
 		}
 	}
