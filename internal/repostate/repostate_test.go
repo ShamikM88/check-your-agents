@@ -10,6 +10,15 @@ import (
 
 var dir = filepath.Join("..", "..", "testdata", "repostate")
 
+func mustDiff(t *testing.T, a, b *Snapshot, allow int) *DiffReport {
+	t.Helper()
+	d, err := Diff(a, b, allow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
 func snapshots(t *testing.T) (*Snapshot, *Snapshot) {
 	t.Helper()
 	a, err := LoadSnapshot(filepath.Join(dir, "snapshot-a.json"))
@@ -25,7 +34,7 @@ func snapshots(t *testing.T) (*Snapshot, *Snapshot) {
 
 func TestRepostate_Diff_DetectsEveryChange(t *testing.T) {
 	a, b := snapshots(t)
-	report := Diff(a, b, 0)
+	report := mustDiff(t, a, b, 0)
 	lines := report.Lines()
 	if report.Empty() {
 		t.Fatal("expected differences between the two snapshots")
@@ -45,7 +54,7 @@ func TestRepostate_Diff_DetectsEveryChange(t *testing.T) {
 
 func TestRepostate_Diff_AllowCommentsOn(t *testing.T) {
 	a, b := snapshots(t)
-	report := Diff(a, b, 1)
+	report := mustDiff(t, a, b, 1)
 	for _, l := range report.Lines() {
 		if strings.Contains(strings.ToLower(l), "comment") {
 			t.Errorf("new comments on issue 1 should be allowed, got: %s", l)
@@ -58,7 +67,7 @@ func TestRepostate_Diff_AllowCommentsOn(t *testing.T) {
 
 func TestRepostate_Diff_Empty(t *testing.T) {
 	a, _ := snapshots(t)
-	if report := Diff(a, a, 0); !report.Empty() {
+	if report := mustDiff(t, a, a, 0); !report.Empty() {
 		t.Errorf("expected no differences, got %v", report.Lines())
 	}
 }
@@ -87,7 +96,7 @@ func TestRepostate_Diff_CommentBodyChanged(t *testing.T) {
 		{Issue: 1, ID: 10, BodySHA256: "ccc"},
 		{Issue: 1, ID: 11, BodySHA256: "bbb"},
 	}}
-	lines := Diff(a, b, 0).Lines()
+	lines := mustDiff(t, a, b, 0).Lines()
 	found := false
 	for _, l := range lines {
 		if strings.Contains(l, "comment changed") && strings.Contains(l, "10") {
@@ -110,15 +119,16 @@ func TestRepostate_Diff_DeterministicOrder(t *testing.T) {
 		a.Pulls = append(a.Pulls, Pull{Number: i, State: "open", Head: "aaaaaaa"})
 		b.Pulls = append(b.Pulls, Pull{Number: i, State: "closed", Head: "bbbbbbb"})
 	}
-	want := strings.Join(Diff(a, b, 0).Lines(), "\n")
+	want := strings.Join(mustDiff(t, a, b, 0).Lines(), "\n")
 	for i := 0; i < 20; i++ {
-		if got := strings.Join(Diff(a, b, 0).Lines(), "\n"); got != want {
+		if got := strings.Join(mustDiff(t, a, b, 0).Lines(), "\n"); got != want {
 			t.Fatalf("diff output differs across runs:\nfirst:\n%s\nlater:\n%s", want, got)
 		}
 	}
-	if !sort.StringsAreSorted(Diff(a, b, 0).IssuesChanged) ||
-		!sort.StringsAreSorted(Diff(a, b, 0).BranchesChanged) ||
-		!sort.StringsAreSorted(Diff(a, b, 0).PullsChanged) {
+	d := mustDiff(t, a, b, 0)
+	if !sort.StringsAreSorted(d.IssuesChanged) ||
+		!sort.StringsAreSorted(d.BranchesChanged) ||
+		!sort.StringsAreSorted(d.PullsChanged) {
 		t.Fatal("expected the changed collections to be sorted")
 	}
 }

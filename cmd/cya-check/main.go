@@ -586,6 +586,10 @@ func runScan(args []string) ([]string, error) {
 	return scan.ScanPaths(files, denylist), nil
 }
 
+// repostateSnapshotLimit bounds all the gh calls of one repostate snapshot
+// (PX59-6). Tests shorten it.
+var repostateSnapshotLimit = repostate.DefaultSnapshotLimit
+
 func runRepostate(args []string) ([]string, error) {
 	if len(args) < 1 {
 		return nil, fmt.Errorf("usage: cya-check repostate snapshot <owner/repo> <out.json> | repostate diff <a.json> <b.json> [--allow-comments-on N] [--json out.json]")
@@ -595,7 +599,7 @@ func runRepostate(args []string) ([]string, error) {
 		if len(args) != 3 {
 			return nil, fmt.Errorf("usage: cya-check repostate snapshot <owner/repo> <out.json>")
 		}
-		s, err := repostate.SnapshotViaGh(args[1])
+		s, err := repostate.SnapshotViaGhWithin(args[1], repostateSnapshotLimit)
 		if err != nil {
 			return nil, err
 		}
@@ -612,13 +616,18 @@ func runRepostate(args []string) ([]string, error) {
 		for i := 0; i < len(rest); i++ {
 			switch rest[i] {
 			case "--allow-comments-on":
+				if allow != 0 {
+					return nil, fmt.Errorf("--allow-comments-on given more than once")
+				}
 				i++
 				if i >= len(rest) {
 					return nil, fmt.Errorf("--allow-comments-on needs an issue number")
 				}
-				if _, err := fmt.Sscanf(rest[i], "%d", &allow); err != nil {
-					return nil, fmt.Errorf("--allow-comments-on: %w", err)
+				n, err := strconv.Atoi(rest[i])
+				if err != nil || n < 1 {
+					return nil, fmt.Errorf("--allow-comments-on %q: expected a positive issue number", rest[i])
 				}
+				allow = n
 			case "--json":
 				i++
 				if i >= len(rest) {
@@ -646,7 +655,10 @@ func runRepostate(args []string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		report := repostate.Diff(sa, sb, allow)
+		report, err := repostate.Diff(sa, sb, allow)
+		if err != nil {
+			return nil, err
+		}
 		if jsonOut != "" {
 			data, err := json.MarshalIndent(report, "", "  ")
 			if err != nil {
