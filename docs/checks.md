@@ -261,7 +261,8 @@ nothing, counts toward no boundary or duplicate ID, and cannot satisfy a
 citation. A fence follows the entry parser's rule: a backtick fence's info
 string cannot hold a backtick. A comment must still start with its heading: a
 fenced preamble before the heading is a `COMMENT-BOUNDARY` blocker, and a comment gets one
-boundary finding, naming its task and entries. Source URI (`html_url`) and
+boundary finding, naming its task and entries when it holds any that parse
+(a comment of prose alone names none). Source URI (`html_url`) and
 Time (`created_at`) are typed values, never text added to the comment body,
 so a `Time` line in a body or a URL cannot move a comment. Export is manual
 only and is not part of `cya-check all`. Pull-request CI runs the offline
@@ -325,7 +326,9 @@ the OUTCOME closes one of the claims it cites. Roles are assigned before any
 claim changes. The outgoing holder is the holder of the author's own open
 claim, when it has one; otherwise the holder of the earliest cited claim the
 author may close (the same product's on another model). That holder's cited claims
-close, or, when it cites none of them, its open claims on the task; every other cited CLAIM is the next holder's and stays open, and a
+close, or, when it cites none of them, the open claims on the task that match
+both that holder and the OUTCOME's author, since a generic model matches
+concrete models that differ from each other; every other cited CLAIM is the next holder's and stays open, and a
 cited CLAIM by the outgoing holder is never a next holder. A handed-off OUTCOME by anyone else, one whose author
 holds no open claim and closes none, names no next holder: it is a
 `HANDOVER-MISSING-CLAIM` blocker, and its citations follow the ordinary closure
