@@ -207,7 +207,7 @@ func ghFailure(ctx context.Context, what string, err error, stderr string) error
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return fmt.Errorf("%s: stopped at the snapshot deadline: %w", what, ctxErr)
 	}
-	return fmt.Errorf("%s: %v: %s", what, err, strings.TrimSpace(stderr))
+	return fmt.Errorf("%s: %w: %s", what, err, strings.TrimSpace(stderr))
 }
 
 func ghAPI(ctx context.Context, path string) ([]map[string]any, error) {
@@ -257,9 +257,11 @@ func SnapshotViaGh(ownerRepo string) (*Snapshot, error) {
 	return SnapshotViaGhWithin(ownerRepo, DefaultSnapshotLimit)
 }
 
-// SnapshotViaGhWithin is SnapshotViaGh with its own deadline. A stalled gh,
-// or a connection that keeps returning fresh cursors, fails the snapshot
-// once limit has passed, with an error wrapping context.DeadlineExceeded.
+// SnapshotViaGhWithin is SnapshotViaGh with its own deadline. The limit bounds
+// the gh calls (maintainer's decision of 2026-11-23, PX59-14): a stalled gh,
+// or a connection that keeps returning fresh cursors, fails the snapshot with
+// an error wrapping context.DeadlineExceeded. A snapshot whose gh calls all
+// finished in time is kept, even if decoding it ends after the limit.
 func SnapshotViaGhWithin(ownerRepo string, limit time.Duration) (*Snapshot, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()

@@ -71,6 +71,9 @@ func useFakeGh(t *testing.T, pages map[string]string) {
 			t.Fatalf("copy synthetic gh: %v, %v", copyErr, err)
 		}
 	}
+	// Under -race, each fake gh would otherwise wait a second at exit and use
+	// up a short test deadline before the call under test (PX59-13).
+	t.Setenv("GORACE", "atexit_sleep_ms=0")
 	p := filepath.Join(tmp, "pages.json")
 	raw, err := json.Marshal(pages)
 	if err != nil {

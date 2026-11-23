@@ -325,7 +325,9 @@ conversation comments, inline review comments and submitted reviews. A
 missing or failed read is an error, not an empty observation. All the `gh`
 calls of one snapshot, REST and GraphQL, share a generous deadline of 30
 minutes: a stalled `gh`, or a connection that keeps returning fresh cursors,
-fails the snapshot with an error once it passes, and no file is written.
+fails the snapshot with an error once it passes, and no file is written. The
+deadline bounds the `gh` calls only: a snapshot whose reads all finished in
+time is kept, even if decoding it ends after the deadline.
 
 Snapshots are written as sorted JSON with `format_version: 2`. A missing
 version is legacy format 1: two legacy snapshots can still be compared, but
