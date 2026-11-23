@@ -29,7 +29,13 @@ var (
 	staleFieldLineRE = regexp.MustCompile(`^ {0,3}[-*] \*\*Stale interval:\*\*`)
 	// staleFieldRE reads the leading "<number> <unit>" of that field and
 	// ignores the explanatory text after it (CL60-3, PX60-1).
-	staleFieldRE = regexp.MustCompile(`^ {0,3}[-*] \*\*Stale interval:\*\* *([0-9]+(?:\.[0-9]+)?) *(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s|days?|d)\b`)
+	staleFieldRE = regexp.MustCompile(`^ {0,3}[-*] \*\*Stale interval:\*\* *([0-9]+(?:\.[0-9]+)?) *((?i:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s|days?|d))\b`)
+	// wellFormedIDRe is the Entry ID form E9 accepts. A token of any other
+	// shape, a backticked ID say, is never used for ownership (PX60-28).
+	wellFormedIDRe = regexp.MustCompile(`^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$`)
+	// listItemRE matches a list item's marker and the space after it; its
+	// length is the item's content column.
+	listItemRE = regexp.MustCompile(`^ *(?:[-*+]|[0-9]{1,9}[.)]) +`)
 )
 
 // identityRules are the entry rules that make an entry's identity (its
@@ -309,9 +315,6 @@ func validateSnapshot(snap *LiveSnapshot) error {
 	if snap.CommentCount < 1 || snap.CommentCount != len(snap.Comments) {
 		return fmt.Errorf("incomplete snapshot: issue declares %d comments but snapshot contains %d", snap.CommentCount, len(snap.Comments))
 	}
-	if strings.TrimSpace(snap.CapturedAt) != "" && !validRFC3339(snap.CapturedAt) {
-		return fmt.Errorf("snapshot captured_at %q is not a valid RFC3339 time", snap.CapturedAt)
-	}
 	seen := map[int64]bool{}
 	for _, c := range snap.Comments {
 		switch {
@@ -364,6 +367,10 @@ type auditEvent struct {
 	// closeTargets holds the cited CLAIMs that a RELEASE or OUTCOME tried
 	// to close. A handover's next-holder CLAIM is never one of them.
 	closeTargets map[string]bool
+	// outgoing is set on a handed-off OUTCOME whose author holds, or closes
+	// with it, an open claim on the task: only then can it name a next
+	// holder (CG60-9, PX60-21).
+	outgoing bool
 }
 
 func (e *auditEvent) id() string    { return strings.TrimSpace(e.entry.Fields["Entry ID"]) }
@@ -405,12 +412,13 @@ func AuditSnapshot(snap *LiveSnapshot, opt AuditOptions) (*AuditReport, error) {
 	if err := validateSnapshot(snap); err != nil {
 		return nil, err
 	}
+	// A valid --as-of overrides a missing or malformed captured_at (PX60-23).
 	asOf := strings.TrimSpace(opt.AsOf)
 	if asOf == "" {
-		if strings.TrimSpace(snap.CapturedAt) == "" {
-			return nil, errors.New("snapshot has no valid captured_at; supply --as-of")
+		if !validRFC3339(snap.CapturedAt) {
+			return nil, fmt.Errorf("snapshot has no valid captured_at (%q); supply --as-of", snap.CapturedAt)
 		}
-		asOf = strings.TrimSpace(snap.CapturedAt)
+		asOf = snap.CapturedAt
 	}
 	asOfTime, err := time.Parse(time.RFC3339, asOf)
 	if err != nil {
@@ -505,8 +513,11 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 	raw := make([]ledger.Comment, 0, len(selected))
 	parsed := make(map[int64][]entry.Entry, len(selected))
 	for _, c := range selected {
-		raw = append(raw, ledger.Comment{ID: c.ID, Body: c.Body})
-		parsed[c.ID] = entry.Parse(normalizePostedComment(c.Body))
+		// A fenced block in a comment is quoted text: an entry inside it is
+		// not posted. Blanking its lines keeps every line number (PX60-19).
+		posted := blankFences(c.Body)
+		raw = append(raw, ledger.Comment{ID: c.ID, Body: posted})
+		parsed[c.ID] = entry.Parse(normalizePostedComment(posted))
 	}
 
 	boundaryBad := map[int64]bool{}
@@ -561,6 +572,10 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 			if boundaryBad[c.ID] {
 				// The comment is not exactly one entry; the boundary
 				// blocker reports it and its entries have no effect.
+				if e.Type == "CLAIM" || e.Type == "RELEASE" || e.Type == "OUTCOME" {
+					a.add("LIFECYCLE-SKIPPED", "advisory", e.TaskID, []string{id},
+						fmt.Sprintf("%s has no ownership effect in this audit because its comment is not exactly one entry", e.Type))
+				}
 				ev.entry.Fields = withSkipMarker(ev.entry.Fields)
 				continue
 			}
@@ -699,19 +714,23 @@ func (a *auditor) claim(ev *auditEvent, all map[string]*auditEvent, claimsByID m
 	}
 }
 
-// closure applies a RELEASE or OUTCOME. Only cited, earlier, open CLAIMs on
-// the same task are closure targets; a cross-task CLAIM and a later
-// next-holder CLAIM are not (CG60-5, PX60-10). Only the cited claims change
-// (PX60-5). In a handed-off OUTCOME by the outgoing holder (one with an
-// earlier open claim on the task), a cited same-task CLAIM by another holder
-// is the next holder's CLAIM, whenever it was posted, and is not a closure
-// target (maintainer decision 1 of 2026-11-22 on #20). A handed-off OUTCOME
-// by anyone else keeps the ordinary closure rules.
+// closure applies a RELEASE or OUTCOME. Only cited, earlier, still open
+// CLAIMs on the same task are closure targets; a closed, cross-task or later
+// CLAIM is not (CG60-5, CG60-9, PX60-10). Only the cited claims change
+// (PX60-5).
+//
+// A handed-off OUTCOME is by the outgoing holder when its author holds an
+// earlier open claim on the task, or closes one with it. Roles are assigned
+// before any state changes (PX60-22): the outgoing claim is the earliest
+// cited claim the author may close (its own, or the same product's on another
+// model), with any cited claim of that same holder; every other cited CLAIM
+// by another holder is the next holder's, whenever it was posted, and is not
+// closed (maintainer decision 1 of 2026-11-22 on #20). A handed-off OUTCOME
+// by anyone else keeps the ordinary rules and names no next holder.
 func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID map[string]*auditClaim, claims []*auditClaim) {
 	e := ev.entry
 	id, task, actor := ev.id(), e.TaskID, ev.actor()
-	handedOff := isHandover(e) && holdsOpenClaim(ev, claims)
-	var own, mismatch, wrong []*auditClaim
+	var eligible, wrong []*auditClaim
 	citesSkipped := false
 	for _, citedID := range splitCites(e.Fields["Cites"]) {
 		if isSkipped(all[citedID]) {
@@ -719,25 +738,30 @@ func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID
 			continue
 		}
 		cl := claimsByID[citedID]
-		if cl == nil || cl.event.entry.TaskID != task || !eventBefore(cl.event, ev) {
+		if cl == nil || cl.state != "open" || cl.event.entry.TaskID != task || !eventBefore(cl.event, ev) {
 			continue
 		}
-		if handedOff && !sameHolder(actor, cl.event.actor()) {
-			continue
-		}
-		switch target := cl.event.actor(); {
-		case sameHolder(actor, target):
-			own = append(own, cl)
-		case sameProduct(actor, target):
-			mismatch = append(mismatch, cl)
-		default:
+		if sameProduct(actor, cl.event.actor()) {
+			eligible = append(eligible, cl)
+		} else {
 			wrong = append(wrong, cl)
 		}
 	}
-	closers := append(append([]*auditClaim(nil), own...), mismatch...)
-	if isHandover(e) && len(closers) > 0 {
-		// The outgoing claim is closed; a cited claim by another product
-		// is the next holder's, not a non-holder closure target.
+	sort.SliceStable(eligible, func(i, j int) bool { return eventBefore(eligible[i].event, eligible[j].event) })
+	closers := eligible
+	if isHandover(e) && (len(eligible) > 0 || holdsOpenClaim(ev, claims)) {
+		ev.outgoing = true
+		if len(eligible) > 0 {
+			// The earliest claim the author may close is the outgoing one; a
+			// cited claim by a different holder is the next holder's.
+			outgoingActor := eligible[0].event.actor()
+			closers = nil
+			for _, cl := range eligible {
+				if sameHolder(outgoingActor, cl.event.actor()) {
+					closers = append(closers, cl)
+				}
+			}
+		}
 		wrong = nil
 	}
 	ev.closeTargets = map[string]bool{}
@@ -748,28 +772,22 @@ func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID
 		for _, cl := range wrong {
 			ev.closeTargets[cl.event.id()] = true
 		}
-	}
-
-	if len(closers) == 0 && len(wrong) > 0 {
 		// A different product cannot close another holder's claim.
-		rule := "NON-HOLDER-" + e.Type
 		for _, cl := range wrong {
 			tid, ta := cl.event.id(), cl.event.actor()
-			a.addActors(rule, "blocker", task, []string{id, tid}, actor, ta,
+			a.addActors("NON-HOLDER-"+e.Type, "blocker", task, []string{id, tid}, actor, ta,
 				fmt.Sprintf("%s by declared Actor %q cannot close claim %s held by declared Actor %q", e.Type, actor, tid, ta))
 		}
-		return
-	}
-	if len(closers) == 0 {
 		if e.Type == "RELEASE" {
-			if !citesSkipped {
+			if len(wrong) == 0 && !citesSkipped {
 				a.add("RELEASE-NO-HOLDER-CLAIM", "blocker", task, []string{id},
-					"a RELEASE must cite at least one earlier CLAIM on this task by its own holder; a STATUS, a cross-task CLAIM or a later CLAIM is not enough")
+					"a RELEASE must cite at least one earlier open CLAIM on this task by its own holder; a STATUS, a closed, cross-task or later CLAIM is not enough")
 			}
 			return
 		}
-		// An OUTCOME need not cite: by its holder, it closes the holder's
-		// open claims on this task (protocol 0.1, Cites optional).
+		// An OUTCOME that cites no eligible claim closes its holder's open
+		// claims on this task (protocol 0.1, Cites optional; decision 1 of
+		// 2026-11-22 on #20), even beside a blocked citation (CG60-8).
 		for _, cl := range claims {
 			if cl.state == "open" && cl.event.entry.TaskID == task && sameHolder(actor, cl.event.actor()) {
 				cl.state = "closed"
@@ -781,21 +799,15 @@ func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID
 	if e.Type == "RELEASE" {
 		newState = "released"
 	}
-	for _, cl := range own {
-		if cl.state == "open" {
-			cl.state = newState
-		}
-	}
-	// Decision of 2026-11-21: the same product on a different model closes
-	// the cited claim, with an advisory.
-	for _, cl := range mismatch {
-		if cl.state != "open" {
-			continue
-		}
+	for _, cl := range closers {
 		cl.state = newState
-		tid, ta := cl.event.id(), cl.event.actor()
-		a.addActors("HOLDER-MODEL-MISMATCH", "advisory", task, []string{id, tid}, actor, ta,
-			fmt.Sprintf("%s by declared Actor %q closes claim %s, which the same product declared on a different model, %q", e.Type, actor, tid, ta))
+		// Decision of 2026-11-21: the same product on a different model
+		// closes the cited claim, with an advisory.
+		if !sameHolder(actor, cl.event.actor()) {
+			tid, ta := cl.event.id(), cl.event.actor()
+			a.addActors("HOLDER-MODEL-MISMATCH", "advisory", task, []string{id, tid}, actor, ta,
+				fmt.Sprintf("%s by declared Actor %q closes claim %s, which the same product declared on a different model, %q", e.Type, actor, tid, ta))
+		}
 	}
 }
 
@@ -823,6 +835,11 @@ func (a *auditor) handovers(events []*auditEvent, all map[string]*auditEvent, op
 	for _, ev := range events {
 		e := ev.entry
 		if !isHandover(e) {
+			continue
+		}
+		if !ev.outgoing {
+			a.add("HANDOVER-MISSING-CLAIM", "blocker", e.TaskID, []string{ev.id()},
+				"Result is handed off, but its author holds no open claim on this task and closes none with it, so it cannot hand the task over")
 			continue
 		}
 		found := false
@@ -947,7 +964,8 @@ func normalizePostedComment(body string) string {
 
 // selectedStaleInterval returns the stale interval and where it came from:
 // --stale-interval, the opening post's Stale interval field, or protocol
-// 0.1's 24 hours. Lines inside fenced blocks are examples, not declarations.
+// 0.1's 24 hours. Lines inside fenced blocks are examples, not declarations,
+// and so is a field nested inside another list item (PX60-25).
 func selectedStaleInterval(issueBody, override string) (time.Duration, string, error) {
 	if strings.TrimSpace(override) != "" {
 		d, err := parseInterval(override)
@@ -960,6 +978,9 @@ func selectedStaleInterval(issueBody, override string) (time.Duration, string, e
 	found := false
 	var fenceChar byte
 	fenceLen := 0
+	// open holds the content columns of the list items the current line may
+	// sit inside; a list item inside one of them is nested.
+	var open []int
 	for _, line := range strings.Split(strings.ReplaceAll(issueBody, "\r\n", "\n"), "\n") {
 		if ch, n, info, ok := fenceMarker(line); ok {
 			switch {
@@ -970,7 +991,21 @@ func selectedStaleInterval(issueBody, override string) (time.Duration, string, e
 			}
 			continue
 		}
-		if fenceLen > 0 || !staleFieldLineRE.MatchString(line) {
+		if fenceLen > 0 {
+			continue
+		}
+		nested := false
+		if strings.TrimSpace(line) != "" {
+			indent := len(line) - len(strings.TrimLeft(line, " "))
+			for len(open) > 0 && open[len(open)-1] > indent {
+				open = open[:len(open)-1]
+			}
+			if m := listItemRE.FindString(line); m != "" {
+				nested = len(open) > 0
+				open = append(open, len(m))
+			}
+		}
+		if nested || !staleFieldLineRE.MatchString(line) {
 			continue
 		}
 		m := staleFieldRE.FindStringSubmatch(line)
@@ -1059,7 +1094,9 @@ func durationLabel(d time.Duration) string {
 func splitCites(value string) []string {
 	var out []string
 	for _, t := range strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ';' }) {
-		if t = strings.Trim(strings.TrimSpace(t), "`"); t != "" {
+		// E9 reports a malformed token; it has no ownership effect and is
+		// never taken for an external ID (PX60-28).
+		if t = strings.TrimSpace(t); wellFormedIDRe.MatchString(t) {
 			out = append(out, t)
 		}
 	}
@@ -1094,9 +1131,33 @@ func contains(values []string, v string) bool {
 	return false
 }
 
+// validRFC3339 accepts only an exact RFC3339 time: surrounding spaces are an
+// error, not trimmed, so a time is parsed one way everywhere (PX60-20).
 func validRFC3339(value string) bool {
-	_, err := time.Parse(time.RFC3339, strings.TrimSpace(value))
-	return err == nil
+	_, err := time.Parse(time.RFC3339, value)
+	return err == nil && value == strings.TrimSpace(value)
+}
+
+// blankFences replaces every line of a fenced block, its fences included,
+// with an empty line. A fence the comment leaves open runs to its end, as
+// GitHub renders it.
+func blankFences(body string) string {
+	lines := strings.Split(body, "\n")
+	var ch byte
+	n := 0
+	for i, line := range lines {
+		c, k, info, ok := fenceMarker(strings.TrimRight(line, "\r"))
+		switch {
+		case n == 0 && ok:
+			ch, n = c, k
+		case n > 0 && ok && c == ch && k >= n && strings.TrimSpace(info) == "":
+			n = 0
+		case n == 0:
+			continue
+		}
+		lines[i] = ""
+	}
+	return strings.Join(lines, "\n")
 }
 
 func valueOrDash(value string) string {

@@ -517,7 +517,10 @@ func buildReviewFakeGH(t *testing.T) (string, string) {
 	src := `package main
 import("fmt";"os";"strings")
 func main(){args:=strings.Join(os.Args[1:]," "); if os.Getenv("FAKE_GH_FAIL")=="1" {fmt.Fprintln(os.Stderr,os.Getenv("FAKE_GH_STDERR"));os.Exit(1)}
-f:=os.Getenv("FAKE_GH_ISSUE");if strings.Contains(args,"/comments?"){f=os.Getenv("FAKE_GH_PAGES")};b,e:=os.ReadFile(f);if e!=nil{fmt.Fprintln(os.Stderr,e);os.Exit(2)};_,_=os.Stdout.Write(b)}
+comments:=strings.Contains(args,"/comments?")
+if comments&&!strings.HasPrefix(args,"api --paginate "){fmt.Fprintln(os.Stderr,"unexpected gh arguments: "+args);os.Exit(2)}
+if comments&&os.Getenv("FAKE_GH_COMMENTS_STDERR")!=""{fmt.Fprintln(os.Stderr,os.Getenv("FAKE_GH_COMMENTS_STDERR"));os.Exit(1)}
+f:=os.Getenv("FAKE_GH_ISSUE");if comments{f=os.Getenv("FAKE_GH_PAGES")};b,e:=os.ReadFile(f);if e!=nil{fmt.Fprintln(os.Stderr,e);os.Exit(2)};_,_=os.Stdout.Write(b)}
 `
 	source := filepath.Join(dir, "main.go")
 	if err := os.WriteFile(source, []byte(src), 0600); err != nil {

@@ -251,10 +251,14 @@ missing opening post or a comment count that does not match.
 
 The audit is offline. It refuses an incomplete snapshot: a missing
 `issue_body`, a count mismatch, a repeated comment ID, an empty body, an
-invalid timestamp, or an `html_url` that is not exactly that comment's
+invalid timestamp (including one with spaces around it, which is refused
+rather than trimmed), or an `html_url` that is not exactly that comment's
 GitHub link. Each comment is parsed on its own, with the existing comment
 boundary and E1–E9 checks; a comment that is not exactly one entry is a
-`COMMENT-BOUNDARY` blocker, not a parse error. Source URI (`html_url`) and
+`COMMENT-BOUNDARY` blocker, not a parse error. A fenced block in a comment is
+quoted text: an entry inside it, closed or left open, is not posted, so it owns
+nothing, counts toward no boundary or duplicate ID, and cannot satisfy a
+citation. Source URI (`html_url`) and
 Time (`created_at`) are typed values, never text added to the comment body,
 so a `Time` line in a body or a URL cannot move a comment. Export is manual
 only and is not part of `cya-check all`. Pull-request CI runs the offline
@@ -262,14 +266,17 @@ audit only against synthetic snapshots in `testdata/lifecycle-audit/`; it
 never exports or audits a live ledger.
 
 The audit uses the opening post's `Stale interval` field when present: a
-top-level list item `- **Stale interval:** <number> <unit>`, where any
-sentence after the value is ignored (ledger #1's line is `24 hours.` followed
-by an explanation). A line inside a fenced block, or a prose mention, is not
-the declaration; two declarations, or one with no readable value, are refused.
+top-level list item `- **Stale interval:** <number> <unit>`, where the unit's
+letter case does not matter and any sentence after the value is ignored
+(ledger #1's line is `24 hours.` followed by an explanation). A line inside a
+fenced block, a field nested inside another list item (an example list, say),
+or a prose mention, is not the declaration; two top-level declarations, or one
+with no readable value, are refused.
 Otherwise the audit uses protocol 0.1's 24-hour default. The
 `--stale-interval` flag overrides either value. The report identifies the
-selected source. `--as-of` overrides the snapshot's `captured_at`; without a
-valid `captured_at`, an explicit `--as-of` is required. `--as-of` applies to
+selected source. A valid `--as-of` overrides the snapshot's `captured_at`,
+even a missing or malformed one; without a valid `captured_at`, an explicit
+`--as-of` is required. `--as-of` applies to
 every rule: a comment created after it is not read at all, so it neither
 closes, blocks nor validates anything. A stale claim is still open.
 
@@ -287,16 +294,19 @@ is used twice, or whose comment is not exactly one entry, is reported by that
 rule and takes no part in ownership; a `LIFECYCLE-SKIPPED` advisory says so
 for a CLAIM, RELEASE or OUTCOME. References to such an entry add no further
 lifecycle finding. Other entry failures (E6, E7, E9) do not stop an entry's
-ownership effect.
+ownership effect. A Cites or Supersedes token that is not a well-formed Entry
+ID (one in backticks, say) is reported by E9 and has no ownership effect; it is
+never taken for an external reference, and a valid ID beside it still counts.
 
-A RELEASE or OUTCOME closes only the earlier, same-task CLAIMs it cites. A
-CLAIM on another task, and the next holder's CLAIM named by a handover, are
-not closure targets. A cited CLAIM by the same holder closes. Under the
+A RELEASE or OUTCOME closes only the earlier, same-task CLAIMs it cites that
+are still open. A closed CLAIM, a CLAIM on another task, and the next holder's
+CLAIM named by a handover, are not closure targets. A cited CLAIM by the same holder closes. Under the
 maintainer's decision of 2026-11-21, a cited CLAIM held by the same product
 on a different model also closes, with a `HOLDER-MODEL-MISMATCH` advisory;
 a different product does not close it and is a blocker. An OUTCOME by the
 holder that cites no eligible claim closes the holder's open claims on its
-task, as protocol 0.1's optional Cites allows; a RELEASE must cite one.
+task, as protocol 0.1's optional Cites allows, even when it also cites another
+product's claim, which stays a blocker; a RELEASE must cite one.
 
 A handed-off OUTCOME passes when the next holder's CLAIM it names is in the
 snapshot, on the same task and by another holder, whether that CLAIM was
@@ -305,8 +315,14 @@ posted before or after the OUTCOME (maintainer decision of 2026-11-22 on
 are briefly open together are not a same-task conflict. A cited CLAIM by
 another holder counts as the next holder's only when the OUTCOME comes from
 the outgoing holder: its author holds an earlier open claim on the task, or
-the OUTCOME closes one of the claims it cites. A handed-off OUTCOME by anyone
-else follows the ordinary closure rules above.
+the OUTCOME closes one of the claims it cites. Roles are assigned before any
+claim changes: the outgoing claim is the earliest cited claim the author may
+close (its own, or the same product's on another model), with any cited claim
+of that same holder; every other cited CLAIM by another holder is the next
+holder's and stays open. A handed-off OUTCOME by anyone else, one whose author
+holds no open claim and closes none, names no next holder: it is a
+`HANDOVER-MISSING-CLAIM` blocker, and its citations follow the ordinary closure
+rules above.
 
 The audit uses its own posting-order engine rather than the reference
 `lifecycle` command's state computation. Under the same decision, a test
@@ -324,7 +340,7 @@ stale at the new CLAIM's posting time; a RELEASE that does not cite an earlier
 same-task CLAIM by its own holder (a STATUS is not enough); a different-product
 RELEASE or OUTCOME whose cited same-task CLAIMs are all another product's;
 and a handed-off OUTCOME that does not cite a CLAIM in the snapshot by the
-next holder on the same task.
+next holder on the same task, or whose author is not the outgoing holder.
 
 **Advisories** do not change the exit code. They include fresh and stale open
 claims (a stale claim is not automatically closed); a same-holder revised
