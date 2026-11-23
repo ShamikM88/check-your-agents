@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Levels are the PRD's four tool-support level names, verbatim.
@@ -126,9 +127,13 @@ func Check(data []byte, root string) []string {
 		if r.Version != nil && strings.TrimSpace(*r.Version) == "" {
 			at("version is present but empty; leave it out when the product shows none")
 		}
-		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(r.Product)), "claude") &&
-			!strings.HasPrefix(r.Independence, lowerPrefix) {
-			at("a Claude run must be labelled lower independence, got %q", r.Independence)
+		if r.Model != "" && !strings.HasPrefix(r.Independence, lowerPrefix) {
+			switch {
+			case modelNotShown(r.Model):
+				at("%s, got %q for model %q", modelNotShownProblem, r.Independence, r.Model)
+			case claudeFamily(r.Model):
+				at("%s, got %q for model %q", claudeModelProblem, r.Independence, r.Model)
+			}
 		}
 		if len(r.LevelsTested) == 0 {
 			at("no level tested")
@@ -367,3 +372,99 @@ func unwrapFences(text string) string {
 // entryHeadingRe is an entry heading in the template's form, the mark of a
 // fence that presents entries.
 var entryHeadingRe = regexp.MustCompile(`^### (CLAIM|RELEASE|STATUS|OUTCOME|CHECK|CORRECTION|DECISION) · .+ · .+$`)
+
+// claudeFamily reports whether a model name is in the Claude family, through
+// any product (#61). It folds case and full-width letters, then counts
+// "claude", "anthropic" or "mythos" anywhere, so glued spellings such as
+// ClaudeOpus count. A line name (Opus, Sonnet, Haiku, Fable) counts as a word
+// anywhere in the name, with or without a version, except as opus-mt or with
+// a size suffix such as 7B. The maintainer chose to err on the safe side
+// (2026-11-23): a name like "Opus Clip" counts too, and a run can always be
+// labelled lower independence by hand. Accented and look-alike letters are not
+// folded, a known limit as in #51.
+func claudeFamily(model string) bool {
+	s := foldModel(model)
+	for _, w := range []string{"claude", "anthropic", "mythos"} {
+		if strings.Contains(s, w) {
+			return true
+		}
+	}
+	for _, m := range claudeLineWord.FindAllStringSubmatchIndex(s, -1) {
+		line, rest := s[m[2]:m[3]], s[m[3]:]
+		// opus-mt is a translation model family (PX62-16: Opus only), and a
+		// number glued to B or M is a parameter size such as 7B (PX62-17).
+		if line == "opus" && opusMT.MatchString(rest) || sizeSuffix.MatchString(rest) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// claudeLineWord finds a line name as a whole word in a folded model name.
+var claudeLineWord = regexp.MustCompile(`(?:^|[^a-z])(opus|sonnet|haiku|fable)(?:[^a-z]|$)`)
+
+// opusMT matches what follows "opus" in an opus-mt name, as in opus-mt-en-de
+// or opus-2-mt-en-de.
+var opusMT = regexp.MustCompile(`^[ _-]*(?:[0-9]+[ _.-]*)*mt(?:[^a-z]|$)`)
+
+// sizeSuffix matches what follows a line name when it is only a size: a
+// version glued to B or M, after spaces, underscores, dots, dashes or an
+// opening bracket, with nothing after it but closing brackets: "7b", "-7b",
+// "v4.5b", ".4.5b", "(7b)" (PX62-21). Any other character before the number,
+// such as a zero-width space (CG62-18), or any text after the size (PX62-23),
+// is not a suffix, so the line name counts. "4.5 (b)" is not a size.
+var sizeSuffix = regexp.MustCompile(`^[ _.\p{Pd}(\[]*v?[0-9]+(?:\.[0-9]+)*[bm][)\]]*$`)
+
+// foldModel lower-cases a model name and maps full-width forms to ASCII.
+func foldModel(model string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 0xFF01 && r <= 0xFF5E {
+			r -= 0xFEE0
+		} else if r == 0x3000 {
+			r = ' '
+		}
+		return unicode.ToLower(r)
+	}, strings.TrimSpace(model))
+}
+
+// modelNotShown reports whether a model field holds a placeholder for a model
+// the product did not show (#61, PX62-2, PX62-11). Dashes, punctuation and
+// extra spaces are ignored, so "(not shown)", "N/A" and an em dash count.
+func modelNotShown(model string) bool {
+	// Combining marks and format characters are dropped first, so an emoji's
+	// variation selector, an accent or a zero-width space hides no
+	// placeholder (PX62-22).
+	f := strings.Map(func(r rune) rune {
+		if unicode.IsMark(r) || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, foldModel(model))
+	if notApplicable.MatchString(f) {
+		return true
+	}
+	// Every run of punctuation, dashes or spaces is one word break, so
+	// "not.shown" and "Model:not shown" read as words (PX62-18).
+	s := strings.Join(strings.FieldsFunc(f, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}), " ")
+	switch s {
+	case "", "na", "none", "null", "unknown", "unspecified", "hidden", "not stated", "not given", "not available",
+		"model unknown", "not shown", "model not shown":
+		return true
+	}
+	return strings.HasPrefix(s, "not shown ") || strings.HasPrefix(s, "model not shown ")
+}
+
+// notApplicable matches N/A written with any punctuation or spacing: "n/a",
+// "n.a.", "N / A". A letter or digit between or around them is not
+// punctuation, so "NαA" is a shown name (PX62-20).
+var notApplicable = regexp.MustCompile(`^[^\p{L}\p{N}]*n[^\p{L}\p{N}]*a[^\p{L}\p{N}]*$`)
+
+// The two independence problems the results check reports for a run's model
+// (#61). Tests match these, not the wording around them.
+const (
+	claudeModelProblem   = "a run on a Claude-family model must be labelled lower independence, because Claude Code builds this repository"
+	modelNotShownProblem = "a run whose model is not shown must be labelled lower independence"
+)

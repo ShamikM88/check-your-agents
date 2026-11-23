@@ -716,8 +716,32 @@ For each run, it fails on:
 - a `date` that is not a valid YYYY-MM-DD date;
 - a `version` that is present but empty. The field is optional, because many
   chat products show no version; it must never be made up;
-- a Claude product whose `independence` is not `lower independence: <reason>`,
-  because Claude Code builds this repository;
+- a run whose `independence` is not `lower independence: <reason>` although its model is
+  in the Claude family, through any product, because Claude Code builds this repository
+  (#61). The product does not count, only the model. A model is in the family when, with
+  case and full-width letters folded, its name contains `claude`, `anthropic` or
+  `mythos`, or holds Opus, Sonnet, Haiku or Fable as a word anywhere, with or without a
+  version (`Opus`, `Perplexity Sonnet 5.5`, `opus-4`). The exceptions are `opus-mt`
+  (Opus only: `Haiku MT` still counts) and a size suffix: a size glued to its
+  number, after a space, underscore, dot, dash or opening bracket, with nothing after it
+  but closing brackets (`Haiku-7B`, `Haiku v4.5B`, `Sonnet.4.5B`, `Sonnet (7B)`). Any other
+  character before the number, or any text after the size, leaves the name counted
+  (`Sonnet 4.5 (B)`, `Sonnet 7B words`, `Haiku-7B-Instruct`). The check errs on the safe side, as the maintainer decided on
+  2026-11-23. Known over-matches, such as `Opus Clip`, `Claudette` or `mythosynth`, are
+  counted as Claude, and accented and look-alike letters are not folded (a limit as in
+  #51). A letter outside a to z next to a line name counts as a word break, so
+  `Sonneté` is also counted as Claude;
+- a run whose `independence` is not `lower independence: <reason>` although its model is
+  not shown, as the independence rule in `AGENTS.md` says. Every run of dashes,
+  punctuation and spaces counts as one word break, and a model is not shown when it is
+  empty or reads `not shown` or `model not shown` (or starts with either as whole words),
+  `unknown`, `model unknown`, `na`, `none`, `null`, `unspecified`, `hidden`, `not stated`,
+  `not given` or `not available`. Combining marks and format characters, such as an accent, an emoji's
+  variation selector or a zero-width space, are dropped first. N/A counts with any
+  punctuation or spacing, but not with a letter or digit between, so `NαA` is a shown
+  name and `⚠️ N/A` is not. So
+  `(not shown)`, `Model:not shown`, `N / A` and a dash all count, and
+  `Model not Shownet 2` does not;
 - a level other than the PRD's four, written exactly as the PRD writes them:
   Protocol compatible, Skill compatible, Repository integrated, Ledger
   integrated;
@@ -1002,7 +1026,7 @@ forms below; anything else is not promised.
 `main`. The main job runs `go vet ./...`, `go test ./...` and
 `go run ./cmd/cya-check all` on `ubuntu-latest` and `windows-latest`, reading
 `secrets.CYA_DENYLIST` if present. The cross-check job is described under
-Check 4. A `secrets` job checks out the full history, runs gitleaks 8.30.1 over it (pinned by version and by the published checksum of its archive), then runs `cya-check scan --history` with `secrets.CYA_DENYLIST`, even when gitleaks has failed, so both sets of findings show. The workflow can also be started by hand (`workflow_dispatch`). `.gitleaks.toml` keeps the default rules and excludes only `testdata/scan/`, whose fixtures hold deliberately fake tokens for the `scan` check's own tests. All actions are pinned to full commit SHAs.
+Check 4. A `secrets` job checks out the full history, runs gitleaks 8.30.1 over it (pinned by version and by the published checksum of its archive), then runs `cya-check scan --history` with `secrets.CYA_DENYLIST`, even when gitleaks has failed, so both sets of findings show. The workflow can also be started by hand (`workflow_dispatch`). `.gitleaks.toml` keeps the default rules and excludes only `testdata/scan/`, whose fixtures hold deliberately fake tokens for the `scan` check's own tests. `.gitleaksignore` lists one finding by its fingerprint: a test line in commit `10f42b8` (PR #62) that holds only synthetic model names, which the generic-api-key rule misreads as a key. A fingerprint names one commit, file, rule and line, so it exempts nothing else. All actions are pinned to full commit SHAs.
 
 ## Fixtures
 

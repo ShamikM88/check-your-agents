@@ -54,7 +54,7 @@
       "test": "cold run",
       "date": "2026-11-20",
       "product": "Claude",
-      "model": "example-model-1",
+      "model": "claude-example-model-1",
       "independence": "independent",
       "levels_tested": [
         "Protocol compatible"

@@ -1,0 +1,7 @@
+# Findings gitleaks reports that are not credentials, one fingerprint each
+# (commit:file:rule:line). See .gitleaks.toml and docs/checks.md, Check 4.
+#
+# Test commit 10f42b8 (PR #62): the generic-api-key rule reads a quoted model
+# name after the word "tokens" in a test case list as a key assignment. The
+# line holds only synthetic model names; e91ac7b rewords it.
+10f42b8d3f54f16fadf92c9533bd46bbd7a6dc5c:internal/results/family_test.go:generic-api-key:92
