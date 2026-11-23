@@ -86,6 +86,10 @@ func TestClaudeFamily(t *testing.T) {
 		// Round 3 (PX62-16, PX62-17): MT is an exception for Opus only, and a
 		// size suffix must be glued to its number.
 		"Perplexity Sonnet 5.5 MT", "Haiku MT", "Haiku 4.5 MT", "Sonnet 4.5 (B)",
+		// Round 5 (CG62-18, PX62-23): a size counts only as a true suffix, after
+		// a space, underscore, dot, dash or opening bracket; anything else
+		// before it, or any text after it, leaves the line name counted.
+		"Sonnet\u200b7B", "Sonnet (7B tokens processed)", "Sonnet 7B tokens", "Haiku-7B-Instruct", "Sonnet:7B",
 	} {
 		if !claudeFamily(s) {
 			t.Errorf("claudeFamily(%q) = false, want true", s)
@@ -111,14 +115,18 @@ func TestModelNotShown(t *testing.T) {
 		"-", "--", "—", "–", "?", "unknown", "none", "null", "unspecified", "hidden", "not stated",
 		"model not shown", "not shown by the product",
 		"not.shown", "Model:not shown", "N / A", "model unknown",
+		// Round 5 (PX62-22): combining marks and format characters are dropped
+		// first, so a variation selector or an accent hides no placeholder.
+		"\u26a0\ufe0f N/A", "Not \u2716\ufe0f shown", "\u26a0\ufe0f", "not\u0301 shown", "not shown\u0301", "N\u0301A",
+		"not\u200b shown",
 	} {
 		if !modelNotShown(s) {
 			t.Errorf("modelNotShown(%q) = false, want true", s)
 		}
 	}
 	for _, s := range []string{"GPT-6", "GLM-5.3", "claude-sonnet-5-5", "example-model-3", "Nano", "Model not Shownet 2", "Nana 2",
-		// Round 4 (PX62-20): a letter or a combining mark is not punctuation.
-		"NαA", "N\u0301A", "not\u0301 shown"} {
+		// Round 4 (PX62-20): a letter is not punctuation.
+		"NαA"} {
 		if modelNotShown(s) {
 			t.Errorf("modelNotShown(%q) = true, want false", s)
 		}
