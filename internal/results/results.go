@@ -374,12 +374,14 @@ func unwrapFences(text string) string {
 var entryHeadingRe = regexp.MustCompile(`^### (CLAIM|RELEASE|STATUS|OUTCOME|CHECK|CORRECTION|DECISION) · .+ · .+$`)
 
 // claudeFamily reports whether a model name is in the Claude family, through
-// any product (#61). It folds case and full-width letters, then matches
+// any product (#61). It folds case and full-width letters, then counts
 // "claude", "anthropic" or "mythos" anywhere, so glued spellings such as
-// ClaudeOpus count. The bare line names Opus, Sonnet, Haiku and Fable count
-// only as the first word followed by a version, as in "Opus 4.1" or
-// "sonnet-4-6", so "Haiku-7B" or "Helsinki-NLP/opus-mt" do not. Accented
-// and look-alike letters are not folded (a known limit, as in #51).
+// ClaudeOpus count. A line name (Opus, Sonnet, Haiku, Fable) counts as a word
+// anywhere in the name, with or without a version, except as opus-mt or with
+// a size suffix such as 7B. The maintainer chose to err on the safe side
+// (2026-11-23): a name like "Opus Clip" counts too, and a run can always be
+// labelled lower independence by hand. Accented and look-alike letters are not
+// folded, a known limit as in #51.
 func claudeFamily(model string) bool {
 	s := foldModel(model)
 	for _, w := range []string{"claude", "anthropic", "mythos"} {
@@ -387,29 +389,72 @@ func claudeFamily(model string) bool {
 			return true
 		}
 	}
-	return claudeLine.MatchString(s)
+	toks := modelTokens.FindAllString(s, -1)
+	for i, t := range toks {
+		switch t {
+		case "opus", "sonnet", "haiku", "fable":
+		default:
+			continue
+		}
+		if !nonClaudeAfter(toks[i+1:]) {
+			return true
+		}
+	}
+	return false
 }
 
-var claudeLine = regexp.MustCompile(`^(opus|sonnet|haiku|fable)[ _-]*[0-9]+([.-][0-9]+)*([^a-z0-9]|$)`)
+// modelTokens splits a folded name into runs of letters and runs of digits,
+// so "opus4.1" gives opus, 4, 1 and "7b" gives 7, b.
+var modelTokens = regexp.MustCompile(`[a-z]+|[0-9]+`)
+
+// nonClaudeAfter reports whether the tokens after a line name mark a
+// non-Claude model: opus-mt, or a version followed by a size such as 7B.
+func nonClaudeAfter(rest []string) bool {
+	for i, t := range rest {
+		if t == "mt" {
+			return true
+		}
+		if t[0] >= '0' && t[0] <= '9' {
+			continue
+		}
+		return i > 0 && (t == "b" || t == "m")
+	}
+	return false
+}
 
 // foldModel lower-cases a model name and maps full-width forms to ASCII.
 func foldModel(model string) string {
 	return strings.Map(func(r rune) rune {
 		if r >= 0xFF01 && r <= 0xFF5E {
 			r -= 0xFEE0
+		} else if r == 0x3000 {
+			r = ' '
 		}
 		return unicode.ToLower(r)
 	}, strings.TrimSpace(model))
 }
 
 // modelNotShown reports whether a model field holds a placeholder for a model
-// the product did not show (#61, PX62-2).
+// the product did not show (#61, PX62-2, PX62-11). Dashes, punctuation and
+// extra spaces are ignored, so "(not shown)", "N/A" and an em dash count.
 func modelNotShown(model string) bool {
-	switch foldModel(model) {
-	case "not shown", "unknown", "n/a", "-", "none", "?":
+	var b strings.Builder
+	for _, r := range foldModel(model) {
+		switch {
+		case unicode.Is(unicode.Pd, r) || r == '_' || unicode.IsSpace(r):
+			b.WriteRune(' ')
+		case unicode.IsPunct(r) || unicode.IsSymbol(r):
+		default:
+			b.WriteRune(r)
+		}
+	}
+	s := strings.Join(strings.Fields(b.String()), " ")
+	switch s {
+	case "", "na", "none", "null", "unknown", "unspecified", "hidden", "not stated", "not given", "not available",
+		"model unknown":
 		return true
 	}
-	return false
+	return s == "not shown" || strings.HasPrefix(s, "not shown ") || strings.HasPrefix(s, "model not shown")
 }
 
 // The two independence problems the results check reports for a run's model

@@ -555,12 +555,18 @@ For each run, it fails on:
   in the Claude family, through any product, because Claude Code builds this repository
   (#61). The product does not count, only the model. A model is in the family when, with
   case and full-width letters folded, its name contains `claude`, `anthropic` or
-  `mythos`, or starts with Opus, Sonnet, Haiku or Fable followed by a version (`Opus 4.1`,
-  `sonnet-4-6`). So `Haiku-7B` and `Helsinki-NLP/opus-mt-en-de` are not. Accented and
-  look-alike letters are not folded, a known limit as in #51;
+  `mythos`, or holds Opus, Sonnet, Haiku or Fable as a word anywhere, with or without a
+  version (`Opus`, `Perplexity Sonnet 5.5`, `opus-4`). The exceptions are `opus-mt` and a
+  size suffix (`Haiku-7B`). The check errs on the safe side, as the maintainer decided on
+  2026-11-23. Known over-matches, such as `Opus Clip`, `Claudette` or `mythosynth`, are
+  counted as Claude, and accented and look-alike letters are not folded (a limit as in
+  #51);
 - a run whose `independence` is not `lower independence: <reason>` although its model is
-  not shown (`not shown`, `unknown`, `n/a`, `-`, `none` or `?`), as the independence rule in
-  `AGENTS.md` says;
+  not shown, as the independence rule in `AGENTS.md` says. After dashes, punctuation and
+  extra spaces are ignored, a model is not shown when it is empty or reads `not shown`
+  (or starts with it), `model not shown`, `unknown`, `na`, `none`, `null`, `unspecified`,
+  `hidden`, `not stated`, `not given` or `not available`. So `(not shown)`, `N/A` and a
+  dash all count;
 - a level other than the PRD's four, written exactly as the PRD writes them:
   Protocol compatible, Skill compatible, Repository integrated, Ledger
   integrated;
