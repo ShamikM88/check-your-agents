@@ -561,7 +561,7 @@ For each run, it fails on:
   number, after a space, underscore, dot, dash or opening bracket, with nothing after it
   but closing brackets (`Haiku-7B`, `Haiku v4.5B`, `Sonnet.4.5B`, `Sonnet (7B)`). Any other
   character before the number, or any text after the size, leaves the name counted
-  (`Sonnet 4.5 (B)`, `Sonnet 7B tokens`, `Haiku-7B-Instruct`). The check errs on the safe side, as the maintainer decided on
+  (`Sonnet 4.5 (B)`, `Sonnet 7B words`, `Haiku-7B-Instruct`). The check errs on the safe side, as the maintainer decided on
   2026-11-23. Known over-matches, such as `Opus Clip`, `Claudette` or `mythosynth`, are
   counted as Claude, and accented and look-alike letters are not folded (a limit as in
   #51). A letter outside a to z next to a line name counts as a word break, so

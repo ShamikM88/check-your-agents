@@ -89,7 +89,7 @@ func TestClaudeFamily(t *testing.T) {
 		// Round 5 (CG62-18, PX62-23): a size counts only as a true suffix, after
 		// a space, underscore, dot, dash or opening bracket; anything else
 		// before it, or any text after it, leaves the line name counted.
-		"Sonnet\u200b7B", "Sonnet (7B tokens processed)", "Sonnet 7B tokens", "Haiku-7B-Instruct", "Sonnet:7B",
+		"Sonnet\u200b7B", "Sonnet (7B words processed)", "Sonnet 7B words", "Haiku-7B-Instruct", "Sonnet:7B",
 	} {
 		if !claudeFamily(s) {
 			t.Errorf("claudeFamily(%q) = false, want true", s)
