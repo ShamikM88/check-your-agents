@@ -271,14 +271,27 @@ func TestReviewActorFieldWithParenthesisedNoteIsTheSameProduct(t *testing.T) {
 
 func TestReviewPX7CL5HolderComparisonsArePairwiseNotGrouped(t *testing.T) {
 	s := reviewStatus("AA-20261120T070000Z", "2026-11-20T07:00:00Z", "example/app#99", "ChatGPT", "GPT-6.2", 100)
-	a := reviewClaim("BB-20261120T080000Z", "2026-11-20T08:00:00Z", "example/app#20", "ChatGPT", "GPT-6.2 Sol", "", 101)
-	b := reviewClaim("CC-20261120T090000Z", "2026-11-20T09:00:00Z", "example/app#20", "ChatGPT", "GPT-6.2 Pro", "", 102)
-	for _, snap := range []*LiveSnapshot{reviewSnapshot(s, a, b), reviewSnapshot(a, b)} {
-		r := reviewRun(t, snap, AuditOptions{})
-		if !reviewHas(r, "SAME-TASK-CONFLICT", "CC-20261120T090000Z") {
-			t.Fatalf("variant models must be compared pairwise, not transitively merged:\n%s", r.Text())
+	// PX60-26: any two open claims conflict, even for one holder. A fresh
+	// Supersedes distinguishes a different holder from a same-holder revision.
+	a := reviewClaim(round2FirstID, round2FirstAt, round2Task, "ChatGPT", "GPT-6.2 Sol", "", 101)
+	t.Run("distinct variants with and without a bridging model", func(t *testing.T) {
+		b := reviewClaim(round2OutID, round2OutAt, round2Task, "ChatGPT", "GPT-6.2 Pro", round2FirstID, 102)
+		for _, snap := range []*LiveSnapshot{reviewSnapshot(s, a, b), reviewSnapshot(a, b)} {
+			r := reviewRun(t, snap, AuditOptions{})
+			if !reviewHas(r, "TAKEOVER-FRESH", round2FirstID) || reviewHas(r, "SAME-HOLDER-REVISED-CLAIM", round2FirstID) ||
+				len(r.ClosedClaims) != 0 {
+				t.Fatalf("variant models must be compared pairwise, not transitively merged:\n%s", r.Text())
+			}
 		}
-	}
+	})
+	t.Run("equivalent model control", func(t *testing.T) {
+		b := reviewClaim(round2OutID, round2OutAt, round2Task, "ChatGPT", "GPT-6.2", round2FirstID, 102)
+		r := reviewRun(t, reviewSnapshot(s, a, b), AuditOptions{})
+		if r.Blockers != 0 || !reviewHas(r, "SAME-HOLDER-REVISED-CLAIM", round2FirstID) ||
+			len(r.ClosedClaims) != 1 || r.ClosedClaims[0] != round2FirstID {
+			t.Fatalf("an equivalent model must be a same-holder revision:\n%s", r.Text())
+		}
+	})
 }
 
 func TestReviewPX8RejectedTakeoverHasNoStateSideEffect(t *testing.T) {
