@@ -861,7 +861,7 @@ forms below; anything else is not promised.
 `main`. The main job runs `go vet ./...`, `go test ./...` and
 `go run ./cmd/cya-check all` on `ubuntu-latest` and `windows-latest`, reading
 `secrets.CYA_DENYLIST` if present. The cross-check job is described under
-Check 4. A `secrets` job checks out the full history, runs gitleaks 8.30.1 over it (pinned by version and by the published checksum of its archive), then runs `cya-check scan --history` with `secrets.CYA_DENYLIST`, even when gitleaks has failed, so both sets of findings show. The workflow can also be started by hand (`workflow_dispatch`). `.gitleaks.toml` keeps the default rules and excludes only `testdata/scan/`, whose fixtures hold deliberately fake tokens for the `scan` check's own tests. All actions are pinned to full commit SHAs.
+Check 4. A `secrets` job checks out the full history, runs gitleaks 8.30.1 over it (pinned by version and by the published checksum of its archive), then runs `cya-check scan --history` with `secrets.CYA_DENYLIST`, even when gitleaks has failed, so both sets of findings show. The workflow can also be started by hand (`workflow_dispatch`). `.gitleaks.toml` keeps the default rules and excludes only `testdata/scan/`, whose fixtures hold deliberately fake tokens for the `scan` check's own tests. `.gitleaksignore` lists one finding by its fingerprint: a test line in commit `10f42b8` (PR #62) that holds only synthetic model names, which the generic-api-key rule misreads as a key. A fingerprint names one commit, file, rule and line, so it exempts nothing else. All actions are pinned to full commit SHAs.
 
 ## Fixtures
 
