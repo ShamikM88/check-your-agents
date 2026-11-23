@@ -54,7 +54,7 @@ func TestResults_ClaudeMustBeLowerIndependence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p) != 1 || !strings.Contains(p[0], "lower independence") {
+	if len(p) != 1 || !strings.Contains(p[0], claudeModelProblem) {
 		t.Fatalf("expected one lower-independence problem, got %v", p)
 	}
 }

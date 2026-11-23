@@ -36,6 +36,11 @@ func TestResults_ModelFamilyMustBeLowerIndependence(t *testing.T) {
 		{"Some Tool", "not shown", "independent", modelNotShownProblem},
 		{"Some Tool", "Unknown", "independent", modelNotShownProblem},
 		{"Some Tool", "-", "independent", modelNotShownProblem},
+		{"Some Tool", "(not shown)", "independent", modelNotShownProblem},
+		{"Some Tool", "—", "independent", modelNotShownProblem},
+		{"Some Tool", "model not shown", "independent", modelNotShownProblem},
+		{"Some Tool", "Perplexity Sonnet 5.5", "independent", claudeModelProblem},
+		{"Some Tool", "Opus", "independent", claudeModelProblem},
 		{"Some Tool", "not shown", "lower independence: model not shown", ""},
 		{"Perplexity", "Claude Opus 5.5", "lower independence: a Claude model", ""},
 		{"Perplexity", "GLM-5.3", "independent", ""},
@@ -61,13 +66,20 @@ func TestResults_ModelFamilyMustBeLowerIndependence(t *testing.T) {
 	}
 }
 
-// claudeFamily on its own: glued, case and full-width spellings count, and
-// line names count only as a Claude line with a version (PX62-4, PX62-5).
+// claudeFamily on its own: glued, case and full-width spellings count
+// (PX62-4). A line name counts anywhere in the name, with or without a
+// version, apart from opus-mt and size suffixes such as 7B: the maintainer
+// chose to err on the safe side (2026-11-23, PX62-10, PX62-12).
 func TestClaudeFamily(t *testing.T) {
 	for _, s := range []string{
 		"Claude", "claude-opus-5-5", "CLAUDE-OPUS", "ClaudeOpus 5.5", "claudesonnet", "anthropic/claude-haiku",
 		"Opus 5.5", "Opus4.1", "opus-4-8", "Sonnet 4.6", "sonnet-4-6", "Haiku 4.5", "Fable 5.2", "Mythos 5.2",
 		"Anthropic", "Ｃｌａｕｄｅ Ｏｐｕｓ", "Claude Mythos 5.1",
+		"Opus", "Sonnet", "Haiku", "Fable", "Opus Max", "opus (thinking)", "Opus v4.1", "Sonnet v4",
+		"Perplexity Sonnet 5.5", "Thinking Opus 4.1", "openrouter/opus-4", "Bedrock opus-4",
+		"Sonnet.4.5", "sonnet:4.5", "Opus　4.1",
+		// Known over-matches, accepted on the safe side and stated in Check 11.
+		"Opus Clip", "Magnum Opus 1", "Claudette 2",
 	} {
 		if !claudeFamily(s) {
 			t.Errorf("claudeFamily(%q) = false, want true", s)
@@ -75,10 +87,29 @@ func TestClaudeFamily(t *testing.T) {
 	}
 	for _, s := range []string{
 		"GPT-6", "GPT-6.2 Sol", "GLM-5.3", "Qwen 3", "Gemini 3", "example-model-3",
-		"Helsinki-NLP/opus-mt-en-de", "Magnum Opus 1", "Haiku-7B", "Opus Clip", "Opusculum", "Sonnets-7",
+		"Helsinki-NLP/opus-mt-en-de", "opus-2-mt-en-de", "Haiku-7B", "Haiku 4.5B", "Opusculum", "Sonnets-7",
 	} {
 		if claudeFamily(s) {
 			t.Errorf("claudeFamily(%q) = true, want false", s)
+		}
+	}
+}
+
+// modelNotShown on its own: placeholders written in other ways count
+// (PX62-11).
+func TestModelNotShown(t *testing.T) {
+	for _, s := range []string{
+		"not shown", "Not Shown", "not-shown", "not shown.", "(not shown)", "not  shown", "NA", "n/a", "n.a.",
+		"-", "--", "—", "–", "?", "unknown", "none", "null", "unspecified", "hidden", "not stated",
+		"model not shown", "not shown by the product",
+	} {
+		if !modelNotShown(s) {
+			t.Errorf("modelNotShown(%q) = false, want true", s)
+		}
+	}
+	for _, s := range []string{"GPT-6", "GLM-5.3", "claude-sonnet-5-5", "example-model-3", "Nano"} {
+		if modelNotShown(s) {
+			t.Errorf("modelNotShown(%q) = true, want false", s)
 		}
 	}
 }
