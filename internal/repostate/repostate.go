@@ -252,7 +252,8 @@ func ghAPI(ctx context.Context, path string) ([]map[string]any, error) {
 const DefaultSnapshotLimit = 30 * time.Minute
 
 // SnapshotViaGh reads the repository's state through gh api (never a stored
-// token) and returns it, within DefaultSnapshotLimit.
+// token) and returns it. DefaultSnapshotLimit bounds its gh calls, not its
+// return: a snapshot whose gh calls all finished in time is kept (PX59-17).
 func SnapshotViaGh(ownerRepo string) (*Snapshot, error) {
 	return SnapshotViaGhWithin(ownerRepo, DefaultSnapshotLimit)
 }
