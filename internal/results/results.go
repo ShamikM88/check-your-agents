@@ -389,38 +389,28 @@ func claudeFamily(model string) bool {
 			return true
 		}
 	}
-	toks := modelTokens.FindAllString(s, -1)
-	for i, t := range toks {
-		switch t {
-		case "opus", "sonnet", "haiku", "fable":
-		default:
+	for _, m := range claudeLineWord.FindAllStringSubmatchIndex(s, -1) {
+		line, rest := s[m[2]:m[3]], s[m[3]:]
+		// opus-mt is a translation model family (PX62-16: Opus only), and a
+		// number glued to B or M is a parameter size such as 7B (PX62-17).
+		if line == "opus" && opusMT.MatchString(rest) || sizeSuffix.MatchString(rest) {
 			continue
 		}
-		if !nonClaudeAfter(toks[i+1:]) {
-			return true
-		}
+		return true
 	}
 	return false
 }
 
-// modelTokens splits a folded name into runs of letters and runs of digits,
-// so "opus4.1" gives opus, 4, 1 and "7b" gives 7, b.
-var modelTokens = regexp.MustCompile(`[a-z]+|[0-9]+`)
+// claudeLineWord finds a line name as a whole word in a folded model name.
+var claudeLineWord = regexp.MustCompile(`(?:^|[^a-z])(opus|sonnet|haiku|fable)(?:[^a-z]|$)`)
 
-// nonClaudeAfter reports whether the tokens after a line name mark a
-// non-Claude model: opus-mt, or a version followed by a size such as 7B.
-func nonClaudeAfter(rest []string) bool {
-	for i, t := range rest {
-		if t == "mt" {
-			return true
-		}
-		if t[0] >= '0' && t[0] <= '9' {
-			continue
-		}
-		return i > 0 && (t == "b" || t == "m")
-	}
-	return false
-}
+// opusMT matches what follows "opus" in an opus-mt name, as in opus-mt-en-de
+// or opus-2-mt-en-de.
+var opusMT = regexp.MustCompile(`^[ _-]*(?:[0-9]+[ _.-]*)*mt(?:[^a-z]|$)`)
+
+// sizeSuffix matches a version glued to a size letter right after a line
+// name: "7b", "4.5b", "v4.5b" or "-7m". "4.5 (b)" is not a size.
+var sizeSuffix = regexp.MustCompile(`^[ _-]*v?[0-9]+(?:\.[0-9]+)*[bm](?:[^a-z0-9]|$)`)
 
 // foldModel lower-cases a model name and maps full-width forms to ASCII.
 func foldModel(model string) string {
@@ -438,24 +428,26 @@ func foldModel(model string) string {
 // the product did not show (#61, PX62-2, PX62-11). Dashes, punctuation and
 // extra spaces are ignored, so "(not shown)", "N/A" and an em dash count.
 func modelNotShown(model string) bool {
-	var b strings.Builder
-	for _, r := range foldModel(model) {
-		switch {
-		case unicode.Is(unicode.Pd, r) || r == '_' || unicode.IsSpace(r):
-			b.WriteRune(' ')
-		case unicode.IsPunct(r) || unicode.IsSymbol(r):
-		default:
-			b.WriteRune(r)
-		}
-	}
-	s := strings.Join(strings.Fields(b.String()), " ")
-	switch s {
-	case "", "na", "none", "null", "unknown", "unspecified", "hidden", "not stated", "not given", "not available",
-		"model unknown":
+	f := foldModel(model)
+	if notApplicable.MatchString(f) {
 		return true
 	}
-	return s == "not shown" || strings.HasPrefix(s, "not shown ") || strings.HasPrefix(s, "model not shown")
+	// Every run of punctuation, dashes or spaces is one word break, so
+	// "not.shown" and "Model:not shown" read as words (PX62-18).
+	s := strings.Join(strings.FieldsFunc(f, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}), " ")
+	switch s {
+	case "", "na", "none", "null", "unknown", "unspecified", "hidden", "not stated", "not given", "not available",
+		"model unknown", "not shown", "model not shown":
+		return true
+	}
+	return strings.HasPrefix(s, "not shown ") || strings.HasPrefix(s, "model not shown ")
 }
+
+// notApplicable matches N/A written with any punctuation or spacing: "n/a",
+// "n.a.", "N / A".
+var notApplicable = regexp.MustCompile(`^[^a-z0-9]*n[^a-z0-9]*a[^a-z0-9]*$`)
 
 // The two independence problems the results check reports for a run's model
 // (#61). Tests match these, not the wording around them.

@@ -556,17 +556,20 @@ For each run, it fails on:
   (#61). The product does not count, only the model. A model is in the family when, with
   case and full-width letters folded, its name contains `claude`, `anthropic` or
   `mythos`, or holds Opus, Sonnet, Haiku or Fable as a word anywhere, with or without a
-  version (`Opus`, `Perplexity Sonnet 5.5`, `opus-4`). The exceptions are `opus-mt` and a
-  size suffix (`Haiku-7B`). The check errs on the safe side, as the maintainer decided on
+  version (`Opus`, `Perplexity Sonnet 5.5`, `opus-4`). The exceptions are `opus-mt`
+  (Opus only: `Haiku MT` still counts) and a size glued to its number (`Haiku-7B`,
+  `Haiku v4.5B`; `Sonnet 4.5 (B)` still counts). The check errs on the safe side, as the maintainer decided on
   2026-11-23. Known over-matches, such as `Opus Clip`, `Claudette` or `mythosynth`, are
   counted as Claude, and accented and look-alike letters are not folded (a limit as in
   #51);
 - a run whose `independence` is not `lower independence: <reason>` although its model is
-  not shown, as the independence rule in `AGENTS.md` says. After dashes, punctuation and
-  extra spaces are ignored, a model is not shown when it is empty or reads `not shown`
-  (or starts with it), `model not shown`, `unknown`, `na`, `none`, `null`, `unspecified`,
-  `hidden`, `not stated`, `not given` or `not available`. So `(not shown)`, `N/A` and a
-  dash all count;
+  not shown, as the independence rule in `AGENTS.md` says. Every run of dashes,
+  punctuation and spaces counts as one word break, and a model is not shown when it is
+  empty or reads `not shown` or `model not shown` (or starts with either as whole words),
+  `unknown`, `model unknown`, `na`, `none`, `null`, `unspecified`, `hidden`, `not stated`,
+  `not given` or `not available`. N/A counts with any punctuation or spacing. So
+  `(not shown)`, `Model:not shown`, `N / A` and a dash all count, and
+  `Model not Shownet 2` does not;
 - a level other than the PRD's four, written exactly as the PRD writes them:
   Protocol compatible, Skill compatible, Repository integrated, Ledger
   integrated;
