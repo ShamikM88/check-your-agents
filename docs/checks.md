@@ -228,6 +228,150 @@ The reference ledger's format 2 expected state is
 `testdata/reference-ledger/final-v2.expected.json`; its two format 1 files
 are unchanged and still match.
 
+### Auditing a live ledger
+
+The expected-file form above remains available and unchanged. Two additional
+commands check a real issue ledger without a hand-written expected file:
+
+```sh
+cya-check lifecycle export <owner/repo> <issue> <snapshot.json>
+cya-check lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--allow-external-cites]
+```
+
+`export` reads the issue opening post and every page of comments with the
+user's existing `gh` authentication (`gh api --paginate`, each page decoded
+on its own), then writes a local JSON snapshot with owner-only (0600) permissions on
+Unix-like systems, replacing any existing file rather than keeping its mode. It does not write to GitHub, and does not store
+or print an authentication token; when `gh` fails, its own message is kept.
+The snapshot records the issue body (`""` for an empty opening post),
+declared comment count, each comment's body, URL and GitHub timestamps, and
+the capture time. Export applies the audit's own snapshot checks before it
+writes, so it refuses an issue with no comments, a repeated comment ID, a
+missing opening post or a comment count that does not match.
+
+The audit is offline. It refuses an incomplete snapshot: a missing
+`issue_body`, a count mismatch, a repeated comment ID, an empty body, an
+invalid timestamp (including one with spaces around it, which is refused
+rather than trimmed), or an `html_url` that is not exactly that comment's
+GitHub link. Each comment is parsed on its own, with the existing comment
+boundary and E1–E9 checks; a comment that is not exactly one entry is a
+`COMMENT-BOUNDARY` blocker, not a parse error. A fenced block in a comment is
+quoted text: an entry inside it, closed or left open, is not posted, so it owns
+nothing, counts toward no boundary or duplicate ID, and cannot satisfy a
+citation. A fence follows the entry parser's rule: a backtick fence's info
+string cannot hold a backtick. A comment must still start with its heading: a
+fenced preamble before the heading is a `COMMENT-BOUNDARY` blocker, and a comment gets one
+boundary finding, naming its task and entries when it holds any that parse
+(a comment of prose alone names none). Source URI (`html_url`) and
+Time (`created_at`) are typed values, never text added to the comment body,
+so a `Time` line in a body or a URL cannot move a comment. Export is manual
+only and is not part of `cya-check all`. Pull-request CI runs the offline
+audit only against synthetic snapshots in `testdata/lifecycle-audit/`; it
+never exports or audits a live ledger.
+
+The audit uses the opening post's `Stale interval` field when present: a
+top-level list item `- **Stale interval:** <number> <unit>`, where the unit's
+letter case does not matter and any sentence after the value is ignored
+(ledger #1's line is `24 hours.` followed by an explanation). A line inside a
+fenced block, a field nested inside another list item (an example list, say),
+or a prose mention, is not the declaration. A thematic break such as `- - -`
+is not a list item, and it ends only the lists it is outside of: a field nested
+in a list item after a break inside that item is still nested. A fence opened
+inside a list item ends with that item; two top-level declarations, or one
+with no readable value, are refused.
+Otherwise the audit uses protocol 0.1's 24-hour default. The
+`--stale-interval` flag overrides either value. The report identifies the
+selected source. A valid `--as-of` overrides the snapshot's `captured_at`,
+even a missing or malformed one; without a valid `captured_at`, an explicit
+`--as-of` is required. `--as-of` applies to
+every rule: a comment created after it is not read at all, so it neither
+closes, blocks nor validates anything. A stale claim is still open.
+
+**Ownership.** Entries are applied in GitHub posting order: `created_at`,
+then comment ID for comments posted in the same second. Holders are compared
+pairwise from each entry's declared Actor field: the product name before the
+first comma must be identical (`Agent A Desktop` is not `Agent A`), and the
+models after `, model` must be the same under the #51 rule used by E4. There
+are no holder groups, so `GPT-6.2 Sol` and `GPT-6.2 Pro` are two holders even
+when a `GPT-6.2` entry exists. Each ownership change is judged when it is
+posted, and an invalid one (a rejected takeover, a non-holder closure) is
+reported and has no effect on later judgements. An entry that fails an
+identity rule (E2 to E5: Entry ID, Task ID, Type or Actor), or whose Entry ID
+is used twice, or whose comment is not exactly one entry, is reported by that
+rule and takes no part in ownership; a `LIFECYCLE-SKIPPED` advisory says so
+for a CLAIM, RELEASE or OUTCOME. References to such an entry add no further
+lifecycle finding. Other entry failures (E6, E7, E9) do not stop an entry's
+ownership effect. A Cites or Supersedes token that is not a well-formed Entry
+ID (one in backticks, say) is reported by E9 and has no ownership effect; it is
+never taken for an external reference, and a valid ID beside it still counts.
+
+A RELEASE or OUTCOME closes only the earlier, same-task CLAIMs it cites that
+are still open. A closed CLAIM, a CLAIM on another task, and the next holder's
+CLAIM named by a handover, are not closure targets. A cited CLAIM by the same holder closes. Under the
+maintainer's decision of 2026-11-21, a cited CLAIM held by the same product
+on a different model also closes, with a `HOLDER-MODEL-MISMATCH` advisory;
+a different product does not close it and is a blocker. An OUTCOME by the
+holder that cites no eligible claim closes the holder's open claims on its
+task, as protocol 0.1's optional Cites allows, even when it also cites another
+product's claim, which stays a blocker; a RELEASE must cite one.
+
+A handed-off OUTCOME passes when the next holder's CLAIM it names is in the
+snapshot, on the same task and by another holder, whether that CLAIM was
+posted before or after the OUTCOME (maintainer decision of 2026-11-22 on
+#20). The OUTCOME closes the outgoing holder's claim, so the two claims that
+are briefly open together are not a same-task conflict. A cited CLAIM by
+another holder counts as the next holder's only when the OUTCOME comes from
+the outgoing holder: its author holds an earlier open claim on the task, or
+the OUTCOME closes one of the claims it cites. Roles are assigned before any
+claim changes. The outgoing holder is the holder of the author's own open
+claim, when it has one; otherwise the holder of the earliest cited claim the
+author may close (the same product's on another model). That holder's cited claims
+close, or, when it cites none of them, the open claims on the task that match
+both that holder and the OUTCOME's author, since a generic model matches
+concrete models that differ from each other; every other cited CLAIM is the next holder's and stays open, and a
+cited CLAIM by the outgoing holder is never a next holder. A handed-off OUTCOME by anyone else, one whose author
+holds no open claim and closes none, names no next holder: it is a
+`HANDOVER-MISSING-CLAIM` blocker, and its citations follow the ordinary closure
+rules above. A handover from any author that names a skipped CLAIM, on any task,
+adds no handover finding, under the decision on broken entries; the skipped
+CLAIM's own blocker still fails the audit.
+
+The audit uses its own posting-order engine rather than the reference
+`lifecycle` command's state computation. Under the same decision, a test
+converts each reference fixture in `testdata/lifecycle/` that has an expected
+file into a snapshot, audits it at the expected `as_of`, and checks that it
+reports the same open and closed claims.
+
+**Blockers** (exit code 1) include malformed comment boundaries and E1–E9
+entry failures; duplicate Entry IDs and unresolved citations unless
+`--allow-external-cites` is supplied; more than one open CLAIM for a Task ID,
+including two claims by the same holder when the later one does not
+`Supersedes` the earlier; a different-holder takeover whose target is absent,
+not a CLAIM, not earlier in posting order, on another task, not open, or not
+stale at the new CLAIM's posting time; a RELEASE that does not cite an earlier
+same-task CLAIM by its own holder (a STATUS is not enough); a different-product
+RELEASE or OUTCOME whose cited same-task CLAIMs are all another product's;
+and a handed-off OUTCOME that does not cite a CLAIM in the snapshot by the
+next holder on the same task, or whose author is not the outgoing holder.
+
+**Advisories** do not change the exit code. They include fresh and stale open
+claims (a stale claim is not automatically closed); a same-holder revised
+CLAIM that Supersedes an earlier claim, pending issue #20 item 4; a closing
+entry by the same product on a different model (`HOLDER-MODEL-MISMATCH`: the
+cited claim closes and the mismatch is reported); allowed external
+Supersedes or handover references that cannot be checked in this snapshot
+(`EXTERNAL-SUPERSEDES`, `HANDOVER-EXTERNAL-CLAIM`); an entry left out of
+ownership (`LIFECYCLE-SKIPPED`); a `close` DECISION (which has no lifecycle
+effect in 0.1); and open claims on different Task IDs, whose declared scopes
+must be compared by a person. Scope overlap is not guessed by string or path
+heuristics.
+
+The report sorts findings deterministically, lists the open and closed
+claims, and gives blocker and advisory counts. Each finding lists its source
+entry first and then its targets; a holder finding also gives both declared
+Actor fields as `source_actor` and `target_actor`. Exit code 0 means no blockers (advisories may remain); 1 means one or
+more blockers; 2 means usage, I/O, invalid input or an incomplete snapshot.
+
 ## Check 3: frozen protocol text (`frozen`)
 
 The normative block of `docs/protocol.md` — the text between the

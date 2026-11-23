@@ -103,6 +103,8 @@ subcommands:
   entries <file> [--exported] [--allow-external-cites]
   entries --comments <comments.json> --issue <N> [--allow-external-cites]
   lifecycle <ledger.md> <expected.json>
+  lifecycle export <owner/repo> <issue> <snapshot.json>
+  lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--allow-external-cites]
   frozen [protocol.md] [prd.md]
   skills [path...]
   words [file]
@@ -459,10 +461,75 @@ func runEntries(args []string) ([]string, error) {
 }
 
 func runLifecycle(args []string) ([]string, error) {
+	if len(args) > 0 {
+		switch args[0] {
+		case "export":
+			if len(args) != 4 {
+				return nil, fmt.Errorf("usage: cya-check lifecycle export <owner/repo> <issue> <snapshot.json>")
+			}
+			issue, err := strconv.Atoi(args[2])
+			if err != nil || issue < 1 {
+				return nil, fmt.Errorf("lifecycle export issue must be a positive integer")
+			}
+			if err := lifecycle.ExportViaGh(args[1], issue, args[3]); err != nil {
+				return nil, err
+			}
+			fmt.Printf("wrote live ledger snapshot to %s\n", args[3])
+			return nil, nil
+		case "audit":
+			return runLifecycleAudit(args[1:])
+		}
+	}
+	// Keep the original expected-file command unchanged.
 	if len(args) != 2 {
 		return nil, fmt.Errorf("usage: cya-check lifecycle <ledger.md> <expected.json>")
 	}
 	return lifecycle.CheckFile(args[0], args[1])
+}
+
+func runLifecycleAudit(args []string) ([]string, error) {
+	const usage = "usage: cya-check lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--allow-external-cites]"
+	if len(args) < 1 {
+		return nil, fmt.Errorf(usage)
+	}
+	path := args[0]
+	var opt lifecycle.AuditOptions
+	for i := 1; i < len(args); i++ {
+		switch args[i] {
+		case "--as-of", "--stale-interval":
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("%s needs a value; %s", args[i], usage)
+			}
+			if args[i] == "--as-of" {
+				if opt.AsOf != "" {
+					return nil, fmt.Errorf("--as-of may be supplied only once")
+				}
+				opt.AsOf = args[i+1]
+			} else {
+				if opt.StaleInterval != "" {
+					return nil, fmt.Errorf("--stale-interval may be supplied only once")
+				}
+				opt.StaleInterval = args[i+1]
+			}
+			i++
+		case "--allow-external-cites":
+			if opt.AllowExternalCites {
+				return nil, fmt.Errorf("--allow-external-cites may be supplied only once")
+			}
+			opt.AllowExternalCites = true
+		default:
+			return nil, fmt.Errorf("unknown lifecycle audit option %q; %s", args[i], usage)
+		}
+	}
+	report, err := lifecycle.AuditFile(path, opt)
+	if err != nil {
+		return nil, err
+	}
+	fmt.Print(report.Text())
+	if report.Blockers > 0 {
+		return []string{"lifecycle audit found protocol blockers"}, nil
+	}
+	return nil, nil
 }
 
 // frozenDefault checks the repository's own pair: the two copies must match
