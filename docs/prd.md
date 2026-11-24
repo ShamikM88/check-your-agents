@@ -8,7 +8,7 @@ This copy is the repository record of the PRD. Appendix A is frozen as protocol 
 
 Tagline: "Your agent says it's done. Here's how to check."
 
-**Status:** pre-build draft, revised after two external product reviews. The core of version 0.1 is targeted for 30 November 2026 and uses a GitHub issue as its ledger. Appendix A was frozen as protocol 0.1 on 7 November 2026. Any later change to it is a versioned protocol change, made in the repository.
+**Status:** pre-build draft, revised after two external product reviews. The core was built as version 0.1, targeted for 30 November 2026, and uses a GitHub issue as its ledger; it launches with protocol 0.2, built while the repository is private (the maintainer's decision of 2026-11-24 on #20). Appendix A was frozen as protocol 0.1 on 7 November 2026. Any later change to it is a versioned protocol change, made in the repository.
 
 ## Problem and users
 
@@ -57,7 +57,7 @@ No outside developer interviews are planned before 0.1. The release tests show t
 
 ## Scope
 
-**Version 0.1 proves one workflow on GitHub, and the core needs no install.** The core ships on 30 November. The companion skills ship as separate 0.1 releases once they pass their own criteria, and the core works without them.
+**Version 0.1 proves one workflow on GitHub, and the core needs no install.** The core was built to 0.1 by 30 November and launches with protocol 0.2. The companion skills ship as separate 0.1 releases once they pass their own criteria, and the core works without them.
 
 | Release | Part | Item | What it does |
 |---|---|---|---|
@@ -71,6 +71,8 @@ No outside developer interviews are planned before 0.1. The release tests show t
 | 0.2 |  | Shared-document ledgers | OneDrive or Google Docs as a ledger location |
 | 0.2 |  | Ledger checker | Flags structure, lifecycle and evidence problems in a ledger |
 | 0.2 |  | `agent-prompt` | Builds a full task prompt with guardrails for any agent |
+
+The core rows were built as 0.1 and launch under protocol 0.2. The rows marked 0.2 are later kit features, not part of protocol 0.2; when they ship is still to be decided.
 
 **Non-goals:**
 
@@ -191,7 +193,7 @@ The skills are optional at this point. Users add them when they want the checks 
 4. Run the second-repository and fresh-agent tests.
 5. Prepare and scan the public repository (R6).
 6. Adapt the companion skills (C1, C2).
-7. Build protocol 0.2 and pass the graded runs under it, then publish the core with 0.2 and invite outside builders to try it on real tasks.
+7. Build protocol 0.2 and pass the graded runs under it, re-run the scan (R6) on the 0.2 tree, then publish the core with 0.2 and invite outside builders to try it on real tasks.
 
 **Release checks**, all before release:
 
