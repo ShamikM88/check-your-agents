@@ -14,8 +14,9 @@ var templatePlaceholder = regexp.MustCompile(`<[^>]*>`)
 // TestEntryTemplate_CorrectionLinesPassWhenFilledIn fills in the CORRECTION
 // lines of the entry template in docs/protocol.md exactly as printed, and
 // expects the entries check to accept them with no problem at all (#20,
-// item 5; CG18-1, CG19-1; PX63-12). An agent that copies the template must
-// not get E6, or any other rule.
+// item 5; CG18-1, CG19-1; PX63-12). It builds one CORRECTION entry and
+// allows external cites, so E9 is not exercised, and it does not test the
+// template's other entry types (PX63-25).
 func TestEntryTemplate_CorrectionLinesPassWhenFilledIn(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "docs", "protocol.md"))
 	if err != nil {

@@ -1,12 +1,13 @@
 # Protocol 0.2 draft
 
 **This is a proposal, not the protocol.** Protocol 0.1 in [`protocol.md`](protocol.md) is the protocol, and nothing
-here changes it. No protocol check in `cya-check` reads this page; only the link checks do, as they read every page in
-`docs/`. The [build plan](build-plan.md) says 0.2 waits until at least three outside builders have used 0.1 on real
-tasks; until then this page collects what 0.2 should change, so the change can be reviewed before it is made.
+here changes it. No protocol check in `cya-check` reads this page; the link checks, the data scan and the outside-link
+report read it, as they read every page in `docs/`. 0.2 is built while the repository is private, and the launch
+ships 0.2 (the maintainer's decision of 2026-11-24 on #20); this page collects what 0.2 changes, so each change is
+reviewed before it is made.
 
 Tracked on #20, where the plan for this page was signed off on 2026-11-24, and where the maintainer's decisions on
-D2, D3, D6 and D10 were recorded the same day.
+D2, D3, D6, D7 and D10 were recorded.
 
 ## At a glance
 
@@ -19,9 +20,9 @@ is unclear, contradicts the check suite, or leaves a common case with no clean e
 | [D2](#d2-ending-a-claim-whose-holder-went-silent) | A silent holder's claim gets a clean ending | Clarifies | Decided: (a) and (c) |
 | [D3](#d3-what-decision-close-closes) | DECISION `close` closes the claims it cites | Clarifies | Decided: (i) |
 | [D4](#d4-narrowing-does-not-clear-a-same-task-conflict) | Narrowing scope clears only a cross-task overlap | Clarifies | Proposed |
-| [D5](#d5-what-a-rotation-carry-over-cites) | A carry-over STATUS may cite the open CLAIM | Clarifies | Proposed |
+| [D5](#d5-what-a-rotation-carry-over-cites) | A carry-over STATUS may cite the open CLAIM | Additive | Proposed |
 | [D6](#d6-an-outcome-with-no-commit) | Head commit is the commit the result is about | Clarifies | Decided: (iii) |
-| [D7](#d7-a-route-to-the-checked-level) | A CHECK can name the assertions it covers | Additive | Proposed |
+| [D7](#d7-a-route-to-the-checked-level) | A CHECK can name the assertions it covers | Additive | Decided: (a) |
 | [D8](#d8-an-entry-id-is-read-from-a-clock) | An Entry ID's time comes from a clock | Clarifies | Proposed |
 | [D9](#d9-reading-is-not-overlap) | Reading a file needs no claim | Clarifies | Proposed |
 | [D10](#d10-short-finding-ids-and-the-rotation-limit) | Short finding IDs; the rotation limit | Additive | Decided: (i) |
@@ -147,9 +148,19 @@ entries record what a person chose about an outcome; they don't change the task'
   > - **Authority:** no entry approves, merges or closes anything itself, except that a DECISION `close` closes the
   >   claims it cites. A DECISION records what the person chose or did.
 
-  The lifecycle paragraph in `protocol.md` becomes: "DECISION entries record what a person chose about an outcome;
-  apart from a DECISION `close`, which closes the claims it cites, they don't change the task's state." No other
-  meaning of `close` is in use on ledger #1.
+  > - **Contents:** the entry IDs of the OUTCOME and findings it covers, or, for a `close`, of the claims it closes,
+  >   and an optional reason.
+
+  The task lifecycle section of `protocol.md`, which is explanatory, changes to match:
+
+  - its introduction: "any open claim can be closed by an OUTCOME or a person's DECISION `close`, or replaced by its
+    holder's revised CLAIM";
+  - the state diagram: a transition from each open state to closed, labelled "a DECISION `close`";
+  - the summary line: "*A claim stays open until an outcome, a release, a takeover or a DECISION `close` closes it.*";
+  - the paragraph after it: "DECISION entries record what a person chose about an outcome; apart from a DECISION
+    `close`, which closes the claims it cites, they don't change the task's state."
+
+  No other meaning of `close` is in use on ledger #1.
 - **(ii) Add a value. Not chosen.** Keep `close` as it is and add `close a claim` with the meaning in (i). Leaves the
   existing value as undefined as it is now.
 
@@ -158,8 +169,8 @@ becomes invalid, but a 0.1 DECISION `close` that cites a claim starts to close i
 version, so a 0.1 ledger is read as before.
 
 **Checks.** `lifecycle` and the audit: a DECISION `close` closes the cited claims, and the
-`DECISION-CLOSE-NO-EFFECT` advisory goes for 0.2 ledgers. The amended Open claim and Authority bullets change the
-frozen text's hash, as every 0.2 change does (K2).
+`DECISION-CLOSE-NO-EFFECT` advisory goes for 0.2 ledgers. The amended Open claim, Authority and Contents bullets
+change the frozen text's hash, as every 0.2 change does (K2).
 
 ## D4. Narrowing does not clear a same-task conflict
 
@@ -173,20 +184,27 @@ one owner per task, is the same question.
 "Post, then re-read: … On a conflict, it posts a RELEASE, or a revised CLAIM whose scope no longer overlaps. The
 earlier comment wins." "Scope change: a revised CLAIM from the same holder that supersedes its earlier one."
 
-**Proposed 0.2 text.** In Post, then re-read, replace the sentence "On a conflict, it posts a RELEASE, or a revised
-CLAIM whose scope no longer overlaps." with:
+**Proposed 0.2 text.** Replace the Conflict bullet's first sentence, "Conflict: an earlier open claim with the same
+task ID, or with declared files or areas that overlap.", with:
+
+> - **Conflict:** an earlier open claim from another holder with the same task ID, or with declared files or areas
+>   that overlap. A holder's own earlier claim is not a conflict; replacing it is a scope change.
+
+In Post, then re-read, replace the sentence "On a conflict, it posts a RELEASE, or a revised CLAIM whose scope no
+longer overlaps." with:
 
 > On a conflict, it posts a RELEASE. If the conflict is only an overlap of files or areas between different task IDs,
 > it may instead post a revised CLAIM whose scope no longer overlaps. A conflict with another holder's open claim on
 > the same task ID is resolved only by a RELEASE, or later by a takeover once that claim is stale.
 
-"The earlier comment wins." stays. A holder's revised CLAIM that supersedes its own earlier claim is a scope change,
-not a conflict, and is unaffected.
+"The earlier comment wins." stays, and the Scope change bullet is unchanged.
 
-**Change.** Clarifies. Read strictly, 0.1's own conflict definition already says a narrowed claim still conflicts
-with another holder's claim on the same task, so no conforming 0.1 behaviour becomes invalid; what changes is the
-instruction an agent reads. If the review reads it as removing a permitted behaviour, it is breaking, and the choice
-is between raising the major number and leaving the wording to 1.0.
+**Change.** Clarifies. 0.1's Conflict bullet has no holder qualifier, but its Scope change bullet already lets a
+holder replace its own claim with a revised CLAIM, so 0.1 cannot mean a holder conflicts with itself; the new Conflict
+bullet says so. For another holder's claim on the same task, 0.1's definition already says a narrowed claim still
+conflicts, so no conforming 0.1 behaviour becomes invalid; what changes is the instruction an agent reads. If the
+review reads it as removing a permitted behaviour, it is breaking, and the choice is between raising the major number
+and leaving the wording to 1.0.
 
 **Checks.** The live-ledger audit reports a same-holder narrowed claim with the same task ID as an advisory until this
 is decided (the sign-off of 2026-11-20 on #20). Under 0.2 it is a same-task conflict when another holder's earlier
@@ -206,16 +224,18 @@ entry ID of its last entry."
 > - **Continuity:** each open task gets a carry-over STATUS in the new ledger, with the same task ID. It cites the
 >   task's last entry, the open CLAIM, or both.
 
-**Change.** Clarifies: a carry-over that cites the last entry, as 0.1 says, stays valid, and so does one that cites the
-claim, as the rotation check expects.
+**Change.** Additive: 0.1 requires the last entry's ID, so a carry-over that cites only the claim is a new valid form.
+A carry-over that cites the last entry, as 0.1 says, stays valid.
 
 **Checks.** The rotation check today requires the claim; it would also accept a carry-over that cites only the task's
-last entry.
+last entry. It also requires the carry-over's Actor to equal the claim's (`internal/lifecycle/lifecycle.go`,
+`compareRotation`); that rule stays, so a carry-over is posted by the claim's holder, and the check still finds the
+carried claim from the expected-state file, not from the citation.
 
 ## D6. An OUTCOME with no commit
 
 **Decided on 2026-11-24: (iii)**, an option added at decision time. 10 of the 11 OUTCOMEs on ledger #1 without a Head
-commit are completed reviews, which neither (i) nor (ii) covered.
+commit are completed reviews, which (i) did not cover, and (ii) covered only with a placeholder.
 
 **Problem.** In the real-edit overlap runs of the paste-in block, two agents released correctly and made no branch.
 Their OUTCOMEs (abandoned; handed off) had no Head commit, because they wrote none, and the entries check rejected them
@@ -249,6 +269,11 @@ which commit to give, with a passing fixture for a review OUTCOME and a release 
 
 ## D7. A route to the checked level
 
+**Decided on 2026-11-24: (a)**, after round 2 of the review on #63 (PX63-16). A CHECK that names no assertions covers
+every assertion in the entries it cites, as the check suite already reads one today. The other options were (b), a
+CHECK covers only what it names, which changes how the existing checks read 0.1 CHECKs, and (c), naming is required
+when the cited entry has more than one assertion, which makes some valid 0.1 CHECKs invalid.
+
 **Problem.** Nothing in the ordinary workflow produces the checked level. The paste-in block leaves CHECK out, the
 agent-ledger skill has no step or example for it, and an entry's assertions cannot be told apart by a CHECK that
 covers only some of them (audit finding CL-23, listed on #20).
@@ -263,15 +288,20 @@ session, agent or person, in a CHECK entry". Schema: "Assertions | OUTCOME, and 
 >   assertion a CHECK does not cover stays at its own level. A reviewer that reviews a PR whose OUTCOME is on the
 >   ledger may post a CHECK for the assertions its review confirms or contradicts.
 
-Add to the entry template, after the CHECK's Method line:
+Add `Covers` to the schema table, as optional on CHECK ("The assertion numbers it covers; none named covers them
+all"), and add to the entry template, after the CHECK's Method line:
 
 ```
 - **Covers:** <assertion numbers>    (CHECK; optional)
 ```
 
-**Change.** Additive: naming is optional, so every valid 0.1 CHECK stays valid.
+**Change.** Additive: naming is optional, so every valid 0.1 CHECK stays valid. The reading of a CHECK that names
+none is the one the check suite already uses: a CHECK that names no assertion carries them all, and a bare
+`supported` or `contradicted` speaks for every assertion of the single OUTCOME it cites (`docs/checks.md`, the
+lifecycle check).
 
-**Checks.** `entries`: the assertion numbers a CHECK names exist on the cited entry. Kit: the block and the skill
+**Checks.** `entries`: the parser learns the `Covers` label, which it does not know today, and the assertion
+numbers a CHECK names exist on the cited entry. Kit: the block and the skill
 gain a CHECK step (K2).
 
 ## D8. An Entry ID is read from a clock
@@ -354,7 +384,8 @@ suffix."
 
 **Change.** Additive: every 0.1 ID stays valid.
 
-**Checks.** E2 accepts the suffix; duplicate detection is unchanged.
+**Checks.** None accepts the suffix today. E2's entry-ID form, the Cites and Supersedes tokens, and the audit's ID form
+must all accept it; duplicate detection, which compares the full ID, is unchanged.
 
 ## K1. The `decision-brief` companion skill
 
