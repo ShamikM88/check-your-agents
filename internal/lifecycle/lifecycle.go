@@ -48,15 +48,15 @@ import (
 // (rotation). A format 1 file behaves exactly as before: the format 2
 // fields are ignored.
 type Expected struct {
-	Format          int                 `json:"format"`
-	AsOf            string              `json:"as_of"`
-	StaleInterval   string              `json:"stale_interval"`
-	Claims          map[string]string   `json:"claims"`
-	StaleResults    []string            `json:"stale_results"`
-	Decisions       map[string][]string `json:"decisions"`
+	Format          int                          `json:"format"`
+	AsOf            string                       `json:"as_of"`
+	StaleInterval   string                       `json:"stale_interval"`
+	Claims          map[string]string            `json:"claims"`
+	StaleResults    []string                     `json:"stale_results"`
+	Decisions       map[string][]string          `json:"decisions"`
 	AssertionLevels map[string]map[string]string `json:"assertion_levels,omitempty"`
-	Checks          map[string]CheckExpectation    `json:"checks,omitempty"`
-	Rotation        *Rotation                       `json:"rotation,omitempty"`
+	Checks          map[string]CheckExpectation  `json:"checks,omitempty"`
+	Rotation        *Rotation                    `json:"rotation,omitempty"`
 }
 
 // CheckExpectation is one CHECK's expected state in a format 2 file.
@@ -796,9 +796,22 @@ func compareRotation(rot *Rotation, state *State, staleInterval string) []string
 	return problems
 }
 
+// FileOptions controls a comparison of a ledger with an expected-state file.
+type FileOptions struct {
+	// Protocol is the ledger protocol version to check against. The zero
+	// value is protocol 0.1, and no check branches on 0.2 yet (#66).
+	Protocol entry.Protocol
+}
+
 // CheckFile reads the ledger and the expected-state file and returns the
-// differences, if any.
+// differences, if any, against protocol 0.1.
 func CheckFile(ledgerPath, expectedPath string) ([]string, error) {
+	return CheckFileWithOptions(ledgerPath, expectedPath, FileOptions{})
+}
+
+// CheckFileWithOptions reads the ledger and the expected-state file and
+// returns the differences, if any, for the selected protocol version.
+func CheckFileWithOptions(ledgerPath, expectedPath string, opt FileOptions) ([]string, error) {
 	ledgerBytes, err := os.ReadFile(ledgerPath)
 	if err != nil {
 		return nil, err

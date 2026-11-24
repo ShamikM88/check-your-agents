@@ -34,6 +34,9 @@ type Options struct {
 	Exported bool
 	// AllowExternalCites lets Cites name entry IDs that are not in the file.
 	AllowExternalCites bool
+	// Protocol is the ledger protocol version to check against. The zero
+	// value is protocol 0.1, and no check branches on 0.2 yet (#66).
+	Protocol Protocol
 }
 
 // Assertion is one numbered assertion of an OUTCOME (or STATUS).

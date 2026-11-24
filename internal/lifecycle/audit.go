@@ -24,9 +24,9 @@ var (
 	liveRepositoryRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 	entryRuleRE      = regexp.MustCompile(`\b(E[1-9]):`)
 	commentIDRE      = regexp.MustCompile(`^comment ([0-9]+)`)
-	// staleFieldLineRE finds the opening post's Stale interval field: a
-	// top-level list item, indented at most three spaces.
-	staleFieldLineRE = regexp.MustCompile(`^ {0,3}[-*] \*\*Stale interval:\*\*`)
+	// protocolFieldLineRE reads the Protocol version field's value: the rest
+	// of the line after "- **Protocol version:**".
+	protocolFieldLineRE = regexp.MustCompile(`^ {0,3}[-*] \*\*Protocol version:\*\* *(.*)$`)
 	// staleFieldRE reads the leading "<number> <unit>" of that field and
 	// ignores the explanatory text after it (CL60-3, PX60-1).
 	staleFieldRE = regexp.MustCompile(`^ {0,3}[-*] \*\*Stale interval:\*\* *([0-9]+(?:\.[0-9]+)?) *((?i:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s|days?|d))\b`)
@@ -71,8 +71,11 @@ type LiveComment struct {
 
 // AuditOptions controls an offline live-ledger audit.
 type AuditOptions struct {
-	AsOf               string
-	StaleInterval      string
+	AsOf          string
+	StaleInterval string
+	// Protocol overrides the opening post's Protocol version field. Empty
+	// means "read the opening post", and 0.1 when it declares none.
+	Protocol           string
 	AllowExternalCites bool
 }
 
@@ -95,6 +98,8 @@ type AuditReport struct {
 	AsOf           string         `json:"as_of"`
 	StaleInterval  string         `json:"stale_interval"`
 	IntervalSource string         `json:"stale_interval_source"`
+	Protocol       string         `json:"protocol"`
+	ProtocolSource string         `json:"protocol_source"`
 	Blockers       int            `json:"blockers"`
 	Advisories     int            `json:"advisories"`
 	OpenClaims     []string       `json:"open_claims"`
@@ -434,10 +439,15 @@ func AuditSnapshot(snap *LiveSnapshot, opt AuditOptions) (*AuditReport, error) {
 	if err != nil {
 		return nil, err
 	}
+	protocol, protocolSource, err := selectedProtocol(*snap.IssueBody, opt.Protocol)
+	if err != nil {
+		return nil, err
+	}
 
 	report := &AuditReport{
 		Repository: snap.Repository, Issue: snap.Issue, AsOf: asOf,
 		StaleInterval: durationLabel(interval), IntervalSource: intervalSource,
+		Protocol: string(protocol), ProtocolSource: protocolSource,
 		OpenClaims: []string{}, ClosedClaims: []string{}, Findings: []AuditFinding{},
 	}
 	a := &auditor{report: report}
@@ -973,7 +983,8 @@ func finish(report *AuditReport) {
 // its targets.
 func (r *AuditReport) Text() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Live ledger: %s#%d\nAs of: %s\nStale interval: %s (source: %s)\n", r.Repository, r.Issue, r.AsOf, r.StaleInterval, r.IntervalSource)
+	fmt.Fprintf(&b, "Live ledger: %s#%d\nAs of: %s\nStale interval: %s (source: %s)\nProtocol: %s (source: %s)\n",
+		r.Repository, r.Issue, r.AsOf, r.StaleInterval, r.IntervalSource, r.Protocol, r.ProtocolSource)
 	for _, f := range r.Findings {
 		fmt.Fprintf(&b, "%s %s task=%s entries=%s", strings.ToUpper(f.Severity), f.Rule, valueOrDash(f.TaskID), strings.Join(f.EntryIDs, ","))
 		if f.SourceActor != "" {
@@ -1020,8 +1031,9 @@ func normalizePostedComment(body string) string {
 
 // selectedStaleInterval returns the stale interval and where it came from:
 // --stale-interval, the opening post's Stale interval field, or protocol
-// 0.1's 24 hours. Lines inside fenced blocks are examples, not declarations,
-// and so is a field nested inside another list item (PX60-25).
+// 0.1's 24 hours. The field is read by openingPostFieldLine, which ignores
+// lines inside fenced blocks and fields nested inside another list item
+// (PX60-25).
 func selectedStaleInterval(issueBody, override string) (time.Duration, string, error) {
 	if strings.TrimSpace(override) != "" {
 		d, err := parseInterval(override)
@@ -1030,6 +1042,62 @@ func selectedStaleInterval(issueBody, override string) (time.Duration, string, e
 		}
 		return d, "--stale-interval", nil
 	}
+	line, found, err := openingPostFieldLine(issueBody, "Stale interval")
+	if err != nil {
+		return 0, "", err
+	}
+	if !found {
+		return 24 * time.Hour, "protocol default", nil
+	}
+	m := staleFieldRE.FindStringSubmatch(line)
+	if m == nil {
+		return 0, "", fmt.Errorf("issue opening post has an invalid Stale interval declaration: %q", strings.TrimSpace(line))
+	}
+	d, err := parseInterval(m[1] + " " + m[2])
+	if err != nil {
+		return 0, "", fmt.Errorf("issue opening post has an invalid Stale interval: %w", err)
+	}
+	return d, "issue body", nil
+}
+
+// selectedProtocol returns the ledger's protocol version and where it came
+// from: --protocol, the opening post's Protocol version field, or 0.1. The
+// flag wins over the opening post, as --stale-interval does (decision on
+// #66). Nothing branches on 0.2 yet: the 0.2 rules arrive with #67 and #68.
+func selectedProtocol(issueBody, override string) (entry.Protocol, string, error) {
+	if strings.TrimSpace(override) != "" {
+		p, err := entry.ParseProtocol(override)
+		if err != nil {
+			return "", "", fmt.Errorf("--protocol %q is invalid: %w", override, err)
+		}
+		return p, "--protocol", nil
+	}
+	line, found, err := openingPostFieldLine(issueBody, "Protocol version")
+	if err != nil {
+		return "", "", err
+	}
+	if !found {
+		return entry.Protocol01, "default", nil
+	}
+	m := protocolFieldLineRE.FindStringSubmatch(line)
+	if m == nil {
+		return "", "", fmt.Errorf("issue opening post has an invalid Protocol version declaration: %q", strings.TrimSpace(line))
+	}
+	p, err := entry.ParseProtocol(m[1])
+	if err != nil {
+		return "", "", fmt.Errorf("issue opening post has an invalid Protocol version: %w", err)
+	}
+	return p, "opening post", nil
+}
+
+// openingPostFieldLine returns the opening post's declaration of the named
+// field: its top-level "- **<label>:**" list item, if the post has one.
+// Lines inside fenced blocks are examples, not declarations, and so is a
+// field nested inside another list item (PX60-25); a fence opened inside a
+// list item ends with that item, a thematic break is not a list item, and a
+// quoted line is not a top-level item (PX60-33, CG60-11).
+func openingPostFieldLine(issueBody, label string) (string, bool, error) {
+	fieldLineRE := regexp.MustCompile(`^ {0,3}[-*] \*\*` + regexp.QuoteMeta(label) + `:\*\*`)
 	var value string
 	found := false
 	var fenceChar byte
@@ -1078,26 +1146,15 @@ func selectedStaleInterval(issueBody, override string) (time.Duration, string, e
 			nested = len(open) > 0
 			open = append(open, len(m))
 		}
-		if nested || !staleFieldLineRE.MatchString(line) {
+		if nested || !fieldLineRE.MatchString(line) {
 			continue
 		}
-		m := staleFieldRE.FindStringSubmatch(line)
-		if m == nil {
-			return 0, "", fmt.Errorf("issue opening post has an invalid Stale interval declaration: %q", strings.TrimSpace(line))
-		}
 		if found {
-			return 0, "", errors.New("issue opening post declares the Stale interval more than once")
+			return "", false, fmt.Errorf("issue opening post declares the %s more than once", label)
 		}
-		value, found = m[1]+" "+m[2], true
+		value, found = line, true
 	}
-	if !found {
-		return 24 * time.Hour, "protocol default", nil
-	}
-	d, err := parseInterval(value)
-	if err != nil {
-		return 0, "", fmt.Errorf("issue opening post has an invalid Stale interval: %w", err)
-	}
-	return d, "issue body", nil
+	return value, found, nil
 }
 
 // fenceMarker reports a fence line: up to three spaces, then three or more

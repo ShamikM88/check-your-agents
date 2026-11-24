@@ -28,6 +28,9 @@ type Options struct {
 	// AllowExternalCites lets Cites and Supersedes name entry IDs that are
 	// not on this ledger (a ledger that cites a rotated one, say).
 	AllowExternalCites bool
+	// Protocol is the ledger protocol version to check against. The zero
+	// value is protocol 0.1 (#66).
+	Protocol entry.Protocol
 }
 
 var lineRe = regexp.MustCompile(`^line (\d+): (.*)$`)
@@ -109,7 +112,7 @@ func CheckComments(comments []Comment, opt Options) []string {
 	}
 	// Every entry rule, across the whole ledger: a citation, a Supersedes
 	// or a duplicate entry ID can join two comments.
-	for _, p := range entry.Check(strings.Join(all, "\n\n")+"\n", entry.Options{AllowExternalCites: opt.AllowExternalCites}) {
+	for _, p := range entry.Check(strings.Join(all, "\n\n")+"\n", entry.Options{AllowExternalCites: opt.AllowExternalCites, Protocol: opt.Protocol}) {
 		m := lineRe.FindStringSubmatch(p)
 		if m == nil {
 			problems = append(problems, p)

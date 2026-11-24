@@ -72,3 +72,22 @@ func TestProtocolOpeningPostDeclaredOnce(t *testing.T) {
 		t.Fatalf("want a duplicate-declaration error, got %v", err)
 	}
 }
+
+// The --protocol flag wins over the opening post, as --stale-interval does,
+// and the report names the flag as the source (decision 2 on #66).
+func TestProtocolFlagOverridesTheOpeningPost(t *testing.T) {
+	body := protocolOpeningPost("- **Protocol version:** 0.1")
+	claim := reviewClaim(round2FirstID, round2FirstAt, round2Task, "Agent A", "Model 1", "", 101)
+	s := reviewSnapshot(claim)
+	s.IssueBody = &body
+	r, err := AuditSnapshot(s, AuditOptions{Protocol: "0.2"})
+	if err != nil {
+		t.Fatalf("AuditSnapshot: %v", err)
+	}
+	if r.Protocol != "0.2" || r.ProtocolSource != "--protocol" {
+		t.Errorf("got %s (%s), want 0.2 (--protocol)", r.Protocol, r.ProtocolSource)
+	}
+	if !strings.Contains(r.Text(), "Protocol: 0.2 (source: --protocol)") {
+		t.Errorf("the report must name the flag:\n%s", r.Text())
+	}
+}
