@@ -395,3 +395,5 @@ as stated, in the reference ledger or a scratch ledger.
 
 Changes are made in this file, with the maintainer's approval. As Appendix A says, an additive change raises the minor
 number and a breaking change raises the major number. Each ledger's opening post states the version it follows.
+Proposed changes for 0.2 are collected in [`protocol-0.2-draft.md`](protocol-0.2-draft.md), which is not part of the
+protocol.
