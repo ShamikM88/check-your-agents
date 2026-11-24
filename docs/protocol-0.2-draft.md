@@ -151,14 +151,18 @@ entries record what a person chose about an outcome; they don't change the task'
   > - **Contents:** the entry IDs of the OUTCOME and findings it covers, or, for a `close`, of the claims it closes,
   >   and an optional reason.
 
-  The task lifecycle section of `protocol.md`, which is explanatory, changes to match:
+  The task lifecycle section of `protocol.md`, which is explanatory, changes to match, and so does Appendix B of
+  `prd.md`, which it is drawn from, in the same change:
 
-  - its introduction: "any open claim can be closed by an OUTCOME or a person's DECISION `close`, or replaced by its
-    holder's revised CLAIM";
-  - the state diagram: a transition from each open state to closed, labelled "a DECISION `close`";
+  - its introduction: "any open claim can be closed by an OUTCOME, a RELEASE or a person's DECISION `close`, or
+    replaced by its holder's revised CLAIM" (0.1's introduction also leaves out the RELEASE);
+  - the state diagram: a new state, `Closed`, with an edge from each of Claimed, Active, Blocked and Stale, labelled
+    "a DECISION `close`";
   - the summary line: "*A claim stays open until an outcome, a release, a takeover or a DECISION `close` closes it.*";
-  - the paragraph after it: "DECISION entries record what a person chose about an outcome; apart from a DECISION
-    `close`, which closes the claims it cites, they don't change the task's state."
+  - the paragraph after it, second sentence: "A stale claim stays open until its holder posts again, another agent
+    takes it over with a CLAIM that supersedes it, or a person closes it with a DECISION `close`.";
+  - the same paragraph, third sentence: "DECISION entries record what a person chose about an outcome; apart from a
+    DECISION `close`, which closes the claims it cites, they don't change the task's state."
 
   No other meaning of `close` is in use on ledger #1.
 - **(ii) Add a value. Not chosen.** Keep `close` as it is and add `close a claim` with the meaning in (i). Leaves the
@@ -187,22 +191,26 @@ earlier comment wins." "Scope change: a revised CLAIM from the same holder that 
 **Proposed 0.2 text.** Replace the Conflict bullet's first sentence, "Conflict: an earlier open claim with the same
 task ID, or with declared files or areas that overlap.", with:
 
-> - **Conflict:** an earlier open claim from another holder with the same task ID, or with declared files or areas
->   that overlap. A holder's own earlier claim is not a conflict; replacing it is a scope change.
+> - **Conflict:** an earlier open claim with the same task ID, or with declared files or areas that overlap, other
+>   than a claim the new CLAIM names in Supersedes: replacing its holder's own claim that way is a scope change.
+
+A holder's second CLAIM that does not name its earlier one in Supersedes still conflicts with it, on the same task or
+on overlapping files, as in 0.1.
 
 In Post, then re-read, replace the sentence "On a conflict, it posts a RELEASE, or a revised CLAIM whose scope no
 longer overlaps." with:
 
 > On a conflict, it posts a RELEASE. If the conflict is only an overlap of files or areas between different task IDs,
-> it may instead post a revised CLAIM whose scope no longer overlaps. A conflict with another holder's open claim on
-> the same task ID is resolved only by a RELEASE, or later by a takeover once that claim is stale.
+> it may instead post a revised CLAIM whose scope no longer overlaps. A conflict on the same task ID is resolved only
+> by a RELEASE, or later by a takeover once the earlier claim is stale.
 
 "The earlier comment wins." stays, and the Scope change bullet is unchanged.
 
-**Change.** Clarifies. 0.1's Conflict bullet has no holder qualifier, but its Scope change bullet already lets a
-holder replace its own claim with a revised CLAIM, so 0.1 cannot mean a holder conflicts with itself; the new Conflict
-bullet says so. For another holder's claim on the same task, 0.1's definition already says a narrowed claim still
-conflicts, so no conforming 0.1 behaviour becomes invalid; what changes is the instruction an agent reads. If the
+**Change.** Clarifies. 0.1's Conflict bullet has no exception, but its Scope change bullet already lets a holder
+replace its own claim with a revised CLAIM that supersedes it, so 0.1 cannot mean that replacement is a conflict; the
+new Conflict bullet says so, and nothing else changes for a holder's own claims. For any other earlier open claim on
+the same task, 0.1's definition already says a narrowed claim still conflicts, so no conforming 0.1 behaviour becomes
+invalid; what changes is the instruction an agent reads. If the
 review reads it as removing a permitted behaviour, it is breaking, and the choice is between raising the major number
 and leaving the wording to 1.0.
 
@@ -269,10 +277,15 @@ which commit to give, with a passing fixture for a review OUTCOME and a release 
 
 ## D7. A route to the checked level
 
-**Decided on 2026-11-24: (a)**, after round 2 of the review on #63 (PX63-16). A CHECK that names no assertions covers
-every assertion in the entries it cites, as the check suite already reads one today. The other options were (b), a
-CHECK covers only what it names, which changes how the existing checks read 0.1 CHECKs, and (c), naming is required
-when the cited entry has more than one assertion, which makes some valid 0.1 CHECKs invalid.
+**Decided on 2026-11-24: (a)**, after round 2 of the review on #63 (PX63-16).
+
+- **(a) Names none, covers all. Chosen.** A CHECK that names no assertions covers every assertion in the entries it
+  cites. Today the check suite reads it that way only when the CHECK cites exactly one OUTCOME; 0.2 extends it to
+  every OUTCOME and STATUS a CHECK cites.
+- **(b) Covers only what it names. Not chosen.** A CHECK that names no assertions covers none. It changes how the
+  existing checks read a 0.1 CHECK with a bare verdict.
+- **(c) Naming required. Not chosen.** A CHECK must name its assertions when the cited entry has more than one. It
+  makes some valid 0.1 CHECKs invalid, which is breaking.
 
 **Problem.** Nothing in the ordinary workflow produces the checked level. The paste-in block leaves CHECK out, the
 agent-ledger skill has no step or example for it, and an entry's assertions cannot be told apart by a CHECK that
@@ -295,14 +308,16 @@ all"), and add to the entry template, after the CHECK's Method line:
 - **Covers:** <assertion numbers>    (CHECK; optional)
 ```
 
-**Change.** Additive: naming is optional, so every valid 0.1 CHECK stays valid. The reading of a CHECK that names
-none is the one the check suite already uses: a CHECK that names no assertion carries them all, and a bare
-`supported` or `contradicted` speaks for every assertion of the single OUTCOME it cites (`docs/checks.md`, the
-lifecycle check).
+**Change.** Additive: naming is optional, so every valid 0.1 CHECK stays valid. For a CHECK that cites one OUTCOME,
+the reading is the one the check suite already uses: a bare `supported` or `contradicted` speaks for every assertion
+of that OUTCOME (`docs/checks.md`, the lifecycle check). A CHECK that cites several entries, or a STATUS, is read the
+same way under 0.2; today the suite reports it as a verdict it cannot attribute.
 
 **Checks.** `entries`: the parser learns the `Covers` label, which it does not know today, and the assertion
-numbers a CHECK names exist on the cited entry. Kit: the block and the skill
-gain a CHECK step (K2).
+numbers a CHECK names exist on the cited entry. `lifecycle`: a verdict with no named assertions is attributed to
+every assertion of every OUTCOME and STATUS the CHECK cites, under 0.2 only, with fixtures for one cited entry,
+several, and a STATUS; `Covers`, when present, limits the verdict to the assertions it names. Kit: the block and the
+skill gain a CHECK step (K2).
 
 ## D8. An Entry ID is read from a clock
 
@@ -379,13 +394,21 @@ suffix."
 
 **Proposed 0.2 text.** Add to the Entry ID purpose:
 
-> If an entry on the ledger already has that ID, whoever wrote it, the author adds `-2`, `-3` and so on:
-> `CG-20261107T213648Z-2`.
+> If an entry on the ledger already has that ID, whoever wrote it, the author adds the lowest suffix not already on
+> the ledger: `-2`, then `-3` and so on, for example `CG-20261107T213648Z-2`. If two entries still end up sharing an
+> ID, because both were posted before either could see the other, the author of the later comment posts its entry
+> again with the lowest unused suffix, and a CORRECTION that names both comments.
+
+The 0.1 note on Entry-ID collisions ("post again a second later and correct the first. A later version may add a
+suffix.") is replaced by this rule.
 
 **Change.** Additive: every 0.1 ID stays valid.
 
-**Checks.** None accepts the suffix today. E2's entry-ID form, the Cites and Supersedes tokens, and the audit's ID form
-must all accept it; duplicate detection, which compares the full ID, is unchanged.
+**Checks.** None accepts the suffix today. Each place that reads an Entry ID must accept it and compare whole IDs,
+never a prefix or substring: E2's entry-ID form; the Cites and Supersedes tokens; the audit's ID form; the rotation
+check's citation test, which today asks whether Cites contains the claim's ID as a substring, so `…Z-2` would pass
+for `…Z`; and the lifecycle check's assertion-reference and verdict patterns, which accept only the unsuffixed form.
+Duplicate detection, which compares the full ID, is unchanged.
 
 ## K1. The `decision-brief` companion skill
 
