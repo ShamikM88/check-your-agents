@@ -13,8 +13,9 @@ var templatePlaceholder = regexp.MustCompile(`<[^>]*>`)
 
 // TestEntryTemplate_CorrectionLinesPassWhenFilledIn fills in the CORRECTION
 // lines of the entry template in docs/protocol.md exactly as printed, and
-// expects the entries check to accept them (#20, item 5; CG18-1, CG19-1).
-// An agent that copies the template must not get E6.
+// expects the entries check to accept them with no problem at all (#20,
+// item 5; CG18-1, CG19-1; PX63-12). An agent that copies the template must
+// not get E6, or any other rule.
 func TestEntryTemplate_CorrectionLinesPassWhenFilledIn(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "docs", "protocol.md"))
 	if err != nil {
@@ -48,9 +49,18 @@ func TestEntryTemplate_CorrectionLinesPassWhenFilledIn(t *testing.T) {
 		"- **Actor:** Claude Code, model example-model-1 (self-declared)\n" +
 		"- **Cites:** CG-20261107T225500Z\n" +
 		strings.Join(fields, "\n") + "\n"
-	for _, p := range Check(md, Options{AllowExternalCites: true}) {
-		if strings.Contains(p, "E6") {
-			t.Errorf("the template's CORRECTION lines, filled in as printed, fail the entries check: %s\nlines:\n%s", p, strings.Join(fields, "\n"))
+	for _, label := range []string{"Original", "Corrected", "Why", "Evidence"} {
+		found := false
+		for _, f := range fields {
+			if strings.HasPrefix(f, "- **"+label+":**") {
+				found = true
+			}
 		}
+		if !found {
+			t.Errorf("the template has no CORRECTION line for **%s:**", label)
+		}
+	}
+	for _, p := range Check(md, Options{AllowExternalCites: true}) {
+		t.Errorf("the template's CORRECTION lines, filled in as printed, fail the entries check: %s\nlines:\n%s", p, strings.Join(fields, "\n"))
 	}
 }
