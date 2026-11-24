@@ -40,7 +40,7 @@ The product has one purpose and three capabilities:
 | How many run several agents? | No survey found. 26.2% of Stack Overflow respondents use agents or automated workflows, which is a wider group | The core audience is unmeasured |
 | Who else serves this? | [One survey](https://redreamality.com/blog/coding-agent-done-claims-verification-survey/) maps gates, hooks, receipts and recorders for coding agents. [MAC](https://pypi.org/project/mac-agent/) and [Multi-Agent Ledger](https://github.com/Blackstonehealth/multi-agent-ledger) are free and overlap | The kit aims to compete on reach across tools, which it hasn't shown yet |
 
-No outside developer interviews are planned before 0.1. The release tests show the kit is portable and usable, not that anyone else needs it, so outside use is the gate for 0.2: at least three outside builders using 0.1 on real tasks, a proposed number.
+No outside developer interviews are planned before 0.1. The release tests show the kit is portable and usable, not that anyone else needs it. Outside use cannot start while the repository is private, so 0.2 is built before launch and the launch ships 0.2 (the maintainer's decision of 2026-11-24 on #20); outside use after launch shapes the version after 0.2.
 
 ## User journey
 
@@ -183,7 +183,7 @@ The skills are optional at this point. Users add them when they want the checks 
 
 ## Release plan and success measures
 
-**Release checks show the kit works; value measures show whether it helps.** The 30 November date applies to the core. The companion skills follow when they pass C1 and C2, and 0.2 waits for outside use.
+**Release checks show the kit works; value measures show whether it helps.** The 30 November date applies to the core. The companion skills follow when they pass C1 and C2, and the launch ships 0.2, built while the repository is private.
 
 1. Compare MAC and Multi-Agent Ledger in full, and adjust the requirements if needed.
 2. Write the protocol, paste-in block and reference ledger (R1 to R3).
@@ -191,7 +191,7 @@ The skills are optional at this point. Users add them when they want the checks 
 4. Run the second-repository and fresh-agent tests.
 5. Prepare and scan the public repository (R6).
 6. Adapt the companion skills (C1, C2).
-7. Publish the 0.1 core, then invite outside builders to try it on real tasks.
+7. Build protocol 0.2 and pass the graded runs under it, then publish the core with 0.2 and invite outside builders to try it on real tasks.
 
 **Release checks**, all before release:
 
@@ -216,7 +216,7 @@ The skills are optional at this point. Users add them when they want the checks 
 
 | Risk | Response |
 |---|---|
-| Few people have this exact problem | Public sources support the need, not adoption, so 0.2 waits until at least three outside builders have used 0.1 |
+| Few people have this exact problem | Public sources support the need, not adoption, so outside use after launch shapes the version after 0.2 |
 | Two agents claim the same or overlapping work | There's no atomic reservation. The re-read compares task IDs and declared scope, the later claim yields, and the docs state the limit |
 | The ledger looks more authoritative than it is | Evidence levels separate reported, evidenced and checked results; the docs say it isn't tamper-proof |
 | Similar tools already exist | Test reach across tools before claiming it, and credit overlapping projects openly |
