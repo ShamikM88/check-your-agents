@@ -184,7 +184,10 @@ the fields a type does not use.
 - **Head commit:** <sha>                      (OUTCOME)
 - **Result:** <completed | abandoned | handed off>   (OUTCOME; "handed off" names the next holder's CLAIM)
 - **Method:** <inspected | reproduced>, **Verdict:** <supported | contradicted | carried forward: reason>   (CHECK)
-- **Original:** / **Corrected:** / **Why:** / **Evidence:**   (CORRECTION)
+- **Original:** <the assertion as first posted>   (CORRECTION)
+- **Corrected:** <the assertion as it should read>   (CORRECTION)
+- **Why:** <why it changed>   (CORRECTION)
+- **Evidence:** <the evidence for the corrected assertion>   (CORRECTION)
 - **Decision:** <accept | return for changes | waive a finding | reject a finding | reassign a task | close>,
   **Person:** <name or declared prefix>, **Posted by:** <agent, if any>, **Reason:** <optional>   (DECISION)
 
