@@ -407,6 +407,9 @@ func runEntries(args []string) ([]string, error) {
 			if i+1 >= len(args) {
 				return nil, fmt.Errorf("%s needs a value; %s", args[i], usage)
 			}
+			if opt.Protocol != "" {
+				return nil, fmt.Errorf("--protocol may be supplied only once")
+			}
 			p, err := entry.ParseProtocol(args[i+1])
 			if err != nil {
 				return nil, err
@@ -496,11 +499,16 @@ func runLifecycle(args []string) ([]string, error) {
 	// come from the caller (decision 1 on #66).
 	var paths []string
 	opt := lifecycle.FileOptions{Protocol: entry.Protocol01}
+	seenProtocol := false
 	for i := 0; i < len(args); i++ {
 		if args[i] == "--protocol" {
 			if i+1 >= len(args) {
 				return nil, fmt.Errorf("%s needs a value; %s", args[i], usage)
 			}
+			if seenProtocol {
+				return nil, fmt.Errorf("--protocol may be supplied only once")
+			}
+			seenProtocol = true
 			p, err := entry.ParseProtocol(args[i+1])
 			if err != nil {
 				return nil, err
@@ -538,6 +546,9 @@ func runLifecycleAudit(args []string) ([]string, error) {
 			} else if args[i] == "--protocol" {
 				if opt.Protocol != "" {
 					return nil, fmt.Errorf("--protocol may be supplied only once")
+				}
+				if _, err := entry.ParseProtocol(args[i+1]); err != nil {
+					return nil, err
 				}
 				opt.Protocol = args[i+1]
 			} else {

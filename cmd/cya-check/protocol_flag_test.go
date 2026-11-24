@@ -128,9 +128,11 @@ func TestProtocolFlagRefusesUnknownValues(t *testing.T) {
 // An empty --protocol value is an error naming the empty value, not a
 // silent fallback to 0.1.
 func TestProtocolFlagRefusesAnEmptyValue(t *testing.T) {
-	_, err := runEntries([]string{"--protocol", "", protocolLedgerFile(t)})
-	if err == nil || !strings.Contains(err.Error(), `""`) {
-		t.Fatalf(`want an error naming the empty value, got %v`, err)
+	if _, err := runEntries([]string{"--protocol", "", protocolLedgerFile(t)}); err == nil || !strings.Contains(err.Error(), `""`) {
+		t.Fatalf(`entries: want an error naming the empty value, got %v`, err)
+	}
+	if _, err := runLifecycleAudit([]string{protocolSnapshotFile(t, ""), "--protocol", ""}); err == nil || !strings.Contains(err.Error(), `""`) {
+		t.Fatalf(`audit: want an error naming the empty value, got %v`, err)
 	}
 }
 
