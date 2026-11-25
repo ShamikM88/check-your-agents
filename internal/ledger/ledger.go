@@ -29,7 +29,9 @@ type Options struct {
 	// not on this ledger (a ledger that cites a rotated one, say).
 	AllowExternalCites bool
 	// Protocol is the ledger protocol version to check against. The empty
-	// value means protocol 0.1: read it with Protocol.Effective (#66).
+	// value means protocol 0.1: read it with Protocol.Effective (#66). Under
+	// 0.2 the entry rules change as entry.Check says, and a duplicated Entry
+	// ID that a CORRECTION repairs is an advisory (#67).
 	Protocol entry.Protocol
 }
 
@@ -66,6 +68,108 @@ func trimBlankLines(body string) (string, int) {
 // naming its comment. An empty slice means every comment is exactly one
 // valid entry. A ledger with no comment is a problem: nothing was checked.
 func CheckComments(comments []Comment, opt Options) []string {
+	return CheckCommentsReport(comments, opt).Problems
+}
+
+// Report is what CheckCommentsReport finds: the problems, which fail the
+// check, and the advisories, which are reported and do not.
+type Report struct {
+	Problems   []string
+	Advisories []string
+}
+
+// CheckCommentsReport is CheckComments with its advisories. Under protocol
+// 0.2, two or more comments that share an Entry ID are an advisory, not a
+// problem, once a CORRECTION names every one of them by link (D11, #67).
+func CheckCommentsReport(comments []Comment, opt Options) Report {
+	problems := checkComments(comments, opt)
+	if opt.Protocol.Effective() != entry.Protocol02 {
+		return Report{Problems: problems}
+	}
+	return correctedDuplicates(comments, problems)
+}
+
+var commentLinkRe = regexp.MustCompile(`#issuecomment-([0-9]+)`)
+
+// correctedDuplicates moves to the advisories each E2 duplicate problem of a
+// comment whose Entry ID every sharing comment of which a CORRECTION names by
+// link.
+func correctedDuplicates(comments []Comment, problems []string) Report {
+	byEntryID := map[string][]int64{}
+	type corr struct {
+		id    int64
+		links map[int64]bool
+	}
+	var corrections []corr
+	for _, c := range comments {
+		es := entry.Parse(normalizeNewlines(c.Body))
+		if len(es) == 0 {
+			continue
+		}
+		e := es[0]
+		if id := strings.TrimSpace(e.Fields["Entry ID"]); id != "" {
+			byEntryID[id] = append(byEntryID[id], c.ID)
+		}
+		if e.Type == "CORRECTION" {
+			links := map[int64]bool{}
+			for _, m := range commentLinkRe.FindAllStringSubmatch(e.Text, -1) {
+				if n, err := strconv.ParseInt(m[1], 10, 64); err == nil {
+					links[n] = true
+				}
+			}
+			corrections = append(corrections, corr{c.ID, links})
+		}
+	}
+	repaired := map[int64]string{} // comment -> the advisory's suffix
+	for id, ids := range byEntryID {
+		if len(ids) < 2 {
+			continue
+		}
+		for _, k := range corrections {
+			all := true
+			for _, c := range ids {
+				if !k.links[c] {
+					all = false
+				}
+			}
+			if all {
+				for _, c := range ids {
+					repaired[c] = fmt.Sprintf("%s is shared by comments %s, and the CORRECTION in comment %d names them all", id, joinIDs(ids), k.id)
+				}
+				break
+			}
+		}
+	}
+	var r Report
+	for _, p := range problems {
+		if strings.Contains(p, "E2: entry ID ") && strings.Contains(p, "is used by more than one entry") {
+			var c int64
+			if _, err := fmt.Sscanf(p, "comment %d,", &c); err == nil {
+				if why, ok := repaired[c]; ok {
+					r.Advisories = append(r.Advisories, fmt.Sprintf("comment %d: advisory: entry ID %s", c, why))
+					continue
+				}
+			}
+		}
+		r.Problems = append(r.Problems, p)
+	}
+	return r
+}
+
+// normalizeNewlines turns CRLF line ends into LF, as the comment pass does.
+func normalizeNewlines(s string) string {
+	return strings.ReplaceAll(s, "\r\n", "\n")
+}
+
+func joinIDs(ids []int64) string {
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		parts[i] = strconv.FormatInt(id, 10)
+	}
+	return strings.Join(parts, " and ")
+}
+
+func checkComments(comments []Comment, opt Options) []string {
 	if len(comments) == 0 {
 		return []string{"no comment was read: the ledger check checked nothing"}
 	}

@@ -17,7 +17,7 @@ From the repository root:
 
 ```bash
 go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + words + results + guide + release + links + scan
-go run ./cmd/cya-check entries <ledger.md>                   # E2-E9, entry shapes
+go run ./cmd/cya-check entries <ledger.md>                   # E2-E9 (E10, E11 under 0.2), entry shapes
 go run ./cmd/cya-check entries <ledger.md> --protocol 0.1     # the ledger's protocol version (default 0.1)
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
 go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outside cites as known IDs
@@ -94,6 +94,18 @@ Per rule:
 | E8 | with `--exported`, an entry that is an exported copy of a ledger requires Source URI and Time, non-empty |
 | E9 | every `Cites` value must be a list of well-formed entry IDs (comma- or semicolon-separated), and each cited entry ID exists in the same file; a `Cites` value with prose and no well-formed entry ID fails. An entry never cites itself. A `Cites` or `Supersedes` of separators and white space only (`,;`, a non-breaking space included) names no entry and fails. A `Supersedes` value must be a well-formed entry ID of an earlier entry in the same file: not the entry itself, and not one after it. `--allow-external-cites` lets a citation or a `Supersedes` name an entry that is not in the file; it does not waive the well-formed entry ID |
 
+#### Protocol 0.2 (`--protocol 0.2`, #67)
+
+Read as 0.2, the entries check applies these rules as well. Read as 0.1 (the
+default), it checks exactly as above: `Check in by` and `Covers` are labels it
+does not know, so they are ignored, and a suffixed Entry ID fails E2.
+
+| Rule | What it checks under 0.2 |
+|------|----------------|
+| E2 | an Entry ID may end in a suffix of `-2` or more (`CG-20261107T213648Z-2`, D11); `-1` and a leading zero (`-02`) are not suffixes. Every ID is compared whole, so `…Z-2` never stands for `…Z`. The same form applies to the IDs in `Cites` and `Supersedes` (E9) |
+| E10 | `Check in by` (D1) appears only on a CLAIM or STATUS. Its value is a UTC time, `2026-11-24T18:00:00Z`, not before the entry's own Entry ID time, or a whole positive number of minutes, hours or days (`90 minutes`, `1 hour`, `2 days`), counted from the Entry ID time. Nothing may follow the value |
+| E11 | `Covers` (D7) appears only on a CHECK. Its value is one or more items, `assertion 2` or `assertions 1 and 3`, each optionally followed by `of <entry ID>`, separated by `, `, ` and ` or `, and `. A named entry must be one the CHECK cites. When the CHECK cites more than one entry in the file that holds assertions (an OUTCOME or STATUS with at least one), every item names its entry. Each named assertion must exist on its entry. An entry on another ledger cannot be read, so its numbers are not checked |
+
 ### A ledger as GitHub stores it (`entries --comments`)
 
 `entries --comments <comments.json> --issue N` reads the comments of issue N
@@ -118,6 +130,12 @@ unit:
   fenced blocks with the comment, so a fence a comment leaves open is closed
   at its end and cannot hide the next comment's entry, and a near-miss
   heading inside such a fence is still reported.
+
+Under 0.2 (`--protocol 0.2`), comments that share an Entry ID are an
+advisory, printed and not failing the check, once a CORRECTION names every one
+of them by link (`#issuecomment-<id>`): D11's repair reposts the later entry
+with a suffix and leaves both comments as they are. A CORRECTION that names
+only some of them repairs nothing, and the duplicate stays a problem.
 
 A ledger with no comment in the snapshot is a problem, because nothing was
 checked. `--allow-external-cites` lets a ledger cite a rotated one.
