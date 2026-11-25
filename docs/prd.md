@@ -8,7 +8,7 @@ This copy is the repository record of the PRD. Appendix A is frozen as protocol 
 
 Tagline: "Your agent says it's done. Here's how to check."
 
-**Status:** pre-build draft, revised after two external product reviews. The core was built as version 0.1, targeted for 30 November 2026, and uses a GitHub issue as its ledger; it launches with protocol 0.2, built while the repository is private (the maintainer's decision of 2026-11-24 on #20). Appendix A was frozen as protocol 0.1 on 7 November 2026. Any later change to it is a versioned protocol change, made in the repository.
+**Status:** the pre-build draft that started the build, revised after two external product reviews. The 0.1 core is targeted for 30 November 2026 and uses a GitHub issue as its ledger. The launch ships it with protocol 0.2, built while the repository is private, and the launch date is the maintainer's call (the maintainer's decision of 2026-11-24 on #20). Appendix A was frozen as protocol 0.1 on 7 November 2026. Any later change to it is a versioned protocol change, made in the repository.
 
 ## Problem and users
 
@@ -57,7 +57,7 @@ No outside developer interviews are planned before 0.1. The release tests show t
 
 ## Scope
 
-**Version 0.1 proves one workflow on GitHub, and the core needs no install.** The core was built to 0.1 by 30 November and launches with protocol 0.2. The companion skills ship as separate 0.1 releases once they pass their own criteria, and the core works without them.
+**Version 0.1 proves one workflow on GitHub, and the core needs no install.** The 0.1 core is targeted for 30 November, and launches with protocol 0.2. The companion skills ship as separate 0.1 releases once they pass their own criteria, and the core works without them.
 
 | Release | Part | Item | What it does |
 |---|---|---|---|

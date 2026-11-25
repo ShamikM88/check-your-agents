@@ -101,7 +101,7 @@ on 14 November, before R2 to R5 are built. Anything R3 drafts before then is pro
 
 ## Calendar
 
-Target dates. The core must land by Monday 30 November 2026.
+Target dates. The 0.1 core must land by Monday 30 November 2026; the launch, with protocol 0.2, has no date yet.
 
 | Dates (2026) | Work |
 |---|---|
