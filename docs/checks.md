@@ -18,10 +18,12 @@ From the repository root:
 ```bash
 go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + words + results + guide + release + links + scan
 go run ./cmd/cya-check entries <ledger.md>                   # E2-E9, entry shapes
+go run ./cmd/cya-check entries <ledger.md> --protocol 0.1     # the ledger's protocol version (default 0.1)
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
 go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outside cites as known IDs
 go run ./cmd/cya-check entries --comments <comments.json> --issue N  # a ledger as GitHub stores it, one comment per entry
 go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> # expected state, format 1 or 2
+go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> --protocol 0.1  # its protocol version (default 0.1)
 go run ./cmd/cya-check frozen                                 # protocol.md vs docs/prd.md Appendix A
 go run ./cmd/cya-check skills <path/to/skill-dir>            # S1-S16
 go run ./cmd/cya-check words                                  # paste-in block word count
@@ -235,7 +237,7 @@ commands check a real issue ledger without a hand-written expected file:
 
 ```sh
 cya-check lifecycle export <owner/repo> <issue> <snapshot.json>
-cya-check lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--allow-external-cites]
+cya-check lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--protocol 0.1|0.2] [--allow-external-cites]
 ```
 
 `export` reads the issue opening post and every page of comments with the
@@ -286,6 +288,31 @@ even a missing or malformed one; without a valid `captured_at`, an explicit
 `--as-of` is required. `--as-of` applies to
 every rule: a comment created after it is not read at all, so it neither
 closes, blocks nor validates anything. A stale claim is still open.
+
+**The ledger's protocol version.** The audit reads the opening post's
+`Protocol version` field the same way: a top-level list item
+`- **Protocol version:** 0.1` (ledger #1 declares `0.1`), read by the same
+scanner, so a line inside a fence, a nested list item, a quoted line or a
+prose mention is not the declaration, and two top-level declarations are
+refused. As for the interval, the version is the field's leading token and
+a note after it is ignored: `0.1 (see protocol.md)` reads `0.1`, while
+`0.2.0` or `0.2.x` is not read as `0.2`. Only `0.1` and `0.2` are accepted;
+any other value, including an empty one, is an error that names it, and a
+ledger that declares no field is read as `0.1`. Each declaration is checked
+as it is found, so an invalid one is reported as invalid even when a second
+declaration follows it. The `--protocol` flag overrides either, as
+`--stale-interval` does, and the report states the version and where it came
+from (`--protocol`, `opening post` or `default`). The two fields name their
+sources differently for the same place: the interval's are `issue body` and
+`protocol default`, which are kept so the existing report does not change. Nothing yet branches on `0.2`:
+the 0.2 rules arrive with #67 (entries) and #68 (lifecycle and the audit), so
+a 0.2 ledger is checked by the 0.1 rules until then.
+
+`entries` and `lifecycle` read files with no opening post, so they take
+`--protocol` too, defaulting to `0.1`. Both validate the value and refuse an
+unknown one, an empty one or a repeat; neither changes a check yet. The flag
+goes after `lifecycle`'s subcommand and after the audit's snapshot path; in
+front of either, the usage line is printed.
 
 **Ownership.** Entries are applied in GitHub posting order: `created_at`,
 then comment ID for comments posted in the same second. Holders are compared

@@ -100,11 +100,11 @@ func usage() {
 
 subcommands:
   all                                   run the repository's own checks (see docs/checks.md)
-  entries <file> [--exported] [--allow-external-cites]
-  entries --comments <comments.json> --issue <N> [--allow-external-cites]
-  lifecycle <ledger.md> <expected.json>
+  entries <file> [--protocol 0.1|0.2] [--exported] [--allow-external-cites]
+  entries --comments <comments.json> --issue <N> [--protocol 0.1|0.2] [--allow-external-cites]
+  lifecycle <ledger.md> <expected.json> [--protocol 0.1|0.2]
   lifecycle export <owner/repo> <issue> <snapshot.json>
-  lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--allow-external-cites]
+  lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--protocol 0.1|0.2] [--allow-external-cites]
   frozen [protocol.md] [prd.md]
   skills [path...]
   words [file]
@@ -392,7 +392,7 @@ func envDenylist() ([]string, bool) {
 }
 
 func runEntries(args []string) ([]string, error) {
-	const usage = "usage: cya-check entries <file> [--exported] [--allow-external-cites] | entries --comments <comments.json> --issue <N> [--allow-external-cites]"
+	const usage = "usage: cya-check entries <file> [--protocol 0.1|0.2] [--exported] [--allow-external-cites] | entries --comments <comments.json> --issue <N> [--protocol 0.1|0.2] [--allow-external-cites]"
 	var opt entry.Options
 	var files []string
 	var comments string
@@ -403,6 +403,19 @@ func runEntries(args []string) ([]string, error) {
 			opt.Exported = true
 		case "--allow-external-cites":
 			opt.AllowExternalCites = true
+		case "--protocol":
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("%s needs a value; %s", args[i], usage)
+			}
+			if opt.Protocol != "" {
+				return nil, fmt.Errorf("--protocol may be supplied only once")
+			}
+			p, err := entry.ParseProtocol(args[i+1])
+			if err != nil {
+				return nil, err
+			}
+			opt.Protocol = p
+			i++
 		case "--comments", "--issue":
 			if i+1 >= len(args) {
 				return nil, fmt.Errorf("%s needs a value; %s", args[i], usage)
@@ -448,7 +461,7 @@ func runEntries(args []string) ([]string, error) {
 			lc = append(lc, ledger.Comment{ID: c.ID, Body: c.Body})
 		}
 		fmt.Printf("%d comments read on issue %d\n", len(lc), issue)
-		return ledger.CheckComments(lc, ledger.Options{AllowExternalCites: opt.AllowExternalCites}), nil
+		return ledger.CheckComments(lc, ledger.Options{AllowExternalCites: opt.AllowExternalCites, Protocol: opt.Protocol}), nil
 	}
 	if len(files) != 1 || issue != 0 {
 		return nil, fmt.Errorf(usage)
@@ -461,6 +474,7 @@ func runEntries(args []string) ([]string, error) {
 }
 
 func runLifecycle(args []string) ([]string, error) {
+	const usage = "usage: cya-check lifecycle <ledger.md> <expected.json> [--protocol 0.1|0.2]"
 	if len(args) > 0 {
 		switch args[0] {
 		case "export":
@@ -480,23 +494,54 @@ func runLifecycle(args []string) ([]string, error) {
 			return runLifecycleAudit(args[1:])
 		}
 	}
-	// Keep the original expected-file command unchanged.
-	if len(args) != 2 {
-		return nil, fmt.Errorf("usage: cya-check lifecycle <ledger.md> <expected.json>")
+	// The expected-file command keeps its two paths, with an optional
+	// --protocol: a ledger file has no opening post, so the version can only
+	// come from the caller (decision 1 on #66).
+	var paths []string
+	opt := lifecycle.FileOptions{Protocol: entry.Protocol01}
+	seenProtocol := false
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--protocol" {
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("%s needs a value; %s", args[i], usage)
+			}
+			if seenProtocol {
+				return nil, fmt.Errorf("--protocol may be supplied only once")
+			}
+			seenProtocol = true
+			p, err := entry.ParseProtocol(args[i+1])
+			if err != nil {
+				return nil, err
+			}
+			opt.Protocol = p
+			i++
+			continue
+		}
+		if args[i] == "audit" || args[i] == "export" {
+			// A flag before the subcommand would read the subcommand as a
+			// path (PX70-3).
+			return nil, fmt.Errorf("lifecycle %s takes its flags after the subcommand; %s", args[i], usage)
+		}
+		paths = append(paths, args[i])
 	}
-	return lifecycle.CheckFile(args[0], args[1])
+	if len(paths) != 2 {
+		return nil, fmt.Errorf(usage)
+	}
+	return lifecycle.CheckFileWithOptions(paths[0], paths[1], opt)
 }
 
 func runLifecycleAudit(args []string) ([]string, error) {
-	const usage = "usage: cya-check lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--allow-external-cites]"
-	if len(args) < 1 {
+	const usage = "usage: cya-check lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--protocol 0.1|0.2] [--allow-external-cites]"
+	// The snapshot path comes first; a flag in its place is refused with the
+	// usage line rather than read as an unknown option (PX70-3).
+	if len(args) < 1 || strings.HasPrefix(args[0], "--") {
 		return nil, fmt.Errorf(usage)
 	}
 	path := args[0]
 	var opt lifecycle.AuditOptions
 	for i := 1; i < len(args); i++ {
 		switch args[i] {
-		case "--as-of", "--stale-interval":
+		case "--as-of", "--stale-interval", "--protocol":
 			if i+1 >= len(args) {
 				return nil, fmt.Errorf("%s needs a value; %s", args[i], usage)
 			}
@@ -505,6 +550,14 @@ func runLifecycleAudit(args []string) ([]string, error) {
 					return nil, fmt.Errorf("--as-of may be supplied only once")
 				}
 				opt.AsOf = args[i+1]
+			} else if args[i] == "--protocol" {
+				if opt.Protocol != "" {
+					return nil, fmt.Errorf("--protocol may be supplied only once")
+				}
+				if _, err := entry.ParseProtocol(args[i+1]); err != nil {
+					return nil, err
+				}
+				opt.Protocol = args[i+1]
 			} else {
 				if opt.StaleInterval != "" {
 					return nil, fmt.Errorf("--stale-interval may be supplied only once")
