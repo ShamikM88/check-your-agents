@@ -30,7 +30,7 @@ func TestV02LifecycleFixtures(t *testing.T) {
 		{"close", "claim CL-20261112T090000Z: computed open, expected closed"},
 		{"check-in-by", "claim CL-20261112T090000Z: computed open, expected stale"},
 		{"short-ids", "decision PM-20261112T100000Z: computed [example/app#36:CG-13], expected"},
-		{"suffix", "claim CL-20261112T090000Z: computed released, expected open"},
+		{"suffix", "claim CL-20261112T090000Z: computed superseded, expected open"},
 		{"covers", "check CG-20261112T110000Z: verdict CL-20261112T093000Z#1 is expected but not computed"},
 		{"rotation-last-entry", "rotation: carry-over CG-20261112T093500Z does not cite the claim CG-20261112T090000Z"},
 	} {

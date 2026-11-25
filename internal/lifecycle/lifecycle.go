@@ -173,7 +173,7 @@ func (s *State) entryByID(id string) (indexed, bool) {
 // an assertion is attributed to the single OUTCOME among the CHECK's
 // Cites; a verdict that cannot be attributed, or that names an
 // assertion the OUTCOME does not have, is a problem.
-func computeCheckVerdicts(kept []indexed) (map[string]map[string]string, []string) {
+func computeCheckVerdicts(kept []indexed, r rules) (map[string]map[string]string, []string) {
 	verdicts := map[string]map[string]string{}
 	var problems []string
 	byID := map[string]indexed{}
@@ -189,17 +189,24 @@ func computeCheckVerdicts(kept []indexed) (map[string]map[string]string, []strin
 		if v == "" {
 			continue
 		}
+		// The entries a verdict can speak for: the cited OUTCOMEs, and under
+		// 0.2 every cited OUTCOME and STATUS that holds assertions (D7).
 		citedOutcomes := func() []string {
 			var cited []string
-			for _, tok := range strings.FieldsFunc(field(ch.e, "Cites"), func(r rune) bool { return r == ',' || r == ';' }) {
+			for _, tok := range strings.FieldsFunc(field(ch.e, "Cites"), func(c rune) bool { return c == ',' || c == ';' }) {
 				tok = strings.TrimSpace(tok)
-				if o, ok := byID[tok]; ok && o.e.Type == "OUTCOME" {
+				o, ok := byID[tok]
+				if ok && (o.e.Type == "OUTCOME" || (r.v02 && entry.AssertionHolder(o.e))) {
 					cited = append(cited, tok)
 				}
 			}
 			return cited
 		}
-		matches := verdictRe.FindAllStringSubmatch(v, -1)
+		holderWord := "OUTCOME"
+		if r.v02 {
+			holderWord = "OUTCOME or STATUS that holds assertions"
+		}
+		matches := r.verdict.FindAllStringSubmatch(v, -1)
 		if len(matches) == 0 {
 			if carriedForwardRe.MatchString(v) {
 				continue
@@ -214,6 +221,13 @@ func computeCheckVerdicts(kept []indexed) (map[string]map[string]string, []strin
 			// form, and must not be accepted behind the bare word.
 			if assertionWordRe.MatchString(v) {
 				problems = append(problems, fmt.Sprintf("check %s: part of its verdict is not in a recognised form (a bare verdict cannot be followed by a clause about an assertion)", id))
+				continue
+			}
+			// Under 0.2 a bare verdict speaks for every assertion of every
+			// cited OUTCOME and STATUS, or for the assertions its Covers
+			// names (D7).
+			if r.v02 {
+				problems = append(problems, bareVerdict02(ch.e, id, bare[1], citedOutcomes(), byID, verdicts)...)
 				continue
 			}
 			// A bare verdict speaks for every assertion of the one OUTCOME
@@ -246,13 +260,13 @@ func computeCheckVerdicts(kept []indexed) (map[string]map[string]string, []strin
 				if len(cited) == 1 {
 					outcomeID = cited[0]
 				} else {
-					problems = append(problems, fmt.Sprintf("check %s: its verdict names assertion %d but its Cites do not name exactly one OUTCOME, so the verdict cannot be attributed", id, n))
+					problems = append(problems, fmt.Sprintf("check %s: its verdict names assertion %d but its Cites do not name exactly one %s, so the verdict cannot be attributed", id, n, holderWord))
 					continue
 				}
 			}
 			o, ok := byID[outcomeID]
-			if !ok || o.e.Type != "OUTCOME" {
-				problems = append(problems, fmt.Sprintf("check %s: its verdict names %s, which is not an OUTCOME in the ledger", id, outcomeID))
+			if !ok || (o.e.Type != "OUTCOME" && !(r.v02 && entry.AssertionHolder(o.e))) {
+				problems = append(problems, fmt.Sprintf("check %s: its verdict names %s, which is not an %s in the ledger", id, outcomeID, holderWord))
 				continue
 			}
 			has := false
@@ -294,6 +308,19 @@ func Compute(entries []entry.Entry, asOf, staleInterval string) (map[string]stri
 // rotation comparison walks). It applies the same input rules as
 // Compute and returns the same errors.
 func ComputeState(entries []entry.Entry, asOf, staleInterval string) (*State, error) {
+	return computeState(entries, asOf, staleInterval, rulesFor(""))
+}
+
+// ComputeStateFor is ComputeState for the given protocol version. Under
+// 0.2 (#68): a DECISION close closes the claims it cites (D3), the holder's
+// latest Check in by replaces the stale interval (D1), short finding IDs
+// count (D10), IDs are compared whole (D11), and a CHECK's bare verdict
+// covers every cited OUTCOME and STATUS, or what its Covers names (D7).
+func ComputeStateFor(entries []entry.Entry, asOf, staleInterval string, p entry.Protocol) (*State, error) {
+	return computeState(entries, asOf, staleInterval, rulesFor(p))
+}
+
+func computeState(entries []entry.Entry, asOf, staleInterval string, r rules) (*State, error) {
 	claims := map[string]string{}
 	decisions := map[string][]string{}
 
@@ -339,7 +366,7 @@ func ComputeState(entries []entry.Entry, asOf, staleInterval string) (*State, er
 		}
 		seen := map[string]bool{}
 		var ids []string
-		for _, id := range findingIDRe.FindAllString(e.Text, -1) {
+		for _, id := range r.findingIDs(e.Text) {
 			if !seen[id] {
 				seen[id] = true
 				ids = append(ids, id)
@@ -364,7 +391,7 @@ func ComputeState(entries []entry.Entry, asOf, staleInterval string) (*State, er
 			}
 			switch o.e.Type {
 			case "CLAIM":
-				if strings.Contains(field(o.e, "Supersedes"), id) {
+				if r.cites(field(o.e, "Supersedes"), id) {
 					superseded = true
 				}
 			case "RELEASE":
@@ -378,6 +405,10 @@ func ComputeState(entries []entry.Entry, asOf, staleInterval string) (*State, er
 			}
 		}
 
+		if r.closesByDecision(kept, ci, id) {
+			closed = true
+		}
+
 		switch {
 		case superseded:
 			state = "superseded"
@@ -387,17 +418,24 @@ func ComputeState(entries []entry.Entry, asOf, staleInterval string) (*State, er
 			state = "closed"
 		default:
 			// Stale: no entry from the holder for this task, at or after the
-			// claim, within the stale interval before the as-of time.
+			// claim, within the stale interval before the as-of time. Under
+			// 0.2 the Check in by of the holder's latest entry, when it has
+			// one, replaces the interval (D1).
 			last, _ := entryTime(c)
+			latest := c
 			for _, o := range byTask[task] {
 				if o.pos < ci || field(o.e, "Actor") != field(c, "Actor") {
 					continue
 				}
-				if t, ok := entryTime(o.e); ok && t.After(last) {
-					last = t
+				if t, ok := entryTime(o.e); ok && !t.Before(last) {
+					last, latest = t, o.e
 				}
 			}
-			if asOfTime.Sub(last) > interval {
+			if d, ok := r.deadline(latest); ok {
+				if asOfTime.After(d) {
+					state = "stale"
+				}
+			} else if asOfTime.Sub(last) > interval {
 				state = "stale"
 			}
 		}
@@ -428,7 +466,7 @@ func ComputeState(entries []entry.Entry, asOf, staleInterval string) (*State, er
 				if ch.pos <= o.pos || ch.e.Type != "CHECK" {
 					continue
 				}
-				if !strings.Contains(field(ch.e, "Cites"), id) {
+				if !r.cites(field(ch.e, "Cites"), id) {
 					continue
 				}
 				// The carry-forward is read only from the Method field's
@@ -437,7 +475,7 @@ func ComputeState(entries []entry.Entry, asOf, staleInterval string) (*State, er
 				if verdict == "" || !carriedForwardRe.MatchString(verdict) {
 					continue
 				}
-				refs := assertionRefRe.FindAllStringSubmatch(verdict, -1)
+				refs := r.assertionRef.FindAllStringSubmatch(verdict, -1)
 				if len(refs) == 0 {
 					// A carry-forward that names no assertion carries them all.
 					for _, a := range e.Assertions {
@@ -482,7 +520,7 @@ func ComputeState(entries []entry.Entry, asOf, staleInterval string) (*State, er
 		}
 		assertionLevels[field(e, "Entry ID")] = levels
 	}
-	checkVerdicts, verdictProblems := computeCheckVerdicts(keptIndexed)
+	checkVerdicts, verdictProblems := computeCheckVerdicts(keptIndexed, r)
 
 	return &State{
 		Claims:          claims,
@@ -506,11 +544,20 @@ func ComputeState(entries []entry.Entry, asOf, staleInterval string) (*State, er
 // unchanged, and the rotation. Any other format value is rejected with
 // a clear message.
 func Compare(entries []entry.Entry, exp *Expected) []string {
+	return compare(entries, exp, rulesFor(""))
+}
+
+// CompareFor is Compare for the given protocol version (#68).
+func CompareFor(entries []entry.Entry, exp *Expected, p entry.Protocol) []string {
+	return compare(entries, exp, rulesFor(p))
+}
+
+func compare(entries []entry.Entry, exp *Expected, r rules) []string {
 	var problems []string
 	if exp.Format != 1 && exp.Format != 2 {
 		return []string{fmt.Sprintf("the expected-state format is %d, want 1 or 2", exp.Format)}
 	}
-	state, err := ComputeState(entries, exp.AsOf, exp.StaleInterval)
+	state, err := computeState(entries, exp.AsOf, exp.StaleInterval, r)
 	if err != nil {
 		return []string{err.Error()}
 	}
@@ -569,7 +616,7 @@ func Compare(entries []entry.Entry, exp *Expected) []string {
 		problems = append(problems, compareAssertionLevels(exp.AssertionLevels, state)...)
 		problems = append(problems, compareChecks(exp.Checks, state)...)
 		if exp.Rotation != nil {
-			problems = append(problems, compareRotation(exp.Rotation, state, exp.StaleInterval)...)
+			problems = append(problems, compareRotation(exp.Rotation, state, exp.StaleInterval, r)...)
 		}
 		problems = append(problems, state.Problems...)
 	}
@@ -701,7 +748,7 @@ func compareChecks(want map[string]CheckExpectation, state *State) []string {
 // task ID that cites the claim. Completeness: every claim open or stale
 // at the marker's time before the marker (except on the marker's own
 // task) must be carried.
-func compareRotation(rot *Rotation, state *State, staleInterval string) []string {
+func compareRotation(rot *Rotation, state *State, staleInterval string, r rules) []string {
 	var problems []string
 	marker, ok := state.entryByID(rot.Marker)
 	if !ok || marker.e.Type != "STATUS" {
@@ -728,7 +775,7 @@ func compareRotation(rot *Rotation, state *State, staleInterval string) []string
 			kept = append(kept, k.e)
 		}
 	}
-	atMarker, err := ComputeState(kept, markerTime.Format(time.RFC3339), staleInterval)
+	atMarker, err := computeState(kept, markerTime.Format(time.RFC3339), staleInterval, r)
 	if err != nil {
 		problems = append(problems, fmt.Sprintf("rotation: %v", err))
 		return problems
@@ -772,8 +819,17 @@ func compareRotation(rot *Rotation, state *State, staleInterval string) []string
 		if field(by.e, "Actor") != field(claim.e, "Actor") {
 			problems = append(problems, fmt.Sprintf("rotation: carry-over %s is by %q, but claim %s is by %q: the actor differs", c.By, field(by.e, "Actor"), c.Claim, field(claim.e, "Actor")))
 		}
-		if !strings.Contains(field(by.e, "Cites"), c.Claim) {
-			problems = append(problems, fmt.Sprintf("rotation: carry-over %s does not cite the claim %s", c.By, c.Claim))
+		if !r.v02 {
+			if !strings.Contains(field(by.e, "Cites"), c.Claim) {
+				problems = append(problems, fmt.Sprintf("rotation: carry-over %s does not cite the claim %s", c.By, c.Claim))
+			}
+		} else {
+			// Under 0.2 it cites the claim, the task's last entry before the
+			// marker, or both (D5).
+			last := lastEntryBefore(state, c.Task, marker.pos)
+			if !r.cites(field(by.e, "Cites"), c.Claim) && (last == "" || !r.cites(field(by.e, "Cites"), last)) {
+				problems = append(problems, fmt.Sprintf("rotation: carry-over %s cites neither the claim %s nor the task's last entry before the marker, %s", c.By, c.Claim, valueOrDash(last)))
+			}
 		}
 	}
 	markerTask := field(marker.e, "Task ID")
@@ -799,7 +855,8 @@ func compareRotation(rot *Rotation, state *State, staleInterval string) []string
 // FileOptions controls a comparison of a ledger with an expected-state file.
 type FileOptions struct {
 	// Protocol is the ledger protocol version to check against. The empty
-	// value means protocol 0.1: read it with Protocol.Effective, and no check branches on 0.2 yet (#66).
+	// value means protocol 0.1: read it with Protocol.Effective. Under 0.2 the
+	// rules of ComputeStateFor apply (#68).
 	Protocol entry.Protocol
 }
 
@@ -810,9 +867,8 @@ func CheckFile(ledgerPath, expectedPath string) ([]string, error) {
 }
 
 // CheckFileWithOptions reads the ledger and the expected-state file and
-// returns the differences, if any, for the selected protocol version. No
-// rule reads opt.Protocol yet: the 0.2 lifecycle rules arrive with #68, and
-// read it with Protocol.Effective.
+// returns the differences, if any, for the selected protocol version: 0.1,
+// or 0.2 with the rules CompareFor applies (#68).
 func CheckFileWithOptions(ledgerPath, expectedPath string, opt FileOptions) ([]string, error) {
 	ledgerBytes, err := os.ReadFile(ledgerPath)
 	if err != nil {
@@ -826,7 +882,7 @@ func CheckFileWithOptions(ledgerPath, expectedPath string, opt FileOptions) ([]s
 	if err != nil {
 		return nil, fmt.Errorf("parse %s: %w", expectedPath, err)
 	}
-	return Compare(entry.Parse(string(ledgerBytes)), exp), nil
+	return CompareFor(entry.Parse(string(ledgerBytes)), exp, opt.Protocol), nil
 }
 
 // ParseExpected decodes an expected-state file. A format 1 file is read as

@@ -189,6 +189,20 @@ that differs from the expected one, a claim present on one side only, a
 stale result or decision present on one side only — is one finding, and
 findings are sorted.
 
+#### Protocol 0.2 (`--protocol 0.2`, #68)
+
+Read as 0.2, the lifecycle check computes the state with these rules as well.
+Read as 0.1 (the default), it computes it exactly as above.
+
+| Item | Under 0.2 |
+|------|-----------|
+| D3 | a DECISION whose value is `close` closes every claim it cites that comes before it: the claim's state is `closed` |
+| D1 | a claim is stale once the `Check in by` of its holder's latest entry on the task has passed, whatever the stale interval; when that entry has no `Check in by`, or one the entries check refuses (E10), the stale interval applies as before |
+| D10 | a DECISION's finding IDs include the short form `prefixPR-n` (`CG36-12`), for findings in the ledger's own repository, as well as the full form |
+| D11 | `Supersedes`, `Cites` and the `assertion N of <entry ID>` references compare whole IDs and accept the suffix, so `…Z-2` never stands for `…Z` (under 0.1 the check keeps its substring test) |
+| D7 | a CHECK's bare `supported` or `contradicted` covers every assertion of every OUTCOME and STATUS it cites that holds assertions; with a `Covers`, it covers only the assertions `Covers` names. A per-assertion verdict may name a STATUS's assertion. Assertion levels are still compared for OUTCOMEs only |
+| D5 | a rotation carry-over passes when it cites the claim, the task's last entry before the marker, or both; one that cites neither fails, naming both |
+
 ### Format 2 sections
 
 A format 2 file adds three optional sections, so that every protocol test case
@@ -407,9 +421,33 @@ cited claim closes and the mismatch is reported); allowed external
 Supersedes or handover references that cannot be checked in this snapshot
 (`EXTERNAL-SUPERSEDES`, `HANDOVER-EXTERNAL-CLAIM`); an entry left out of
 ownership (`LIFECYCLE-SKIPPED`); a `close` DECISION (which has no lifecycle
-effect in 0.1); and open claims on different Task IDs, whose declared scopes
+effect in 0.1; see 0.2 below); and open claims on different Task IDs, whose declared scopes
 must be compared by a person. Scope overlap is not guessed by string or path
 heuristics.
+
+
+**Protocol 0.2.** The report states the version it applied. Under 0.2
+(#68), as well as the rules above:
+
+- the entry rules run as 0.2 (#67): E10, E11 and the Entry ID suffix, and a
+  duplicated Entry ID that a CORRECTION names by link is the advisory
+  `DUPLICATE-ID-CORRECTED`, not an E2 blocker;
+- a DECISION `close` closes every earlier open CLAIM it cites (D3); one that
+  cites no open CLAIM is the advisory `DECISION-CLOSE-NO-EFFECT`, which says
+  so;
+- a claim is stale once its holder's latest `Check in by` on the task has
+  passed (D1), both for its `OPEN-CLAIM` advisory, which then gives the
+  check-in time, and for a takeover, which is then allowed before the stale
+  interval has run;
+- a holder's CLAIM that names its own earlier claim in `Supersedes` is a
+  scope change, with no `SAME-HOLDER-REVISED-CLAIM` advisory; an earlier open
+  claim by another holder on the task is still a `SAME-TASK-CONFLICT` (D4);
+- an Entry ID whose time is later than its comment's is the advisory
+  `ENTRY-ID-AFTER-COMMENT` (D8).
+
+Read as 0.2, a snapshot of ledger #1 (2026-11-26) shows one claim closed by
+its DECISION `close` and 59 Entry IDs later than their comments; read as 0.1,
+its report is the same as before these rules.
 
 The report sorts findings deterministically, lists the open and closed
 claims, and gives blocker and advisory counts. Each finding lists its source

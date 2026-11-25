@@ -1,0 +1,167 @@
+package lifecycle
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/ShamikM88/check-your-agents/internal/entry"
+)
+
+// rules holds what the lifecycle check reads differently under protocol 0.2
+// (#68). The zero value and rulesFor of 0.1 read a ledger exactly as before.
+type rules struct {
+	v02 bool
+	// assertionRef matches "assertion N of <entry ID>".
+	assertionRef *regexp.Regexp
+	// verdict matches "assertion N (of <entry ID>)? supported|contradicted".
+	verdict *regexp.Regexp
+}
+
+var (
+	assertionRef02Re = regexp.MustCompile(`assertion (\d+) of (` + entry.EntryIDPattern02 + `)\b`)
+	verdict02Re      = regexp.MustCompile(`assertion (\d+)(?: of (` + entry.EntryIDPattern02 + `))? (supported|contradicted)\b`)
+	// shortFindingIDRe is D10's short form, `prefixPR-n` (`CG36-12`), valid
+	// for a finding in the ledger's own repository.
+	shortFindingIDRe = regexp.MustCompile(`\b[A-Z]{2}[0-9]+-[0-9]+\b`)
+)
+
+func rulesFor(p entry.Protocol) rules {
+	if p.Effective() == entry.Protocol02 {
+		return rules{v02: true, assertionRef: assertionRef02Re, verdict: verdict02Re}
+	}
+	return rules{assertionRef: assertionRefRe, verdict: verdictRe}
+}
+
+// cites reports whether a Cites or Supersedes value names id. Under 0.1 it
+// is the substring test the check has always used; under 0.2 IDs are
+// compared whole, so `…Z-2` never stands for `…Z` (D11).
+func (r rules) cites(value, id string) bool {
+	if !r.v02 {
+		return strings.Contains(value, id)
+	}
+	for _, tok := range strings.FieldsFunc(value, func(c rune) bool { return c == ',' || c == ';' }) {
+		if strings.TrimSpace(tok) == id {
+			return true
+		}
+	}
+	return false
+}
+
+// findingIDs returns the finding IDs an entry's text mentions: the full
+// form, and under 0.2 the short form too (D10).
+func (r rules) findingIDs(text string) []string {
+	ids := findingIDRe.FindAllString(text, -1)
+	if r.v02 {
+		ids = append(ids, shortFindingIDRe.FindAllString(text, -1)...)
+	}
+	return ids
+}
+
+// isClose reports whether a DECISION's value is close.
+func isClose(e entry.Entry) bool {
+	v := strings.TrimSpace(strings.SplitN(strings.TrimSpace(e.Fields["Decision"]), ",", 2)[0])
+	return strings.EqualFold(v, "close")
+}
+
+// closesByDecision reports whether, under 0.2, a DECISION close after the
+// claim cites it (D3).
+func (r rules) closesByDecision(kept []entry.Entry, ci int, id string) bool {
+	if !r.v02 {
+		return false
+	}
+	for _, o := range kept[ci+1:] {
+		if o.Type == "DECISION" && isClose(o) && r.cites(field(o, "Cites"), id) {
+			return true
+		}
+	}
+	return false
+}
+
+// deadline returns the check-in deadline the holder's latest entry sets, if
+// any (D1): under 0.2 that entry's Check in by replaces the ledger's
+// interval, and an entry without the field returns the claim to it.
+func (r rules) deadline(latest entry.Entry) (time.Time, bool) {
+	if !r.v02 {
+		return time.Time{}, false
+	}
+	v, ok := latest.Fields["Check in by"]
+	if !ok {
+		return time.Time{}, false
+	}
+	t, err := entry.CheckInByDeadline(v, field(latest, "Entry ID"))
+	return t, err == nil
+}
+
+// bareVerdict02 attributes a CHECK's bare verdict under 0.2 (D7): to every
+// assertion of every cited OUTCOME and STATUS that holds assertions, or,
+// when the CHECK has a Covers, to the assertions it names. It records the
+// verdicts and returns the problems.
+func bareVerdict02(ch entry.Entry, id, word string, holders []string, byID map[string]indexed, verdicts map[string]map[string]string) []string {
+	var problems []string
+	set := func(ref string) {
+		if verdicts[id] == nil {
+			verdicts[id] = map[string]string{}
+		}
+		verdicts[id][ref] = word
+	}
+	covers, hasCovers := ch.Fields["Covers"]
+	if !hasCovers {
+		if len(holders) == 0 {
+			return []string{fmt.Sprintf("check %s: its verdict is %s, but its Cites name no OUTCOME or STATUS that holds assertions, so the verdict cannot be attributed", id, word)}
+		}
+		for _, h := range holders {
+			for _, a := range byID[h].e.Assertions {
+				set(fmt.Sprintf("%s#%d", h, a.N))
+			}
+		}
+		return nil
+	}
+	refs, ok := entry.ParseCovers(covers)
+	if !ok {
+		return []string{fmt.Sprintf("check %s: its Covers %q is not a list of assertions, so the verdict cannot be attributed", id, strings.TrimSpace(covers))}
+	}
+	isHolder := map[string]bool{}
+	for _, h := range holders {
+		isHolder[h] = true
+	}
+	for _, ref := range refs {
+		target := ref.Entry
+		if target == "" {
+			if len(holders) != 1 {
+				problems = append(problems, fmt.Sprintf("check %s: its Covers names assertion %d without its entry, but its Cites do not name exactly one OUTCOME or STATUS that holds assertions, so the verdict cannot be attributed", id, ref.N))
+				continue
+			}
+			target = holders[0]
+		}
+		if !isHolder[target] {
+			problems = append(problems, fmt.Sprintf("check %s: its Covers names %s, which it does not cite as an OUTCOME or STATUS that holds assertions", id, target))
+			continue
+		}
+		has := false
+		for _, a := range byID[target].e.Assertions {
+			if a.N == ref.N {
+				has = true
+			}
+		}
+		if !has {
+			problems = append(problems, fmt.Sprintf("check %s: its Covers names assertion %d of %s, which has %d assertions", id, ref.N, target, len(byID[target].e.Assertions)))
+			continue
+		}
+		set(fmt.Sprintf("%s#%d", target, ref.N))
+	}
+	return problems
+}
+
+// lastEntryBefore returns the Entry ID of the task's last entry before the
+// marker, or "" when it has none.
+func lastEntryBefore(state *State, task string, markerPos int) string {
+	last := ""
+	for _, k := range state.Kept {
+		if k.pos < markerPos && field(k.e, "Task ID") == task {
+			last = field(k.e, "Entry ID")
+		}
+	}
+	return last
+}
