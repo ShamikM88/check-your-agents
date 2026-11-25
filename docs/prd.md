@@ -72,7 +72,7 @@ No outside developer interviews are planned before 0.1. The release tests show t
 | 0.2 |  | Ledger checker | Flags structure, lifecycle and evidence problems in a ledger |
 | 0.2 |  | `agent-prompt` | Builds a full task prompt with guardrails for any agent |
 
-The core rows were built as 0.1 and launch under protocol 0.2. The rows marked 0.2 are later kit features, not part of protocol 0.2; when they ship is still to be decided.
+The core rows are the 0.1 scope, which launches under protocol 0.2. The rows marked 0.2 are later kit features, not part of protocol 0.2; when they ship is still to be decided.
 
 **Non-goals:**
 
