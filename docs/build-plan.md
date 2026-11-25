@@ -101,7 +101,7 @@ on 14 November, before R2 to R5 are built. Anything R3 drafts before then is pro
 
 ## Calendar
 
-Target dates. The core must land by Monday 30 November 2026.
+Target dates. The 0.1 core must land by Monday 30 November 2026; the launch, with protocol 0.2, has no date yet.
 
 | Dates (2026) | Work |
 |---|---|
@@ -115,8 +115,11 @@ Target dates. The core must land by Monday 30 November 2026.
 | 24 to 27 Nov | #10: landing pages, timed first run, scan |
 | 28 to 30 Nov | Buffer. The core lands; making the repository public is the maintainer's call after the scan |
 | From 19 Nov | #11 and #12, in parallel; each ships when it passes C1 or C2 |
+| From 24 Nov | Protocol 0.2, tracked on #20: #63 (the draft) and #65 (the normative text), #66 (version detection), then #67 and #68 in parallel (the 0.2 checks), #69 (reference-ledger cases) and #64 (re-running the graded set). Then the 0.2 wording of the paste-in block and the skill, the graded runs under 0.2, and the scan re-run on the 0.2 tree. No dates are set yet; the launch date is the maintainer's call |
 
-0.2 waits until at least three outside builders have used 0.1 on real tasks.
+0.2 is built while the repository is private, and the launch ships 0.2 (the maintainer's decision of 2026-11-24 on
+#20). It no longer waits for three outside builders to use 0.1, because none can until the repository is public. The
+evidence for 0.2 is this repository's own ledger and the graded agent runs, which must pass under 0.2 before launch.
 
 ## Work items
 

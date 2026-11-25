@@ -184,7 +184,10 @@ the fields a type does not use.
 - **Head commit:** <sha>                      (OUTCOME)
 - **Result:** <completed | abandoned | handed off>   (OUTCOME; "handed off" names the next holder's CLAIM)
 - **Method:** <inspected | reproduced>, **Verdict:** <supported | contradicted | carried forward: reason>   (CHECK)
-- **Original:** / **Corrected:** / **Why:** / **Evidence:**   (CORRECTION)
+- **Original:** <the assertion as first posted>   (CORRECTION)
+- **Corrected:** <the assertion as it should read>   (CORRECTION)
+- **Why:** <why it changed>   (CORRECTION)
+- **Evidence:** <the evidence for the corrected assertion>   (CORRECTION)
 - **Decision:** <accept | return for changes | waive a finding | reject a finding | reassign a task | close>,
   **Person:** <name or declared prefix>, **Posted by:** <agent, if any>, **Reason:** <optional>   (DECISION)
 
@@ -392,3 +395,5 @@ as stated, in the reference ledger or a scratch ledger.
 
 Changes are made in this file, with the maintainer's approval. As Appendix A says, an additive change raises the minor
 number and a breaking change raises the major number. Each ledger's opening post states the version it follows.
+Proposed changes for 0.2 are collected in [`protocol-0.2-draft.md`](protocol-0.2-draft.md), which is not part of the
+protocol.
