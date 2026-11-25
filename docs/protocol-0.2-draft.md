@@ -151,18 +151,22 @@ entries record what a person chose about an outcome; they don't change the task'
   > - **Contents:** the entry IDs of the OUTCOME and findings it covers, or, for a `close`, of the claims it closes,
   >   and an optional reason.
 
-  The task lifecycle section of `protocol.md`, which is explanatory, changes to match, and so does Appendix B of
-  `prd.md`, which it is drawn from, in the same change:
+  The task lifecycle section of `protocol.md`, which is explanatory, changes to match:
 
   - its introduction: "any open claim can be closed by an OUTCOME, a RELEASE or a person's DECISION `close`, or
     replaced by its holder's revised CLAIM" (0.1's introduction also leaves out the RELEASE);
   - the state diagram: a new state, `Closed`, with an edge from each of Claimed, Active, Blocked and Stale, labelled
-    "a DECISION `close`";
+    "a DECISION `close`"; and edges from Active, Blocked and Stale to Released, labelled "a RELEASE", since the suite
+    already accepts a RELEASE from any open state (0.1's diagram shows one only from Claimed);
   - the summary line: "*A claim stays open until an outcome, a release, a takeover or a DECISION `close` closes it.*";
   - the paragraph after it, second sentence: "A stale claim stays open until its holder posts again, another agent
     takes it over with a CLAIM that supersedes it, or a person closes it with a DECISION `close`.";
   - the same paragraph, third sentence: "DECISION entries record what a person chose about an outcome; apart from a
     DECISION `close`, which closes the claims it cites, they don't change the task's state."
+
+  Appendix B of `prd.md`, which the section was first drawn from, is not edited: it stays as the 0.1 record, and a
+  note above it says the current lifecycle is in `protocol.md` (the maintainer's decision of 2026-11-25 on #20: the
+  PRD is the document that started the build, and the solution may have evolved through implementation).
 
   No other meaning of `close` is in use on ledger #1.
 - **(ii) Add a value. Not chosen.** Keep `close` as it is and add `close a claim` with the meaning in (i). Leaves the
@@ -297,21 +301,27 @@ session, agent or person, in a CHECK entry". Schema: "Assertions | OUTCOME, and 
 **Proposed 0.2 text.** Add to Evidence levels:
 
 > - A CHECK cites the entry that holds the assertions, an OUTCOME or a STATUS. It may name the assertions it covers by
->   number, for example `assertions 1 and 3`; one that names none covers every assertion in the entries it cites. An
->   assertion a CHECK does not cover stays at its own level. A reviewer that reviews a PR whose OUTCOME is on the
+>   number, for example `assertions 1 and 3`; one that names none covers every assertion in the entries it cites.
+>   When it cites more than one entry that holds assertions, it names each assertion with its entry, for example
+>   `assertion 2 of CG-20261107T213648Z`. An assertion a CHECK does not cover stays at its own level. A reviewer that reviews a PR whose OUTCOME is on the
 >   ledger may post a CHECK for the assertions its review confirms or contradicts.
 
-Add `Covers` to the schema table, as optional on CHECK ("The assertion numbers it covers; none named covers them
-all"), and add to the entry template, after the CHECK's Method line:
+Add `Covers` to the schema table, as optional on CHECK ("The assertions it covers, by number, each with its entry ID
+when the CHECK cites more than one entry; none named covers them all"), and add to the entry template, after the
+CHECK's Method line:
 
 ```
-- **Covers:** <assertion numbers>    (CHECK; optional)
+- **Covers:** <assertion numbers, each with its entry ID when several entries are cited>    (CHECK; optional)
 ```
+
+The entry-qualified form, `assertion 2 of <entry ID>`, is the maintainer's decision of 2026-11-25 on #65; the
+lifecycle check already reads that form in a CHECK's verdict.
 
 **Change.** Additive: naming is optional, so every valid 0.1 CHECK stays valid. For a CHECK that cites one OUTCOME,
 the reading is the one the check suite already uses: a bare `supported` or `contradicted` speaks for every assertion
-of that OUTCOME (`docs/checks.md`, the lifecycle check). A CHECK that cites several entries, or a STATUS, is read the
-same way under 0.2; today the suite reports it as a verdict it cannot attribute.
+of that OUTCOME (`docs/checks.md`, the lifecycle check). Today the suite counts only the cited OUTCOMEs: a CHECK that
+cites one OUTCOME and also a STATUS is attributed to the OUTCOME alone, and one that cites no OUTCOME, or more than
+one, is reported as a verdict it cannot attribute. Under 0.2 every cited OUTCOME and STATUS is covered.
 
 **Checks.** `entries`: the parser learns the `Covers` label, which it does not know today, and the assertion
 numbers a CHECK names exist on the cited entry. `lifecycle`: a verdict with no named assertions is attributed to
@@ -397,7 +407,11 @@ suffix."
 > If an entry on the ledger already has that ID, whoever wrote it, the author adds the lowest suffix not already on
 > the ledger: `-2`, then `-3` and so on, for example `CG-20261107T213648Z-2`. If two entries still end up sharing an
 > ID, because both were posted before either could see the other, the author of the later comment posts its entry
-> again with the lowest unused suffix, and a CORRECTION that names both comments.
+> again with the lowest unused suffix, and a CORRECTION that names both comments by link. The two comments that share
+> the ID stay as they are; a check reports that pair as an advisory, not a failure, once a CORRECTION names both.
+
+The repair never edits a posted entry (the maintainer's decision of 2026-11-25 on #20, option (c); not chosen: (a)
+the later author edits its own comment, and (b) the pair stops being reported once corrected).
 
 The 0.1 note on Entry-ID collisions ("post again a second later and correct the first. A later version may add a
 suffix.") is replaced by this rule.
@@ -408,7 +422,8 @@ suffix.") is replaced by this rule.
 never a prefix or substring: E2's entry-ID form; the Cites and Supersedes tokens; the audit's ID form; the rotation
 check's citation test, which today asks whether Cites contains the claim's ID as a substring, so `…Z-2` would pass
 for `…Z`; and the lifecycle check's assertion-reference and verdict patterns, which accept only the unsuffixed form.
-Duplicate detection, which compares the full ID, is unchanged.
+Duplicate detection, which compares the full ID, is unchanged, except that under 0.2 a duplicated pair named by a
+CORRECTION is reported as an advisory.
 
 ## K1. The `decision-brief` companion skill
 
