@@ -798,8 +798,8 @@ func compareRotation(rot *Rotation, state *State, staleInterval string) []string
 
 // FileOptions controls a comparison of a ledger with an expected-state file.
 type FileOptions struct {
-	// Protocol is the ledger protocol version to check against. The zero
-	// value is protocol 0.1, and no check branches on 0.2 yet (#66).
+	// Protocol is the ledger protocol version to check against. The empty
+	// value means protocol 0.1: read it with Protocol.Effective, and no check branches on 0.2 yet (#66).
 	Protocol entry.Protocol
 }
 
@@ -810,7 +810,9 @@ func CheckFile(ledgerPath, expectedPath string) ([]string, error) {
 }
 
 // CheckFileWithOptions reads the ledger and the expected-state file and
-// returns the differences, if any, for the selected protocol version.
+// returns the differences, if any, for the selected protocol version. No
+// rule reads opt.Protocol yet: the 0.2 lifecycle rules arrive with #68, and
+// read it with Protocol.Effective.
 func CheckFileWithOptions(ledgerPath, expectedPath string, opt FileOptions) ([]string, error) {
 	ledgerBytes, err := os.ReadFile(ledgerPath)
 	if err != nil {

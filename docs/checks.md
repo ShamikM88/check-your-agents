@@ -294,17 +294,25 @@ closes, blocks nor validates anything. A stale claim is still open.
 `- **Protocol version:** 0.1` (ledger #1 declares `0.1`), read by the same
 scanner, so a line inside a fence, a nested list item, a quoted line or a
 prose mention is not the declaration, and two top-level declarations are
-refused. Only `0.1` and `0.2` are accepted; any other value, including an
-empty one, is an error that names it, and a ledger that declares no field is
-read as `0.1`. The `--protocol` flag overrides either, as `--stale-interval`
-does, and the report states the version and where it came from
-(`--protocol`, `opening post` or `default`). Nothing yet branches on `0.2`:
+refused. As for the interval, the version is the field's leading token and
+a note after it is ignored: `0.1 (see protocol.md)` reads `0.1`, while
+`0.2.0` or `0.2.x` is not read as `0.2`. Only `0.1` and `0.2` are accepted;
+any other value, including an empty one, is an error that names it, and a
+ledger that declares no field is read as `0.1`. Each declaration is checked
+as it is found, so an invalid one is reported as invalid even when a second
+declaration follows it. The `--protocol` flag overrides either, as
+`--stale-interval` does, and the report states the version and where it came
+from (`--protocol`, `opening post` or `default`). The two fields name their
+sources differently for the same place: the interval's are `issue body` and
+`protocol default`, which are kept so the existing report does not change. Nothing yet branches on `0.2`:
 the 0.2 rules arrive with #67 (entries) and #68 (lifecycle and the audit), so
 a 0.2 ledger is checked by the 0.1 rules until then.
 
 `entries` and `lifecycle` read files with no opening post, so they take
 `--protocol` too, defaulting to `0.1`. Both validate the value and refuse an
-unknown one; neither changes a check yet.
+unknown one, an empty one or a repeat; neither changes a check yet. The flag
+goes after `lifecycle`'s subcommand and after the audit's snapshot path; in
+front of either, the usage line is printed.
 
 **Ownership.** Entries are applied in GitHub posting order: `created_at`,
 then comment ID for comments posted in the same second. Holders are compared

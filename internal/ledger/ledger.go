@@ -28,8 +28,8 @@ type Options struct {
 	// AllowExternalCites lets Cites and Supersedes name entry IDs that are
 	// not on this ledger (a ledger that cites a rotated one, say).
 	AllowExternalCites bool
-	// Protocol is the ledger protocol version to check against. The zero
-	// value is protocol 0.1 (#66).
+	// Protocol is the ledger protocol version to check against. The empty
+	// value means protocol 0.1: read it with Protocol.Effective (#66).
 	Protocol entry.Protocol
 }
 

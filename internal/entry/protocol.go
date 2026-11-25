@@ -16,6 +16,15 @@ const (
 	Protocol02 Protocol = "0.2"
 )
 
+// Effective is the version a check applies: the zero value, "", is protocol
+// 0.1, so an Options value built without a version checks as 0.1 (CG70-2).
+func (p Protocol) Effective() Protocol {
+	if p == "" {
+		return Protocol01
+	}
+	return p
+}
+
 // ParseProtocol reads a protocol version: 0.1 or 0.2. Anything else,
 // including an empty value, is an error that names the value.
 func ParseProtocol(s string) (Protocol, error) {

@@ -517,6 +517,11 @@ func runLifecycle(args []string) ([]string, error) {
 			i++
 			continue
 		}
+		if args[i] == "audit" || args[i] == "export" {
+			// A flag before the subcommand would read the subcommand as a
+			// path (PX70-3).
+			return nil, fmt.Errorf("lifecycle %s takes its flags after the subcommand; %s", args[i], usage)
+		}
 		paths = append(paths, args[i])
 	}
 	if len(paths) != 2 {
@@ -527,7 +532,9 @@ func runLifecycle(args []string) ([]string, error) {
 
 func runLifecycleAudit(args []string) ([]string, error) {
 	const usage = "usage: cya-check lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--protocol 0.1|0.2] [--allow-external-cites]"
-	if len(args) < 1 {
+	// The snapshot path comes first; a flag in its place is refused with the
+	// usage line rather than read as an unknown option (PX70-3).
+	if len(args) < 1 || strings.HasPrefix(args[0], "--") {
 		return nil, fmt.Errorf(usage)
 	}
 	path := args[0]

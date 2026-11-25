@@ -24,9 +24,13 @@ var (
 	liveRepositoryRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 	entryRuleRE      = regexp.MustCompile(`\b(E[1-9]):`)
 	commentIDRE      = regexp.MustCompile(`^comment ([0-9]+)`)
-	// protocolFieldLineRE reads the Protocol version field's value: the rest
-	// of the line after "- **Protocol version:**".
-	protocolFieldLineRE = regexp.MustCompile(`^ {0,3}[-*] \*\*Protocol version:\*\* *(.*)$`)
+	// protocolFieldLineRE reads the Protocol version field's leading version
+	// token and ignores a note after it, as staleFieldRE does for the
+	// interval (CL70-1, PX70-2). The token ends at the end of the line, a
+	// space, a comma, semicolon, colon or opening bracket, or a full stop that
+	// ends a sentence; so "0.1 (see protocol.md)" reads 0.1, while "0.2.0" and
+	// "0.2.x" are not read as 0.2.
+	protocolFieldLineRE = regexp.MustCompile(`^ {0,3}[-*] \*\*Protocol version:\*\* *([0-9]+(?:\.[0-9]+)*)(?:$|[\s,;:(]|\.(?:\s|$))`)
 	// staleFieldRE reads the leading "<number> <unit>" of that field and
 	// ignores the explanatory text after it (CL60-3, PX60-1).
 	staleFieldRE = regexp.MustCompile(`^ {0,3}[-*] \*\*Stale interval:\*\* *([0-9]+(?:\.[0-9]+)?) *((?i:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s|days?|d))\b`)
@@ -1042,7 +1046,7 @@ func selectedStaleInterval(issueBody, override string) (time.Duration, string, e
 		}
 		return d, "--stale-interval", nil
 	}
-	line, found, err := openingPostFieldLine(issueBody, "Stale interval")
+	line, found, err := openingPostFieldLine(issueBody, "Stale interval", staleFieldRE)
 	if err != nil {
 		return 0, "", err
 	}
@@ -1072,7 +1076,7 @@ func selectedProtocol(issueBody, override string) (entry.Protocol, string, error
 		}
 		return p, "--protocol", nil
 	}
-	line, found, err := openingPostFieldLine(issueBody, "Protocol version")
+	line, found, err := openingPostFieldLine(issueBody, "Protocol version", protocolFieldLineRE)
 	if err != nil {
 		return "", "", err
 	}
@@ -1096,7 +1100,12 @@ func selectedProtocol(issueBody, override string) (entry.Protocol, string, error
 // field nested inside another list item (PX60-25); a fence opened inside a
 // list item ends with that item, a thematic break is not a list item, and a
 // quoted line is not a top-level item (PX60-33, CG60-11).
-func openingPostFieldLine(issueBody, label string) (string, bool, error) {
+//
+// Each declaration is checked against valueRE as it is found, before the
+// next one is read, so an invalid first declaration is reported as invalid
+// even when a second one follows, as the scan did before it was shared
+// (CG70-3, PX70-4).
+func openingPostFieldLine(issueBody, label string, valueRE *regexp.Regexp) (string, bool, error) {
 	fieldLineRE := regexp.MustCompile(`^ {0,3}[-*] \*\*` + regexp.QuoteMeta(label) + `:\*\*`)
 	var value string
 	found := false
@@ -1148,6 +1157,9 @@ func openingPostFieldLine(issueBody, label string) (string, bool, error) {
 		}
 		if nested || !fieldLineRE.MatchString(line) {
 			continue
+		}
+		if valueRE != nil && !valueRE.MatchString(line) {
+			return "", false, fmt.Errorf("issue opening post has an invalid %s declaration: %q", label, strings.TrimSpace(line))
 		}
 		if found {
 			return "", false, fmt.Errorf("issue opening post declares the %s more than once", label)
