@@ -300,8 +300,16 @@ func markerHidden(text, marker string) bool {
 	fence, inComment := "", false
 	for _, line := range strings.Split(text, "\n") {
 		content := containerRe.ReplaceAllString(line, "")
-		if strings.Contains(line, marker) && (fence != "" || inComment) {
-			return true
+		// Hiding is decided at the marker's own column: a comment that closes
+		// earlier on the line does not hide it, and one that opens earlier on
+		// the line does (PX74-7).
+		if i := strings.Index(line, marker); i >= 0 {
+			if fence != "" {
+				return true
+			}
+			if _, open := uncomment(line[:i], inComment); open {
+				return true
+			}
 		}
 		switch {
 		case fence != "":

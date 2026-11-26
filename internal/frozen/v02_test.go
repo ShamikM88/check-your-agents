@@ -84,3 +84,19 @@ func TestPinnedBlockHiddenInACommentFails(t *testing.T) {
 		t.Error("kept page without its end marker: want a problem")
 	}
 }
+
+// PX74-6: a block in a fence is hidden too; PX74-7: a comment that closes on
+// the marker's line, before the marker, does not hide it.
+func TestPinnedBlockInAFenceAndAClosedComment(t *testing.T) {
+	text := strings.ReplaceAll(readDoc(t, "protocol-0.1.md"), "\r\n", "\n")
+	i := strings.Index(text, "<!-- normative:begin -->")
+	j := strings.Index(text, "<!-- normative:end -->") + len("<!-- normative:end -->")
+	fenced := text[:i] + "````markdown\n" + text[i:j] + "\n````\n\nSomething else entirely.\n" + text[j:]
+	if problems, _ := CheckPinnedMarkers(writeTemp(t, "protocol-0.1.md", fenced), Protocol01SHA256); len(problems) == 0 {
+		t.Error("a pinned block in a fence: want a problem")
+	}
+	closed := text[:i] + "<!-- a note\n-->" + text[i:]
+	if problems, err := CheckPinnedMarkers(writeTemp(t, "protocol-0.1.md", closed), Protocol01SHA256); err != nil || len(problems) != 0 {
+		t.Errorf("a comment closed before the marker on its line: want no problem, got %v %v", err, problems)
+	}
+}
