@@ -276,6 +276,11 @@ func computeCheckVerdicts(kept []indexed, r rules) (map[string]map[string]string
 				}
 			}
 			o, ok := byID[outcomeID]
+			if !ok && r.v02 && citesToken(field(ch.e, "Cites"), outcomeID) {
+				// Cited, but on another ledger: it cannot be read here, as
+				// for Covers (CG72-2).
+				continue
+			}
 			if !ok || (o.e.Type != "OUTCOME" && !(r.v02 && entry.AssertionHolder(o.e))) {
 				problems = append(problems, fmt.Sprintf("check %s: its verdict names %s, which is not an %s in the ledger", id, outcomeID, holderWord))
 				continue
