@@ -2,7 +2,7 @@
 
 > **Synthetic example.** Every task, commit, evidence link and actor in the entries is made up. The actors are
 > self-declared, and every entry was posted by one account. Only the ledger itself is real: each entry below was posted
-> as a GitHub comment in the public sandbox, and its Source URI and Time are that comment's real link and timestamp.
+> as a GitHub comment in the sandbox, and its Source URI and Time are that comment's real link and timestamp.
 
 ## At a glance
 
@@ -12,7 +12,8 @@ its task over. A report turns out to be wrong and is corrected in the open. Two 
 makes the final call. Then the ledger fills up and moves to a second issue. Each entry is followed by a line saying what
 it shows.
 
-The live ledger is in the public sandbox, in three issues:
+The live ledger is in the sandbox, which is private until the release (#41), so its links open only for people
+with access until then. It is in three issues:
 - [Reference ledger, part 1](https://github.com/ShamikM88/check-your-agents-sandbox/issues/1);
 - [Reference ledger, part 2](https://github.com/ShamikM88/check-your-agents-sandbox/issues/2);
 - [Reference ledger, part 3](https://github.com/ShamikM88/check-your-agents-sandbox/issues/80), the cases protocol 0.2
@@ -447,7 +448,7 @@ post, so it is read with the 0.2 rules.
 - **Source URI:** https://github.com/ShamikM88/check-your-agents-sandbox/issues/80#issuecomment-7189115693
 - **Time:** 2026-11-26T10:15:19Z
 
-*What this shows:* Ten minutes after Claude Code's last entry, its claim is stale, and Perplexity takes it over, adopting the delivered commit (D2 (a)).
+*What this shows:* More than ten minutes after Claude Code's last entry, its claim is stale, and Perplexity takes it over, adopting the delivered commit (D2 (a)).
 
 ### OUTCOME · example/app#16 · Perplexity (example-model-4)
 
@@ -499,6 +500,7 @@ post, so it is read with the 0.2 rules.
   `cya-check lifecycle docs/reference-ledger.md testdata/reference-ledger/v02/<name>.expected.json --protocol 0.2`
   compares part 3's two moments with their expected states: `during-the-build.expected.json`, while Codex's own
   check-in time holds the claim open, and `after-the-check-in-time.expected.json`, once it has passed. Read as 0.1,
-  the close and the check-in time have no effect, so ChatGPT's and Codex's claims are stale instead.
+  the close and the check-in time have no effect: ChatGPT's claim is stale instead of closed, and during the build
+  Codex's claim is already stale.
 - `cya-check unchanged check docs/reference-ledger.md <snapshot.json>` compares each entry with the live comment it was
   exported from, using a snapshot taken on demand with `cya-check unchanged snapshot` (see `docs/checks.md`, Check 9).
