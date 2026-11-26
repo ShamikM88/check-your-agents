@@ -100,3 +100,18 @@ func TestPinnedBlockInAFenceAndAClosedComment(t *testing.T) {
 		t.Errorf("a comment closed before the marker on its line: want no problem, got %v %v", err, problems)
 	}
 }
+
+// PX74-10, CG74-3: on the marker's own line, a comment that closes before the
+// marker does not hide it, and one that opens before it does.
+func TestPinnedMarkerSameLineComments(t *testing.T) {
+	text := strings.ReplaceAll(readDoc(t, "protocol-0.1.md"), "\r\n", "\n")
+	i := strings.Index(text, "<!-- normative:begin -->")
+	closed := text[:i] + "<!-- a note --> " + text[i:]
+	if problems, err := CheckPinnedMarkers(writeTemp(t, "protocol-0.1.md", closed), Protocol01SHA256); err != nil || len(problems) != 0 {
+		t.Errorf("a comment closed before the marker on its line: want no problem, got %v %v", err, problems)
+	}
+	opened := text[:i] + "<!-- a note " + text[i:]
+	if problems, _ := CheckPinnedMarkers(writeTemp(t, "protocol-0.1.md", opened), Protocol01SHA256); len(problems) == 0 {
+		t.Error("a comment opened before the marker on its line: want a problem")
+	}
+}

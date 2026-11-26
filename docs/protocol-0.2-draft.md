@@ -59,10 +59,13 @@ proposed default, and a ledger can set its own in its opening comment."
 **Proposed 0.2 text.** Add to Claims and conflicts:
 
 > - **Check-in time:** a CLAIM or STATUS may carry `Check in by:`, a UTC time (`2026-11-24T18:00:00Z`) or a
->   duration counted from the time the entry was posted (`90 minutes`, `6 hours`; the maintainer's decision of
->   2026-11-26 on #72). Until the holder's next entry, it replaces the
->   ledger's interval for that claim: the claim is stale once that time passes with no entry from its holder. A later
->   entry from the holder may set a new one; an entry without the field returns the claim to the ledger's interval.
+>   duration counted from the time the entry was posted (`90 minutes`, `6 hours`). Until the holder's next entry, it
+>   replaces the ledger's interval for that claim: the claim is stale once that time passes with no entry from its
+>   holder. A later entry from the holder may set a new one; an entry without the field returns the claim to the
+>   ledger's interval.
+
+"Counted from the time the entry was posted" replaces the first draft's "from the entry's own time", on the
+maintainer's decision of 2026-11-26 on #72.
 
 Add `Check in by` to the schema table, as optional on CLAIM and STATUS, and add to the entry template, after Base
 commit:
