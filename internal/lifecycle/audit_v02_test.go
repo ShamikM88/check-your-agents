@@ -247,3 +247,26 @@ func TestV02AuditEntryIDLaterThanItsComment(t *testing.T) {
 		t.Errorf("0.1: want no advisory, got:\n%s", r.Text())
 	}
 }
+
+// D8, the maintainer's decision of 2026-11-26: an Entry ID more than an hour
+// before its comment is an advisory; within the hour it is normal.
+func TestV02AuditEntryIDFarBeforeItsComment(t *testing.T) {
+	snap := func() *LiveSnapshot {
+		return reviewSnapshot(
+			reviewClaim("AA-20261120T065959Z", "2026-11-20T08:00:00Z", v02Task, "Agent A", "Model 1", "", 101),
+			reviewStatus("AA-20261120T070100Z", "2026-11-20T08:00:30Z", v02Task, "Agent A", "Model 1", 102),
+			reviewStatus("AA-20261120T080500Z", "2026-11-20T09:05:00Z", v02Task, "Agent A", "Model 1", 103))
+	}
+	r := reviewRun(t, snap(), v02)
+	if !reviewHas(r, "ENTRY-ID-FAR-BEFORE-COMMENT", "AA-20261120T065959Z") {
+		t.Errorf("0.2: want the advisory for an ID 1h0m1s before its comment, got:\n%s", r.Text())
+	}
+	for _, id := range []string{"AA-20261120T070100Z", "AA-20261120T080500Z"} {
+		if reviewHas(r, "ENTRY-ID-FAR-BEFORE-COMMENT", id) {
+			t.Errorf("0.2: an ID within the hour (%s) must not be flagged:\n%s", id, r.Text())
+		}
+	}
+	if r := reviewRun(t, snap(), AuditOptions{}); reviewHas(r, "ENTRY-ID-FAR-BEFORE-COMMENT", "") {
+		t.Errorf("0.1: want no advisory, got:\n%s", r.Text())
+	}
+}

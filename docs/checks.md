@@ -446,7 +446,10 @@ heuristics.
   scope change, with no `SAME-HOLDER-REVISED-CLAIM` advisory; an earlier open
   claim by another holder on the task is still a `SAME-TASK-CONFLICT` (D4);
 - an Entry ID whose time is later than its comment's is the advisory
-  `ENTRY-ID-AFTER-COMMENT` (D8).
+  `ENTRY-ID-AFTER-COMMENT` (D8), and one more than an hour earlier than its
+  comment is the advisory `ENTRY-ID-FAR-BEFORE-COMMENT`, since that suggests a
+  wrong clock or a typo (the maintainer's decision of 2026-11-26). An Entry ID
+  less than an hour earlier is normal: it is written, then posted.
 
 Read as 0.2, a snapshot of ledger #1 (2026-11-26) shows one claim closed by
 its DECISION `close` and 59 Entry IDs later than their comments; read as 0.1,

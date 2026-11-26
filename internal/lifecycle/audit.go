@@ -409,6 +409,10 @@ func (cl *auditClaim) staleAt(t time.Time, interval time.Duration) bool {
 	return t.Sub(cl.lastActivity) > interval
 }
 
+// farBeforeComment is how far an Entry ID's time may be before its
+// comment's before the 0.2 audit reports it (D8).
+const farBeforeComment = time.Hour
+
 // auditor holds one audit's findings and the protocol it applies.
 type auditor struct {
 	report *AuditReport
@@ -678,6 +682,12 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 				if t, ok := entry.IDTime(id); ok && t.After(at) {
 					a.add("ENTRY-ID-AFTER-COMMENT", "advisory", e.TaskID, []string{id},
 						fmt.Sprintf("the Entry ID's time, %s, is later than its comment's, %s; protocol 0.2 says it should not be (D8)", t.Format(time.RFC3339), at.UTC().Format(time.RFC3339)))
+				} else if ok && at.Sub(t) > farBeforeComment {
+					// An ID written first and posted minutes later is normal;
+					// more than an hour suggests a wrong clock or a typo
+					// (the maintainer's decision of 2026-11-26 on #72).
+					a.add("ENTRY-ID-FAR-BEFORE-COMMENT", "advisory", e.TaskID, []string{id},
+						fmt.Sprintf("the Entry ID's time, %s, is %s before its comment's, %s: more than an hour, so its clock may be wrong (D8)", t.Format(time.RFC3339), at.Sub(t).Round(time.Second), at.UTC().Format(time.RFC3339)))
 				}
 			}
 			if id != "" && all[id] == nil {
