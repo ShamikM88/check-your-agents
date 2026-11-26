@@ -1,7 +1,7 @@
 # Protocol 0.2 draft
 
-**This is a proposal, not the protocol.** Protocol 0.1 in [`protocol.md`](protocol.md) is the protocol, and nothing
-here changes it. No protocol check in `cya-check` reads this page; the link checks, the data scan and the outside-link
+**This is a proposal, not the protocol.** The protocol is in [`protocol.md`](protocol.md): 0.2, drawn from this page
+(#65), with 0.1 kept in [`protocol-0.1.md`](protocol-0.1.md). Nothing on this page changes either. No protocol check in `cya-check` reads this page; the link checks, the data scan and the outside-link
 report read it, as they read every page in `docs/`. 0.2 is built while the repository is private, and the launch
 ships 0.2 (the maintainer's decision of 2026-11-24 on #20); this page collects what 0.2 changes, so each change is
 reviewed before it is made.

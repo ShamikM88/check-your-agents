@@ -226,7 +226,7 @@ The skills are optional at this point. Users add them when they want the checks 
 | The ledger gets too long to read | OpenCAM's ledger reached about 2 million characters, so the protocol rotates ledgers and links them |
 | People distrust community skills | Read-only defaults, named commands and stated permissions |
 
-> The protocol now lives in [`docs/protocol.md`](protocol.md), which keeps Appendix A's text exactly and adds a reader's guide, a template and examples. Appendix A below is the frozen 0.1 text.
+> The protocol now lives in [`docs/protocol.md`](protocol.md), which keeps Appendix A's text exactly and adds a reader's guide, a template and examples. Appendix A below is protocol 0.2; the 0.1 text, frozen on 7 November 2026, is kept in [`protocol-0.1.md`](protocol-0.1.md).
 
 ## Appendix A: protocol
 

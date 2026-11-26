@@ -355,7 +355,7 @@ and gave way. Its claim and its release:
 
 These notes record how the protocol is read where Appendix A leaves a gap. None of them changes the protocol.
 
-- **The opening comment.** On GitHub, a ledger's opening post is the issue body, not a comment. In 0.1 storage the
+- **The opening comment.** On GitHub, a ledger's opening post is the issue body, not a comment. In GitHub storage the
   issue body is the opening comment: it states the protocol version, the stale interval and the prefixes in use.
 - **A person's prefix.** Appendix A says each reviewer declares its prefix in its first entry. People do the same: a
   person declares a prefix in their first entry, as `PM` does in the example above. It need not be their initials.
