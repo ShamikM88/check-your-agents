@@ -133,7 +133,7 @@ unit:
 
 Under 0.2 (`--protocol 0.2`), comments that share an Entry ID are an
 advisory, printed and not failing the check, once a CORRECTION names every one
-of them by link (`#issuecomment-<id>`): D11's repair reposts the later entry
+of them by link (the comment's full URL, `https://github.com/<owner>/<repo>/issues/<N>#issuecomment-<id>`; a bare `#issuecomment-<id>` in prose or code is not a link): D11's repair reposts the later entry
 with a suffix and leaves both comments as they are. The CORRECTION counts only
 when it was posted after every comment it names and its own comment passes. A
 CORRECTION that names only some of them repairs nothing, and the duplicate
