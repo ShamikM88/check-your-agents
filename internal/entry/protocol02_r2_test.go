@@ -137,3 +137,13 @@ func TestV02CoversRepeatAfterResolving(t *testing.T) {
 		t.Errorf("want E11 for the repeat, got %v", Check(md, Options{Protocol: Protocol02}))
 	}
 }
+
+// PX71-20: the overflow guard's exact boundary in days.
+func TestCheckInByOverflowBoundary(t *testing.T) {
+	if _, err := CheckInByDeadline("106751 days", "CL-20261110T090000Z"); err != nil {
+		t.Errorf("106751 days: want accepted, got %v", err)
+	}
+	if _, err := CheckInByDeadline("106752 days", "CL-20261110T090000Z"); err == nil {
+		t.Error("106752 days: want refused")
+	}
+}
