@@ -1,15 +1,27 @@
 {
   "format": 1,
-  "as_of": "2026-11-26T10:00:00Z",
+  "as_of": "2026-11-26T11:00:00Z",
   "stale_interval": "10m",
   "claims": {
-    "CL-20261126T090000Z": "superseded",
-    "PX-20261126T091500Z": "closed",
-    "CG-20261126T090100Z": "closed",
-    "CX-20261126T090200Z": "open"
+    "CG-20261109T233014Z": "released",
+    "CG-20261109T233019Z": "stale",
+    "CL-20261109T233004Z": "superseded",
+    "CX-20261109T233007Z": "superseded",
+    "CX-20261109T233011Z": "closed",
+    "PX-20261110T034308Z": "closed",
+    "CL-20261126T100330Z": "superseded",
+    "PX-20261126T101517Z": "closed",
+    "CG-20261126T100333Z": "closed",
+    "CX-20261126T100336Z": "open"
   },
-  "stale_results": [],
+  "stale_results": [
+    "PX-20261110T034316Z#2"
+  ],
   "decisions": {
-    "PM-20261126T093000Z": []
+    "PM-20261110T034334Z": [
+      "example/app#14:CG-1"
+    ],
+    "PM-20261110T034337Z": [],
+    "PM-20261126T101523Z": []
   }
 }

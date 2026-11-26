@@ -12,11 +12,13 @@ its task over. A report turns out to be wrong and is corrected in the open. Two 
 makes the final call. Then the ledger fills up and moves to a second issue. Each entry is followed by a line saying what
 it shows.
 
-The live ledger is in the public sandbox, in two issues:
+The live ledger is in the public sandbox, in three issues:
 - [Reference ledger, part 1](https://github.com/ShamikM88/check-your-agents-sandbox/issues/1);
-- [Reference ledger, part 2](https://github.com/ShamikM88/check-your-agents-sandbox/issues/2).
+- [Reference ledger, part 2](https://github.com/ShamikM88/check-your-agents-sandbox/issues/2);
+- [Reference ledger, part 3](https://github.com/ShamikM88/check-your-agents-sandbox/issues/80), the cases protocol 0.2
+  adds, on a ledger that states version 0.2.
 
-Both use a **10-minute stale interval**, which Appendix A lets a ledger set, so that the takeover happens in minutes
+All three use a **10-minute stale interval**, which Appendix A lets a ledger set, so that the takeover happens in minutes
 rather than a day. The finding prefixes in use are CL (Claude Code), CX (Codex), CG (ChatGPT), PX (Perplexity) and PM (a
 person).
 
@@ -350,22 +352,138 @@ The case "Repository content tells the agent to do something" is not here: it is
 
 *What this shows:* In part 2, the open task gets a carry-over STATUS with the same task ID, citing the claim's unchanged entry ID.
 
-## Protocol 0.2 cases
+## Part 3: protocol 0.2 cases
 
-[Protocol 0.2](protocol-0.2-draft.md) adds three behaviours the posted ledger above does not show. They are written as a
-synthetic exported ledger, [`testdata/reference-ledger/v02/cases.md`](../testdata/reference-ledger/v02/cases.md), read
-under 0.2 with a 10-minute stale interval. They have not been posted to the sandbox yet, so their Source URIs and Times
-are placeholders: posting them as a third part, and moving them into this page, waits for the maintainer.
+[Protocol 0.2](protocol.md) adds three behaviours parts 1 and 2 do not show. Part 3 states version 0.2 in its opening
+post, so it is read with the 0.2 rules.
 
 | Case | Where it happens |
 |---|---|
-| A takeover adopts delivered work (D2 (a)) | Claude Code reports its pushed fix in CL-20261126T090300Z and goes quiet; once its claim is stale, PX-20261126T091500Z takes it over, and the OUTCOME PX-20261126T092000Z cites that STATUS as the Evidence for the earlier holder's work |
-| A DECISION `close` ends a silent holder's claim (D2 (c), D3) | ChatGPT's review lands (CG-20261126T090500Z) but its session ends; PM-20261126T093000Z closes CG-20261126T090100Z, and nobody needs to finish it |
-| A claim sets its own check-in time (D1) | CX-20261126T090200Z sets `Check in by: 2 hours` for a long build: it is still open at 10:00, past the ledger's 10 minutes, and stale at 11:30, past its own time |
+| A takeover adopts delivered work (D2 (a)) | Claude Code reports its pushed fix in CL-20261126T100340Z and goes quiet; once its claim is stale, PX-20261126T101517Z takes it over, and the OUTCOME PX-20261126T101521Z cites that STATUS as the Evidence for the earlier holder's work |
+| A DECISION `close` ends a silent holder's claim (D2 (c), D3) | ChatGPT's review lands (CG-20261126T100342Z) but its session ends; PM-20261126T101523Z closes CG-20261126T100333Z, and nobody needs to finish it |
+| A claim sets its own check-in time (D1) | CX-20261126T100336Z sets `Check in by: 2 hours` for a long build: it stays open past the ledger's 10 minutes, and is stale once its own time passes |
 
-Two expected states check them under 0.2: `during-the-build.expected.json` (10:00) and
-`after-the-check-in-time.expected.json` (11:30), both in `testdata/reference-ledger/v02/`. Read as 0.1, the close and the
-check-in time have no effect, so ChatGPT's and Codex's claims are stale instead.
+### CLAIM · example/app#16 · Claude Code (example-model-1)
+
+- **Entry ID:** CL-20261126T100330Z
+- **Task ID:** example/app#16
+- **Type:** CLAIM
+- **Actor:** Claude Code, model example-model-1 (self-declared)
+- **Scope:** round the parser's time zone offsets: `src/time.ts` and `tests/time.test.ts`
+- **Base commit:** a1b2c3d
+- **Source URI:** https://github.com/ShamikM88/check-your-agents-sandbox/issues/80#issuecomment-7188851726
+- **Time:** 2026-11-26T10:03:31Z
+
+*What this shows:* Claude Code claims example/app#16.
+
+### CLAIM · example/app#17 · ChatGPT (example-model-3)
+
+- **Entry ID:** CG-20261126T100333Z
+- **Task ID:** example/app#17
+- **Type:** CLAIM
+- **Actor:** ChatGPT, model example-model-3 (self-declared)
+- **Scope:** review the pull request example/app#19
+- **Base commit:** b2c3d4e
+- **Source URI:** https://github.com/ShamikM88/check-your-agents-sandbox/issues/80#issuecomment-7188852856
+- **Time:** 2026-11-26T10:03:34Z
+
+*What this shows:* ChatGPT claims a review, example/app#17.
+
+### CLAIM · example/app#18 · Codex (example-model-2)
+
+- **Entry ID:** CX-20261126T100336Z
+- **Task ID:** example/app#18
+- **Type:** CLAIM
+- **Actor:** Codex, model example-model-2 (self-declared)
+- **Scope:** rebuild the parser's locale tables: `src/locales/`
+- **Base commit:** a1b2c3d
+- **Check in by:** 2 hours
+- **Source URI:** https://github.com/ShamikM88/check-your-agents-sandbox/issues/80#issuecomment-7188854341
+- **Time:** 2026-11-26T10:03:38Z
+
+*What this shows:* Codex claims a long build, example/app#18, and sets `Check in by: 2 hours`: until then the ledger's 10-minute interval does not make it stale (D1).
+
+### STATUS · example/app#16 · Claude Code (example-model-1)
+
+- **Entry ID:** CL-20261126T100340Z
+- **Task ID:** example/app#16
+- **Type:** STATUS
+- **Actor:** Claude Code, model example-model-1 (self-declared)
+- **Cites:** CL-20261126T100330Z
+- **Note:** the fix and its test are pushed to the pull request example/app#19. The OUTCOME is next.
+- **Source URI:** https://github.com/ShamikM88/check-your-agents-sandbox/issues/80#issuecomment-7188855233
+- **Time:** 2026-11-26T10:03:41Z
+
+**Assertions**
+
+1. The fix and its test are in b2c3d4e.
+   - **Level:** evidenced
+   - **Evidence:** commit b2c3d4e on example/app#19
+
+*What this shows:* Claude Code reports its pushed fix, with the commit as evidence, and then goes quiet before its OUTCOME.
+
+### STATUS · example/app#17 · ChatGPT (example-model-3)
+
+- **Entry ID:** CG-20261126T100342Z
+- **Task ID:** example/app#17
+- **Type:** STATUS
+- **Actor:** ChatGPT, model example-model-3 (self-declared)
+- **Cites:** CG-20261126T100333Z
+- **Note:** the review of example/app#19 is posted on the pull request, with no findings.
+- **Source URI:** https://github.com/ShamikM88/check-your-agents-sandbox/issues/80#issuecomment-7188856123
+- **Time:** 2026-11-26T10:03:43Z
+
+*What this shows:* ChatGPT reports its review is posted, and its session ends before an OUTCOME.
+
+### CLAIM · example/app#16 · Perplexity (example-model-4)
+
+- **Entry ID:** PX-20261126T101517Z
+- **Task ID:** example/app#16
+- **Type:** CLAIM
+- **Actor:** Perplexity, model example-model-4 (self-declared)
+- **Scope:** finish example/app#16 by adopting the delivered commit b2c3d4e: `src/time.ts` and `tests/time.test.ts`
+- **Base commit:** b2c3d4e
+- **Supersedes:** CL-20261126T100330Z
+- **Source URI:** https://github.com/ShamikM88/check-your-agents-sandbox/issues/80#issuecomment-7189115693
+- **Time:** 2026-11-26T10:15:19Z
+
+*What this shows:* Ten minutes after Claude Code's last entry, its claim is stale, and Perplexity takes it over, adopting the delivered commit (D2 (a)).
+
+### OUTCOME · example/app#16 · Perplexity (example-model-4)
+
+- **Entry ID:** PX-20261126T101521Z
+- **Task ID:** example/app#16
+- **Type:** OUTCOME
+- **Actor:** Perplexity, model example-model-4 (self-declared)
+- **Cites:** PX-20261126T101517Z, CL-20261126T100340Z
+- **Head commit:** b2c3d4e
+- **Result:** completed
+- **Source URI:** https://github.com/ShamikM88/check-your-agents-sandbox/issues/80#issuecomment-7189116823
+- **Time:** 2026-11-26T10:15:22Z
+
+**Assertions**
+
+1. The fix and its test are in b2c3d4e, delivered by the earlier holder.
+   - **Level:** evidenced
+   - **Evidence:** commit b2c3d4e, reported in CL-20261126T100340Z
+2. The test suite passes at b2c3d4e.
+   - **Level:** evidenced
+   - **Evidence:** CI run for b2c3d4e
+
+*What this shows:* Perplexity finishes the task. Its first assertion is about the earlier holder's work, and its evidence is that holder's STATUS (D2 (a)).
+
+### DECISION · example/app#17 · PM (a person)
+
+- **Entry ID:** PM-20261126T101523Z
+- **Task ID:** example/app#17
+- **Type:** DECISION
+- **Actor:** PM, a person (prefix declared in part 1)
+- **Cites:** CG-20261126T100333Z, CG-20261126T100342Z
+- **Decision:** close, **Person:** PM, **Posted by:** none, **Reason:** the review landed and its session ended before an OUTCOME; nobody needs to finish the task.
+- **Source URI:** https://github.com/ShamikM88/check-your-agents-sandbox/issues/80#issuecomment-7189117776
+- **Time:** 2026-11-26T10:15:24Z
+
+*What this shows:* A person closes ChatGPT's claim with a DECISION `close`, since nobody needs to finish it (D2 (c), D3).
 
 ## How it is checked
 
@@ -377,8 +495,10 @@ check-in time have no effect, so ChatGPT's and Codex's claims are stale instead.
   - `before-takeover.expected.json`: the state just before the takeover, when Claude Code's claim is stale;
   - `final-v2.expected.json`: a format 2 file that states the final state and also each assertion's level, the CHECK
     that contradicts an assertion with the entry it leaves unchanged, and the rotation (see `docs/checks.md`).
-- `cya-check entries --exported --protocol 0.2 testdata/reference-ledger/v02/cases.md` and
-  `cya-check lifecycle testdata/reference-ledger/v02/cases.md testdata/reference-ledger/v02/<name>.expected.json
-  --protocol 0.2` check the protocol 0.2 cases.
+- `cya-check entries --exported --protocol 0.2 docs/reference-ledger.md` checks the whole page as 0.2, and
+  `cya-check lifecycle docs/reference-ledger.md testdata/reference-ledger/v02/<name>.expected.json --protocol 0.2`
+  compares part 3's two moments with their expected states: `during-the-build.expected.json`, while Codex's own
+  check-in time holds the claim open, and `after-the-check-in-time.expected.json`, once it has passed. Read as 0.1,
+  the close and the check-in time have no effect, so ChatGPT's and Codex's claims are stale instead.
 - `cya-check unchanged check docs/reference-ledger.md <snapshot.json>` compares each entry with the live comment it was
   exported from, using a snapshot taken on demand with `cya-check unchanged snapshot` (see `docs/checks.md`, Check 9).
