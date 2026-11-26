@@ -97,14 +97,14 @@ Per rule:
 #### Protocol 0.2 (`--protocol 0.2`, #67)
 
 Read as 0.2, the entries check applies these rules as well. Read as 0.1 (the
-default), it checks exactly as above: `Check in by` and `Covers` are labels it
-does not know, so they are ignored, and a suffixed Entry ID fails E2.
+default), it checks exactly as above: no 0.1 rule reads `Check in by` or
+`Covers`, and a suffixed Entry ID fails E2.
 
 | Rule | What it checks under 0.2 |
 |------|----------------|
 | E2 | an Entry ID may end in a suffix of `-2` or more (`CG-20261107T213648Z-2`, D11); `-1` and a leading zero (`-02`) are not suffixes. Every ID is compared whole, so `…Z-2` never stands for `…Z`. The same form applies to the IDs in `Cites` and `Supersedes` (E9) |
-| E10 | `Check in by` (D1) appears only on a CLAIM or STATUS. Its value is a UTC time, `2026-11-24T18:00:00Z`, not before the entry's own Entry ID time, or a whole positive number of minutes, hours or days (`90 minutes`, `1 hour`, `2 days`), counted from the Entry ID time. Nothing may follow the value |
-| E11 | `Covers` (D7) appears only on a CHECK. Its value is one or more items, `assertion 2` or `assertions 1 and 3`, each optionally followed by `of <entry ID>`, separated by `, `, ` and ` or `, and `. A named entry must be one the CHECK cites. When the CHECK cites more than one entry in the file that holds assertions (an OUTCOME or STATUS with at least one), every item names its entry. Each named assertion must exist on its entry. An entry on another ledger cannot be read, so its numbers are not checked |
+| E10 | `Check in by` (D1) appears only on a CLAIM or STATUS. Its value is a UTC time, `2026-11-24T18:00:00Z`, not before the entry's own Entry ID time, or a whole positive number of minutes, hours or days (`90 minutes`, `1 hour`, `2 days`). Nothing may follow the value, and no upper limit applies: a person can close a claim that sets a far-off time with a DECISION `close` (D3). The lifecycle check and the audit count a duration from the entry's posting time when they know it, and otherwise from its Entry ID time (the maintainer's decision of 2026-11-26) |
+| E11 | `Covers` (D7) appears only on a CHECK. Its value is one or more items, `assertion 2` or `assertions 1 and 3` (the plural when an item names more than one), each optionally followed by `of <entry ID>`, separated by `, `, ` and ` or `, and `. No assertion may be named twice. A named entry must be one the CHECK cites. When the CHECK cites more than one entry in the file that holds assertions (an OUTCOME or STATUS with at least one), every item names its entry. Each named assertion must exist on its entry; when every cited entry is in the file and none holds assertions, a number names nothing and fails. An entry on another ledger cannot be read, so its numbers are not checked |
 
 ### A ledger as GitHub stores it (`entries --comments`)
 
@@ -134,8 +134,11 @@ unit:
 Under 0.2 (`--protocol 0.2`), comments that share an Entry ID are an
 advisory, printed and not failing the check, once a CORRECTION names every one
 of them by link (`#issuecomment-<id>`): D11's repair reposts the later entry
-with a suffix and leaves both comments as they are. A CORRECTION that names
-only some of them repairs nothing, and the duplicate stays a problem.
+with a suffix and leaves both comments as they are. The CORRECTION counts only
+when it was posted after every comment it names and its own comment passes. A
+CORRECTION that names only some of them repairs nothing, and the duplicate
+stays a problem. The repair needs the comments' links, so it applies here and
+in the audit; `entries --exported` on a file reports the pair under E2.
 
 A ledger with no comment in the snapshot is a problem, because nothing was
 checked. `--allow-external-cites` lets a ledger cite a rotated one.

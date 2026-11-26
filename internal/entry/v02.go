@@ -55,9 +55,17 @@ func IDTime(id string) (time.Time, bool) {
 
 // CheckInByDeadline reads a Check in by value (D1): a UTC time such as
 // 2026-11-24T18:00:00Z, or a whole positive number of minutes, hours or days
-// counted from the entry's own Entry ID time. A time before the entry's own
+// counted from the entry's Entry ID time. A time before the entry's own
 // time is refused. Nothing may follow the value.
 func CheckInByDeadline(value, entryID string) (time.Time, error) {
+	return CheckInByDeadlineFrom(value, entryID, time.Time{})
+}
+
+// CheckInByDeadlineFrom is CheckInByDeadline with the entry's posting time:
+// when posted is not zero, a duration counts from it, not from the Entry ID
+// time, which can be earlier (the maintainer's decision of 2026-11-26 on
+// PX72-8). A UTC time is still refused when it is before the Entry ID time.
+func CheckInByDeadlineFrom(value, entryID string, posted time.Time) (time.Time, error) {
 	v := strings.TrimSpace(value)
 	own, haveOwn := IDTime(strings.TrimSpace(entryID))
 	switch {
@@ -77,12 +85,15 @@ func CheckInByDeadline(value, entryID string) (time.Time, error) {
 			return time.Time{}, fmt.Errorf("Check in by %q is too long a duration", v)
 		}
 		unit := map[string]time.Duration{"minute": time.Minute, "hour": time.Hour, "day": 24 * time.Hour}[strings.TrimSuffix(m[2], "s")]
+		if !posted.IsZero() {
+			return posted.UTC().Add(time.Duration(n) * unit), nil
+		}
 		if !haveOwn {
 			return time.Time{}, fmt.Errorf("Check in by %q is a duration, and the Entry ID gives no time to count it from", v)
 		}
 		return own.Add(time.Duration(n) * unit), nil
 	}
-	return time.Time{}, fmt.Errorf("Check in by %q is not a UTC time (2026-11-24T18:00:00Z) or a whole number of minutes, hours or days (90 minutes, 6 hours)", v)
+	return time.Time{}, fmt.Errorf("Check in by %q is not a UTC time (2026-11-24T18:00:00Z) or a whole positive number of minutes, hours or days (90 minutes, 6 hours)", v)
 }
 
 // CoverRef is one assertion a CHECK's Covers names: its number, and the entry
@@ -102,17 +113,28 @@ func ParseCovers(value string) ([]CoverRef, bool) {
 		return nil, false
 	}
 	var out []CoverRef
+	seen := map[CoverRef]bool{}
 	for {
 		m := coverItemRe.FindStringSubmatch(rest)
 		if m == nil {
 			return nil, false
 		}
-		for _, s := range coverNumSepRe.Split(m[1], -1) {
+		nums := coverNumSepRe.Split(m[1], -1)
+		// `assertion 1 and 3` names two: the plural is required (PX71-6).
+		if len(nums) > 1 && !strings.HasPrefix(m[0], "assertions ") {
+			return nil, false
+		}
+		for _, s := range nums {
 			n, err := strconv.Atoi(s)
 			if err != nil {
 				return nil, false
 			}
-			out = append(out, CoverRef{N: n, Entry: m[2]})
+			r := CoverRef{N: n, Entry: m[2]}
+			if seen[r] {
+				return nil, false // an assertion named twice (PX71-6)
+			}
+			seen[r] = true
+			out = append(out, r)
 		}
 		rest = rest[len(m[0]):]
 		if rest == "" {
@@ -157,11 +179,15 @@ func checkV02(e Entry, byID map[string]Entry, at func(string, ...any)) {
 	}
 	cited := map[string]bool{}
 	var holders []string
+	allInFile := true
 	for _, tok := range splitIDs(e.Fields["Cites"]) {
 		if cited[tok] {
 			continue // an entry cited twice is one entry (RV71-2)
 		}
 		cited[tok] = true
+		if _, in := byID[tok]; !in {
+			allInFile = false
+		}
 		if c, in := byID[tok]; in && AssertionHolder(c) {
 			holders = append(holders, tok)
 		}
@@ -174,7 +200,12 @@ func checkV02(e Entry, byID map[string]Entry, at func(string, ...any)) {
 				continue
 			}
 			if len(holders) == 0 {
-				continue // the cited entry is on another ledger: its numbers cannot be checked here
+				if allInFile {
+					// Every cited entry is here and none holds assertions,
+					// so the number names nothing (PX71-2).
+					at("E11: Covers names assertion %d, but the CHECK cites no entry that holds assertions", r.N)
+				}
+				continue // a cited entry is on another ledger: its numbers cannot be checked here
 			}
 			target = holders[0]
 		} else if !cited[target] {
