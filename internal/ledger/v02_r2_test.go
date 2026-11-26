@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/ShamikM88/check-your-agents/internal/entry"
@@ -25,7 +26,8 @@ func TestV02CorrectionMustComeAfterAndPass(t *testing.T) {
 			{ID: 701, Body: claim("PX-20261112T090000Z")},
 			{ID: 702, Body: status("PX-20261112T090000Z", "PX-20261112T090000Z")},
 			{ID: 703, Body: status("PX-20261112T090000Z-2", "PX-20261112T090000Z")},
-			{ID: 704, Body: correction("PX-20261112T091000Z", "PX-20261112T090000Z, PX-20261112T090000Z-2", link+"701 and "+link+"702")[:200]},
+			// Both links kept; only the Why field is missing (PX71-8).
+			{ID: 704, Body: strings.Replace(correction("PX-20261112T091000Z", "PX-20261112T090000Z, PX-20261112T090000Z-2", link+"701 and "+link+"702"), "- **Why:** both were posted in the same second.\n", "", 1)},
 		}},
 	} {
 		r := CheckCommentsReport(tc.comments, Options{Protocol: entry.Protocol02})

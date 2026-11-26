@@ -461,7 +461,7 @@ func runEntries(args []string) ([]string, error) {
 			lc = append(lc, ledger.Comment{ID: c.ID, Body: c.Body})
 		}
 		fmt.Printf("%d comments read on issue %d\n", len(lc), issue)
-		r := ledger.CheckCommentsReport(lc, ledger.Options{AllowExternalCites: opt.AllowExternalCites, Protocol: opt.Protocol})
+		r := ledger.CheckCommentsReport(lc, ledger.Options{AllowExternalCites: opt.AllowExternalCites, Protocol: opt.Protocol, Issue: issue})
 		// An advisory is reported and does not fail the check (#67).
 		for _, a := range r.Advisories {
 			fmt.Println(a)

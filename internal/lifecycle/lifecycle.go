@@ -464,6 +464,7 @@ func computeState(entries []entry.Entry, asOf, staleInterval string, r rules) (*
 	// Stale results: OUTCOME assertions overtaken by a newer head commit for
 	// the same task, and not carried forward by a later CHECK.
 	staleSet := map[string]bool{}
+	var carryProblems []string
 	for i, e := range kept {
 		if e.Type != "OUTCOME" || len(e.Assertions) == 0 {
 			continue
@@ -503,14 +504,24 @@ func computeState(entries []entry.Entry, asOf, staleInterval string, r rules) (*
 								carried[a.N] = true
 							}
 						}
+						// A reference in the verdict that Covers leaves out
+						// is a problem, as for supported and contradicted
+						// (PX72-16).
+						for _, ref := range r.assertionRef.FindAllStringSubmatch(verdict, -1) {
+							if !covered[ref[2]+"#"+ref[1]] {
+								carryProblems = append(carryProblems, fmt.Sprintf("check %s: its carry-forward names assertion %s of %s, which its Covers leaves out", field(ch.e, "Entry ID"), ref[1], ref[2]))
+							}
+						}
 						continue
 					}
 				}
 				refs := r.assertionRef.FindAllStringSubmatch(verdict, -1)
-				if len(refs) == 0 && r.v02 && assertionWordRe.MatchString(verdict) {
-					// It mentions an assertion it does not name in a form
-					// the check reads (an ID with `-1`, say): under 0.2 it
-					// carries nothing, rather than everything (PX72-3).
+				if len(refs) == 0 && r.v02 && unreadableRefRe.MatchString(verdict) {
+					// It names an assertion by an entry ID the check cannot
+					// read (`…Z-1`, say): under 0.2 it carries nothing, and
+					// says so (PX72-3). A reason that only uses the word
+					// "assertion" names none, so it carries all (PX72-15).
+					carryProblems = append(carryProblems, fmt.Sprintf("check %s: its carry-forward names %q, which is not a well-formed entry ID, so it carries nothing", field(ch.e, "Entry ID"), unreadableRefRe.FindString(verdict)))
 					continue
 				}
 				if len(refs) == 0 {
@@ -565,7 +576,7 @@ func computeState(entries []entry.Entry, asOf, staleInterval string, r rules) (*
 		Decisions:       decisions,
 		AssertionLevels: assertionLevels,
 		CheckVerdicts:   checkVerdicts,
-		Problems:        verdictProblems,
+		Problems:        append(verdictProblems, carryProblems...),
 		Kept:            keptIndexed,
 	}, nil
 }

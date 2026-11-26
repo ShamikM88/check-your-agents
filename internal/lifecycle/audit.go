@@ -617,7 +617,7 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 	if a.v02 {
 		p = entry.Protocol02
 	}
-	checked := ledger.CheckCommentsReport(raw, ledger.Options{AllowExternalCites: opt.AllowExternalCites, Protocol: p})
+	checked := ledger.CheckCommentsReport(raw, ledger.Options{AllowExternalCites: opt.AllowExternalCites, Protocol: p, Repository: a.report.Repository, Issue: a.report.Issue})
 	for _, adv := range checked.Advisories {
 		var ids []string
 		task := ""
