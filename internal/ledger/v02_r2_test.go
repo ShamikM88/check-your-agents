@@ -34,3 +34,18 @@ func TestV02CorrectionMustComeAfterAndPass(t *testing.T) {
 		}
 	}
 }
+
+// CG71-1: a comment ID in prose or code is not a link, so it repairs
+// nothing.
+func TestV02CorrectionNeedsRealLinks(t *testing.T) {
+	plain := correction("PX-20261112T091000Z", "PX-20261112T090000Z, PX-20261112T090000Z-2", "`#issuecomment-701` and #issuecomment-702")
+	r := CheckCommentsReport([]Comment{
+		{ID: 701, Body: claim("PX-20261112T090000Z")},
+		{ID: 702, Body: status("PX-20261112T090000Z", "PX-20261112T090000Z")},
+		{ID: 703, Body: status("PX-20261112T090000Z-2", "PX-20261112T090000Z")},
+		{ID: 704, Body: plain},
+	}, Options{Protocol: entry.Protocol02})
+	if !has(r.Problems, "comment 702", "E2", "more than one entry") || len(r.Advisories) != 0 {
+		t.Errorf("want the duplicate still a problem, got %v / %v", r.Problems, r.Advisories)
+	}
+}

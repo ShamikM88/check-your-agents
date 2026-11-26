@@ -89,7 +89,10 @@ func CheckCommentsReport(comments []Comment, opt Options) Report {
 	return correctedDuplicates(comments, problems)
 }
 
-var commentLinkRe = regexp.MustCompile(`#issuecomment-([0-9]+)`)
+// commentLinkRe matches a link to a GitHub issue comment: the full URL,
+// not a bare `#issuecomment-N` in prose or code, since D11 asks for the
+// comments to be named by link (CG71-1).
+var commentLinkRe = regexp.MustCompile(`https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+#issuecomment-([0-9]+)\b`)
 
 // correctedDuplicates moves to the advisories each E2 duplicate problem of a
 // comment whose Entry ID every sharing comment of which a CORRECTION names by
