@@ -97,14 +97,14 @@ Per rule:
 #### Protocol 0.2 (`--protocol 0.2`, #67)
 
 Read as 0.2, the entries check applies these rules as well. Read as 0.1 (the
-default), it checks exactly as above: `Check in by` and `Covers` are labels it
-does not know, so they are ignored, and a suffixed Entry ID fails E2.
+default), it checks exactly as above: no 0.1 rule reads `Check in by` or
+`Covers`, and a suffixed Entry ID fails E2.
 
 | Rule | What it checks under 0.2 |
 |------|----------------|
 | E2 | an Entry ID may end in a suffix of `-2` or more (`CG-20261107T213648Z-2`, D11); `-1` and a leading zero (`-02`) are not suffixes. Every ID is compared whole, so `…Z-2` never stands for `…Z`. The same form applies to the IDs in `Cites` and `Supersedes` (E9) |
-| E10 | `Check in by` (D1) appears only on a CLAIM or STATUS. Its value is a UTC time, `2026-11-24T18:00:00Z`, not before the entry's own Entry ID time, or a whole positive number of minutes, hours or days (`90 minutes`, `1 hour`, `2 days`), counted from the Entry ID time. Nothing may follow the value |
-| E11 | `Covers` (D7) appears only on a CHECK. Its value is one or more items, `assertion 2` or `assertions 1 and 3`, each optionally followed by `of <entry ID>`, separated by `, `, ` and ` or `, and `. A named entry must be one the CHECK cites. When the CHECK cites more than one entry in the file that holds assertions (an OUTCOME or STATUS with at least one), every item names its entry. Each named assertion must exist on its entry. An entry on another ledger cannot be read, so its numbers are not checked |
+| E10 | `Check in by` (D1) appears only on a CLAIM or STATUS. Its value is a UTC time, `2026-11-24T18:00:00Z`, not before the entry's own Entry ID time, or a whole positive number of minutes, hours or days (`90 minutes`, `1 hour`, `2 days`). Nothing may follow the value, and no upper limit applies: a person can close a claim that sets a far-off time with a DECISION `close` (D3). The lifecycle check and the audit count a duration from the entry's posting time when they know it, and otherwise from its Entry ID time (the maintainer's decision of 2026-11-26) |
+| E11 | `Covers` (D7) appears only on a CHECK. Its value is one or more items, `assertion 2` or `assertions 1 and 3` (the plural when an item names more than one), each optionally followed by `of <entry ID>`, separated by `, `, ` and ` or `, and `. No assertion may be named twice. A named entry must be one the CHECK cites. When the CHECK cites more than one entry in the file that holds assertions (an OUTCOME or STATUS with at least one), every item names its entry. Each named assertion must exist on its entry; when every cited entry is in the file and none holds assertions, a number names nothing and fails. An entry on another ledger cannot be read, so its numbers are not checked |
 
 ### A ledger as GitHub stores it (`entries --comments`)
 
@@ -133,9 +133,12 @@ unit:
 
 Under 0.2 (`--protocol 0.2`), comments that share an Entry ID are an
 advisory, printed and not failing the check, once a CORRECTION names every one
-of them by link (`#issuecomment-<id>`): D11's repair reposts the later entry
-with a suffix and leaves both comments as they are. A CORRECTION that names
-only some of them repairs nothing, and the duplicate stays a problem.
+of them by link (the comment's full URL, `https://github.com/<owner>/<repo>/issues/<N>#issuecomment-<id>`; a bare `#issuecomment-<id>` in prose or code is not a link): D11's repair reposts the later entry
+with a suffix and leaves both comments as they are. The CORRECTION counts only
+when it was posted after every comment it names and its own comment passes. A
+CORRECTION that names only some of them repairs nothing, and the duplicate
+stays a problem. The repair needs the comments' links, so it applies here and
+in the audit; `entries --exported` on a file reports the pair under E2.
 
 A ledger with no comment in the snapshot is a problem, because nothing was
 checked. `--allow-external-cites` lets a ledger cite a rotated one.
@@ -197,10 +200,10 @@ Read as 0.1 (the default), it computes it exactly as above.
 | Item | Under 0.2 |
 |------|-----------|
 | D3 | a DECISION whose value is `close` closes every claim it cites that comes before it: the claim's state is `closed` |
-| D1 | a claim is stale once the `Check in by` of its holder's latest entry on the task has passed, whatever the stale interval; when that entry has no `Check in by`, or one the entries check refuses (E10: malformed, before the entry's time, or on a type other than CLAIM or STATUS), the stale interval applies as before |
-| D10 | a DECISION's finding IDs include the short form `prefixPR-n` (`CG36-12`), for findings in the ledger's own repository, as well as the full form |
+| D1 | a claim is stale once the `Check in by` of its holder's latest entry on the task has passed, whatever the stale interval (a duration counts from that entry's Time); when that entry has no `Check in by`, or one the entries check refuses (E10: malformed, before the entry's time, or on a type other than CLAIM or STATUS), the stale interval applies as before |
+| D10 | a DECISION's finding IDs include the short form `prefixPR-n` (`CG36-12`), for findings in the ledger's own repository, as well as the full form. The check does not know the ledger's repository, so a DECISION that names one finding in both forms lists both (the maintainer's decision of 2026-11-26) |
 | D11 | `Supersedes`, `Cites` and the `assertion N of <entry ID>` references compare whole IDs and accept the suffix, so `…Z-2` never stands for `…Z` (under 0.1 the check keeps its substring test) |
-| D7 | a CHECK's bare `supported` or `contradicted` covers every assertion of every OUTCOME and STATUS it cites that holds assertions, each cited entry counted once; with a `Covers`, it covers only the assertions `Covers` names. A per-assertion verdict may name a STATUS's assertion. Assertion levels are still compared for OUTCOMEs only |
+| D7 | a CHECK's bare `supported` or `contradicted` covers every assertion of every OUTCOME and STATUS it cites that holds assertions, each cited entry counted once; with a `Covers`, it covers only the assertions `Covers` names, and a per-assertion verdict on one it leaves out is a problem. A carry-forward with a `Covers` carries only those assertions. An item naming a cited entry on another ledger is not checked. A per-assertion verdict may name a STATUS's assertion. Assertion levels are still compared for OUTCOMEs only |
 | D5 | a rotation carry-over passes when it cites the claim, the task's last entry before the marker, or both; one that cites neither fails, naming both |
 
 ### Format 2 sections
@@ -449,10 +452,11 @@ heuristics.
   `ENTRY-ID-AFTER-COMMENT` (D8), and one more than an hour earlier than its
   comment is the advisory `ENTRY-ID-FAR-BEFORE-COMMENT`, since that suggests a
   wrong clock or a typo (the maintainer's decision of 2026-11-26). An Entry ID
-  less than an hour earlier is normal: it is written, then posted.
+  an hour or less earlier is normal: it is written, then posted.
 
 Read as 0.2, a snapshot of ledger #1 (2026-11-26) shows one claim closed by
-its DECISION `close` and 59 Entry IDs later than their comments; read as 0.1,
+its DECISION `close`, 59 Entry IDs later than their comments and one more
+than an hour before its comment; read as 0.1,
 its report is the same as before these rules.
 
 The report sorts findings deterministically, lists the open and closed
