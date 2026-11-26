@@ -15,6 +15,10 @@ import (
 	"strings"
 
 	"github.com/ShamikM88/check-your-agents/internal/entry"
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
+	"github.com/yuin/goldmark/text"
 )
 
 // Comment is one ledger comment, in the order it was posted.
@@ -100,7 +104,7 @@ func CheckCommentsReport(comments []Comment, opt Options) Report {
 // commentLinkRe matches a link to a GitHub issue comment: the full URL,
 // not a bare `#issuecomment-N` in prose or code, since D11 asks for the
 // comments to be named by link (CG71-1).
-var commentLinkRe = regexp.MustCompile(`https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/issues/([0-9]+)#issuecomment-([0-9]+)\b`)
+var commentLinkRe = regexp.MustCompile(`^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/issues/([0-9]+)#issuecomment-([0-9]+)$`)
 
 // correctedDuplicates moves to the advisories each E2 duplicate problem of a
 // comment whose Entry ID every sharing comment of which a CORRECTION names by
@@ -115,6 +119,7 @@ func correctedDuplicates(comments []Comment, problems []string, opt Options) Rep
 		}
 	}
 	byEntryID := map[string][]int64{}
+	types := map[int64]string{} // comment -> its entry's type
 	type corr struct {
 		id    int64
 		links map[int64]bool
@@ -128,11 +133,13 @@ func correctedDuplicates(comments []Comment, problems []string, opt Options) Rep
 		e := es[0]
 		if id := strings.TrimSpace(e.Fields["Entry ID"]); id != "" {
 			byEntryID[id] = append(byEntryID[id], c.ID)
+			types[c.ID] = e.Type
 		}
 		if e.Type == "CORRECTION" {
 			links := map[int64]bool{}
-			for _, m := range commentLinkRe.FindAllStringSubmatch(visibleText(e.Text), -1) {
-				if !onThisLedger(m[1], m[2], m[3], opt) {
+			for _, dest := range renderedLinks(e.Text) {
+				m := commentLinkRe.FindStringSubmatch(dest)
+				if m == nil || !onThisLedger(m[1], m[2], m[3], opt) {
 					continue
 				}
 				if n, err := strconv.ParseInt(m[4], 10, 64); err == nil {
@@ -148,7 +155,7 @@ func correctedDuplicates(comments []Comment, problems []string, opt Options) Rep
 		if len(ids) < 2 {
 			continue
 		}
-		if !hasSuffixedRepost(byEntryID, id) {
+		if !hasRepost(byEntryID, types, id, ids, failing) {
 			continue // D11's repair reposts the later entry with a suffix (PX71-13)
 		}
 		for _, k := range corrections {
@@ -274,33 +281,30 @@ func checkComments(comments []Comment, opt Options) []string {
 	return out
 }
 
-var (
-	htmlCommentRe = regexp.MustCompile(`(?s)<!--.*?-->`)
-	codeSpanRe    = regexp.MustCompile("`[^`\n]*`")
-)
+// markdown renders as GitHub does for links: CommonMark, with bare URLs
+// turned into links (GFM's autolinks).
+var markdown = goldmark.New(goldmark.WithExtensions(extension.Linkify))
 
-// visibleText removes what a reader does not see as a link: HTML comments,
-// fenced blocks and code spans (PX71-11).
-func visibleText(s string) string {
-	s = htmlCommentRe.ReplaceAllString(s, "")
-	var kept []string
-	fence := ""
-	for _, line := range strings.Split(s, "\n") {
-		t := strings.TrimLeft(line, " ")
-		if fence != "" {
-			if strings.HasPrefix(t, fence) && strings.TrimSpace(strings.TrimLeft(t, fence[:1])) == "" {
-				fence = ""
-			}
-			continue
+// renderedLinks returns the destination of every link a reader sees in md:
+// a Markdown link, an autolink or a bare URL. Text in code, HTML comments
+// and raw HTML is not a link (the maintainer's decision of 2026-11-26 on
+// CG71-5 and PX71-16).
+func renderedLinks(md string) []string {
+	src := []byte(md)
+	var out []string
+	_ = ast.Walk(markdown.Parser().Parse(text.NewReader(src)), func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
 		}
-		if len(line)-len(t) <= 3 && (strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~")) {
-			n := len(t) - len(strings.TrimLeft(t, t[:1]))
-			fence = strings.Repeat(t[:1], n)
-			continue
+		switch l := n.(type) {
+		case *ast.Link:
+			out = append(out, string(l.Destination))
+		case *ast.AutoLink:
+			out = append(out, string(l.URL(src)))
 		}
-		kept = append(kept, line)
-	}
-	return codeSpanRe.ReplaceAllString(strings.Join(kept, "\n"), "")
+		return ast.WalkContinue, nil
+	})
+	return out
 }
 
 // onThisLedger reports whether a comment link points at the ledger, when the
@@ -315,13 +319,32 @@ func onThisLedger(owner, repo, issue string, opt Options) bool {
 	return true
 }
 
-// hasSuffixedRepost reports whether an entry carries the shared ID with a
-// suffix, as D11's repair posts it (PX71-13).
-func hasSuffixedRepost(byEntryID map[string][]int64, id string) bool {
-	for other := range byEntryID {
-		if strings.HasPrefix(other, id+"-") && entry.WellFormedID(other, entry.Protocol02) {
-			return true
+// hasRepost reports whether D11's repost exists for the duplicated id: an
+// entry with the same base ID and another suffix (the base of `X-2` is `X`, so
+// its repost is `X-3`), posted after every duplicate, that is not a
+// CORRECTION and whose comment passes (PX71-13, PX71-17, PX71-18).
+func hasRepost(byEntryID map[string][]int64, types map[int64]string, id string, dups []int64, failing map[int64]bool) bool {
+	base := id
+	if m := suffixRe.FindStringSubmatch(id); m != nil {
+		base = m[1]
+	}
+	latest := int64(0)
+	for _, c := range dups {
+		if c > latest {
+			latest = c
+		}
+	}
+	for other, cs := range byEntryID {
+		if other == id || !strings.HasPrefix(other, base+"-") || !entry.WellFormedID(other, entry.Protocol02) {
+			continue
+		}
+		for _, c := range cs {
+			if c > latest && types[c] != "CORRECTION" && !failing[c] {
+				return true
+			}
 		}
 	}
 	return false
 }
+
+var suffixRe = regexp.MustCompile(`^(.*Z)-[0-9]+$`)

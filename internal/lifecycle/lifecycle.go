@@ -173,7 +173,7 @@ func (s *State) entryByID(id string) (indexed, bool) {
 // an assertion is attributed to the single OUTCOME among the CHECK's
 // Cites; a verdict that cannot be attributed, or that names an
 // assertion the OUTCOME does not have, is a problem.
-func computeCheckVerdicts(kept []indexed, r rules) (map[string]map[string]string, []string) {
+func computeCheckVerdicts(kept []indexed, r rules, allIDs map[string]bool) (map[string]map[string]string, []string) {
 	verdicts := map[string]map[string]string{}
 	var problems []string
 	byID := map[string]indexed{}
@@ -238,7 +238,7 @@ func computeCheckVerdicts(kept []indexed, r rules) (map[string]map[string]string
 			// cited OUTCOME and STATUS, or for the assertions its Covers
 			// names (D7).
 			if r.v02 {
-				problems = append(problems, bareVerdict02(ch.e, id, bare[1], citedOutcomes(), byID, verdicts)...)
+				problems = append(problems, bareVerdict02(ch.e, id, bare[1], citedOutcomes(), byID, allIDs, verdicts)...)
 				continue
 			}
 			// A bare verdict speaks for every assertion of the one OUTCOME
@@ -276,7 +276,9 @@ func computeCheckVerdicts(kept []indexed, r rules) (map[string]map[string]string
 				}
 			}
 			o, ok := byID[outcomeID]
-			if !ok && r.v02 && citesToken(field(ch.e, "Cites"), outcomeID) {
+			// Cited but in no entry of this file, even after as_of
+			// (PX72-21): it is on another ledger.
+			if !ok && r.v02 && citesToken(field(ch.e, "Cites"), outcomeID) && !allIDs[outcomeID] {
 				// Cited, but on another ledger: it cannot be read here, as
 				// for Covers (CG72-2).
 				continue
@@ -501,34 +503,17 @@ func computeState(entries []entry.Entry, asOf, staleInterval string, r rules) (*
 					continue
 				}
 				// Under 0.2 a Covers limits what the carry-forward carries
-				// (D7, PX72-1).
+				// (D7, PX72-1); otherwise it carries what it names, nothing
+				// for a reference it cannot read, and all when it names none
+				// (PX72-3, PX72-15, PX72-19). Its problems are raised once
+				// per CHECK, below (PX72-20).
 				if r.v02 {
-					if covered, ok := coveredSet(ch.e, []string{id}); ok {
-						for _, a := range e.Assertions {
-							if covered[fmt.Sprintf("%s#%d", id, a.N)] {
-								carried[a.N] = true
-							}
-						}
-						// A reference in the verdict that Covers leaves out
-						// is a problem, as for supported and contradicted
-						// (PX72-16).
-						for _, ref := range r.assertionRef.FindAllStringSubmatch(verdict, -1) {
-							if !covered[ref[2]+"#"+ref[1]] {
-								carryProblems = append(carryProblems, fmt.Sprintf("check %s: its carry-forward names assertion %s of %s, which its Covers leaves out", field(ch.e, "Entry ID"), ref[1], ref[2]))
-							}
-						}
-						continue
+					for n := range carried02(ch.e, verdict, e, id) {
+						carried[n] = true
 					}
-				}
-				refs := r.assertionRef.FindAllStringSubmatch(verdict, -1)
-				if len(refs) == 0 && r.v02 && unreadableRefRe.MatchString(verdict) {
-					// It names an assertion by an entry ID the check cannot
-					// read (`…Z-1`, say): under 0.2 it carries nothing, and
-					// says so (PX72-3). A reason that only uses the word
-					// "assertion" names none, so it carries all (PX72-15).
-					carryProblems = append(carryProblems, fmt.Sprintf("check %s: its carry-forward names %q, which is not a well-formed entry ID, so it carries nothing", field(ch.e, "Entry ID"), unreadableRefRe.FindString(verdict)))
 					continue
 				}
+				refs := r.assertionRef.FindAllStringSubmatch(verdict, -1)
 				if len(refs) == 0 {
 					// A carry-forward that names no assertion carries them all.
 					for _, a := range e.Assertions {
@@ -555,6 +540,9 @@ func computeState(entries []entry.Entry, asOf, staleInterval string, r rules) (*
 			break
 		}
 	}
+	if r.v02 {
+		carryProblems = carryForwardProblems02(keptIndexed)
+	}
 	var staleResults []string
 	for s := range staleSet {
 		staleResults = append(staleResults, s)
@@ -573,7 +561,11 @@ func computeState(entries []entry.Entry, asOf, staleInterval string, r rules) (*
 		}
 		assertionLevels[field(e, "Entry ID")] = levels
 	}
-	checkVerdicts, verdictProblems := computeCheckVerdicts(keptIndexed, r)
+	allIDs := map[string]bool{}
+	for _, e := range entries {
+		allIDs[field(e, "Entry ID")] = true
+	}
+	checkVerdicts, verdictProblems := computeCheckVerdicts(keptIndexed, r, allIDs)
 
 	return &State{
 		Claims:          claims,
