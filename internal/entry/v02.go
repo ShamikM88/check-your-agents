@@ -17,7 +17,11 @@ import (
 
 // EntryIDPattern02 is the 0.2 Entry ID form: the 0.1 form, optionally followed
 // by a suffix of -2 or more (D11). -1 and a leading zero are not suffixes.
-const EntryIDPattern02 = `[A-Z]{2}-[0-9]{8}T[0-9]{6}Z(?:-(?:[2-9]|[1-9][0-9]+))?`
+//
+// The longer alternative comes first: Go takes the first alternative that
+// matches, so `[2-9]` first would stop `-20` at `-2` where nothing follows
+// the ID (RV71-1).
+const EntryIDPattern02 = `[A-Z]{2}-[0-9]{8}T[0-9]{6}Z(?:-(?:[1-9][0-9]+|[2-9]))?`
 
 var (
 	entryID02FullRe = regexp.MustCompile(`^` + EntryIDPattern02 + `$`)
@@ -154,6 +158,9 @@ func checkV02(e Entry, byID map[string]Entry, at func(string, ...any)) {
 	cited := map[string]bool{}
 	var holders []string
 	for _, tok := range splitIDs(e.Fields["Cites"]) {
+		if cited[tok] {
+			continue // an entry cited twice is one entry (RV71-2)
+		}
 		cited[tok] = true
 		if c, in := byID[tok]; in && AssertionHolder(c) {
 			holders = append(holders, tok)

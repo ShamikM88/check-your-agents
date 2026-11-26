@@ -441,7 +441,8 @@ func (a *auditor) setDeadline(cl *auditClaim, ev *auditEvent) {
 		return
 	}
 	cl.hasDeadline = false
-	if v, ok := ev.entry.Fields["Check in by"]; ok {
+	// E10 allows the field only on a CLAIM or STATUS (RV72-3).
+	if v, ok := ev.entry.Fields["Check in by"]; ok && (ev.entry.Type == "CLAIM" || ev.entry.Type == "STATUS") {
 		if d, err := entry.CheckInByDeadline(v, ev.id()); err == nil {
 			cl.deadline, cl.hasDeadline = d, true
 		}
@@ -654,9 +655,13 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 
 	// Duplicate Entry IDs make every reference to them ambiguous.
 	uses := map[string]int{}
+	firstComment := map[string]int64{}
 	for _, c := range selected {
 		for _, e := range parsed[c.ID] {
 			if id := strings.TrimSpace(e.Fields["Entry ID"]); id != "" {
+				if uses[id] == 0 {
+					firstComment[id] = c.ID
+				}
 				uses[id]++
 			}
 		}
@@ -692,7 +697,10 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 			if len(identityBad[c.ID]) > 0 {
 				why = append(why, "it fails "+strings.Join(identityBad[c.ID], ", "))
 			}
-			if id != "" && uses[id] > 1 && !contains(identityBad[c.ID], "E2") {
+			// Under 0.2 a duplicate a CORRECTION repairs leaves the earliest
+			// comment its ID (D11): only the later ones are skipped (RV72-1).
+			keepsID := checked.Repaired[id] && firstComment[id] == c.ID
+			if id != "" && uses[id] > 1 && !keepsID && !contains(identityBad[c.ID], "E2") {
 				why = append(why, "its Entry ID is used by more than one entry")
 			}
 			if id == "" || strings.TrimSpace(e.TaskID) == "" {
@@ -772,7 +780,7 @@ func (a *auditor) reduce(events []*auditEvent, all map[string]*auditEvent, inter
 				}
 			}
 			if !closedAny {
-				a.add("DECISION-CLOSE-NO-EFFECT", "advisory", task, []string{id},
+				a.add("DECISION-CLOSE-NO-OPEN-CLAIM", "advisory", task, []string{id},
 					"DECISION close cites no open CLAIM, so it closes nothing")
 			}
 		}
