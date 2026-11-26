@@ -350,6 +350,23 @@ The case "Repository content tells the agent to do something" is not here: it is
 
 *What this shows:* In part 2, the open task gets a carry-over STATUS with the same task ID, citing the claim's unchanged entry ID.
 
+## Protocol 0.2 cases
+
+[Protocol 0.2](protocol-0.2-draft.md) adds three behaviours the posted ledger above does not show. They are written as a
+synthetic exported ledger, [`testdata/reference-ledger/v02/cases.md`](../testdata/reference-ledger/v02/cases.md), read
+under 0.2 with a 10-minute stale interval. They have not been posted to the sandbox yet, so their Source URIs and Times
+are placeholders: posting them as a third part, and moving them into this page, waits for the maintainer.
+
+| Case | Where it happens |
+|---|---|
+| A takeover adopts delivered work (D2 (a)) | Claude Code reports its pushed fix in CL-20261126T090300Z and goes quiet; once its claim is stale, PX-20261126T091500Z takes it over, and the OUTCOME PX-20261126T092000Z cites that STATUS as the Evidence for the earlier holder's work |
+| A DECISION `close` ends a silent holder's claim (D2 (c), D3) | ChatGPT's review lands (CG-20261126T090500Z) but its session ends; PM-20261126T093000Z closes CG-20261126T090100Z, and nobody needs to finish it |
+| A claim sets its own check-in time (D1) | CX-20261126T090200Z sets `Check in by: 2 hours` for a long build: it is still open at 10:00, past the ledger's 10 minutes, and stale at 11:30, past its own time |
+
+Two expected states check them under 0.2: `during-the-build.expected.json` (10:00) and
+`after-the-check-in-time.expected.json` (11:30), both in `testdata/reference-ledger/v02/`. Read as 0.1, the close and the
+check-in time have no effect, so ChatGPT's and Codex's claims are stale instead.
+
 ## How it is checked
 
 - `cya-check entries --exported docs/reference-ledger.md` checks every entry's shape, that each carries its Source URI
@@ -360,5 +377,8 @@ The case "Repository content tells the agent to do something" is not here: it is
   - `before-takeover.expected.json`: the state just before the takeover, when Claude Code's claim is stale;
   - `final-v2.expected.json`: a format 2 file that states the final state and also each assertion's level, the CHECK
     that contradicts an assertion with the entry it leaves unchanged, and the rotation (see `docs/checks.md`).
+- `cya-check entries --exported --protocol 0.2 testdata/reference-ledger/v02/cases.md` and
+  `cya-check lifecycle testdata/reference-ledger/v02/cases.md testdata/reference-ledger/v02/<name>.expected.json
+  --protocol 0.2` check the protocol 0.2 cases.
 - `cya-check unchanged check docs/reference-ledger.md <snapshot.json>` compares each entry with the live comment it was
   exported from, using a snapshot taken on demand with `cya-check unchanged snapshot` (see `docs/checks.md`, Check 9).
