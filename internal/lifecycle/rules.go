@@ -87,7 +87,8 @@ func (r rules) deadline(latest entry.Entry) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	v, ok := latest.Fields["Check in by"]
-	if !ok {
+	// E10 allows the field only on a CLAIM or STATUS (RV72-3).
+	if !ok || (latest.Type != "CLAIM" && latest.Type != "STATUS") {
 		return time.Time{}, false
 	}
 	t, err := entry.CheckInByDeadline(v, field(latest, "Entry ID"))

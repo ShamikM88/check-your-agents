@@ -193,10 +193,21 @@ func computeCheckVerdicts(kept []indexed, r rules) (map[string]map[string]string
 		// 0.2 every cited OUTCOME and STATUS that holds assertions (D7).
 		citedOutcomes := func() []string {
 			var cited []string
+			seen := map[string]bool{}
 			for _, tok := range strings.FieldsFunc(field(ch.e, "Cites"), func(c rune) bool { return c == ',' || c == ';' }) {
 				tok = strings.TrimSpace(tok)
 				o, ok := byID[tok]
-				if ok && (o.e.Type == "OUTCOME" || (r.v02 && entry.AssertionHolder(o.e))) {
+				if !ok {
+					continue
+				}
+				if r.v02 {
+					// As E11 reads it: an OUTCOME or STATUS that holds
+					// assertions, each counted once (RV71-2).
+					if entry.AssertionHolder(o.e) && !seen[tok] {
+						seen[tok] = true
+						cited = append(cited, tok)
+					}
+				} else if o.e.Type == "OUTCOME" {
 					cited = append(cited, tok)
 				}
 			}

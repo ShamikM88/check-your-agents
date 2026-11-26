@@ -65,8 +65,8 @@ func TestV02AuditDecisionCloseWithNoOpenClaim(t *testing.T) {
 		reviewClaim("AA-20261120T080000Z", "2026-11-20T08:00:00Z", v02Task, "Agent A", "Model 1", "", 101),
 		reviewStatus("AA-20261120T081000Z", "2026-11-20T08:10:00Z", v02Task, "Agent A", "Model 1", 102),
 		v02Decision("PM-20261120T090000Z", "2026-11-20T09:00:00Z", "AA-20261120T081000Z", "close", 103)), v02)
-	f, ok := reviewFinding(r, "DECISION-CLOSE-NO-EFFECT")
-	if !ok || !strings.Contains(f.Reason, "cites no open CLAIM") || len(r.OpenClaims) != 1 {
+	f, ok := reviewFinding(r, "DECISION-CLOSE-NO-OPEN-CLAIM")
+	if !ok || !strings.Contains(f.Reason, "cites no open CLAIM") || len(r.OpenClaims) != 1 || reviewHas(r, "DECISION-CLOSE-NO-EFFECT", "") {
 		t.Errorf("0.2: want the claim open and an advisory that the close cites no open CLAIM, got:\n%s", r.Text())
 	}
 }
@@ -175,6 +175,36 @@ func TestV02AuditCorrectedDuplicate(t *testing.T) {
 	}
 	if f, ok := reviewFinding(r, "DUPLICATE-ID-CORRECTED"); !ok || f.Severity != "advisory" {
 		t.Errorf("0.2: want a DUPLICATE-ID-CORRECTED advisory, got:\n%s", r.Text())
+	}
+	// The earliest comment keeps the ID and its effect: the CLAIM stays open.
+	// Only the later duplicate is skipped (RV72-1).
+	if len(r.OpenClaims) != 1 || r.OpenClaims[0] != "AA-20261120T080000Z" {
+		t.Errorf("0.2: want the first comment's CLAIM open, got open claims %v:\n%s", r.OpenClaims, r.Text())
+	}
+}
+
+// RV72-3: a Check in by on an entry that is not a CLAIM or STATUS (E10
+// refuses it there) sets no check-in time.
+func TestV02AuditCheckInByOnlyOnClaimOrStatus(t *testing.T) {
+	h, a := reviewActor("Agent A", "Model 1")
+	corr := reviewC(102, "2026-11-20T08:30:00Z", reviewBody("CORRECTION", "AA-20261120T083000Z", v02Task, h, a,
+		"- **Cites:** AA-20261120T080000Z\n", "- **Check in by:** 1 hour\n", "- **Original:** x\n", "- **Corrected:** y\n",
+		"- **Why:** z\n", "- **Evidence:** w\n"))
+	r := reviewRun(t, reviewSnapshot(
+		reviewClaim("AA-20261120T080000Z", "2026-11-20T08:00:00Z", v02Task, "Agent A", "Model 1", "", 101), corr), v02)
+	if reason := openClaimReason(r, "AA-20261120T080000Z"); !strings.HasPrefix(reason, "claim remains fresh") || strings.Contains(reason, "check-in") {
+		t.Errorf("want the claim fresh on the ledger's interval, got %q:\n%s", reason, r.Text())
+	}
+}
+
+// The takeover message names the holder's check-in time when one is set.
+func TestV02AuditTakeoverBeforeTheCheckInTime(t *testing.T) {
+	r := reviewRun(t, reviewSnapshot(
+		v02ClaimWith("AA-20261120T080000Z", "2026-11-20T08:00:00Z", "Agent A", "Model 1", "- **Check in by:** 2026-11-21T08:00:00Z", 101),
+		reviewClaim("BB-20261121T070000Z", "2026-11-21T07:00:00Z", v02Task, "Agent B", "Model 2", "AA-20261120T080000Z", 102)), AuditOptions{Protocol: "0.2", AsOf: "2026-11-21T07:30:00Z"})
+	f, ok := reviewFinding(r, "TAKEOVER-FRESH")
+	if !ok || !strings.Contains(f.Reason, "before the holder's check-in time, 2026-11-21T08:00:00Z") {
+		t.Errorf("want TAKEOVER-FRESH naming the check-in time, got:\n%s", r.Text())
 	}
 }
 
