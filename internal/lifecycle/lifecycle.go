@@ -290,6 +290,14 @@ func computeCheckVerdicts(kept []indexed, r rules) (map[string]map[string]string
 				problems = append(problems, fmt.Sprintf("check %s: its verdict names assertion %d of %s, which has %d assertions", id, n, outcomeID, len(o.e.Assertions)))
 				continue
 			}
+			if r.v02 {
+				// Covers limits the verdict to the assertions it names (D7):
+				// a verdict on one it leaves out is a problem (PX72-4).
+				if covered, ok := coveredSet(ch.e, citedOutcomes()); ok && !covered[fmt.Sprintf("%s#%d", outcomeID, n)] {
+					problems = append(problems, fmt.Sprintf("check %s: its verdict names assertion %d of %s, which its Covers leaves out", id, n, outcomeID))
+					continue
+				}
+			}
 			if verdicts[id] == nil {
 				verdicts[id] = map[string]string{}
 			}
@@ -486,7 +494,25 @@ func computeState(entries []entry.Entry, asOf, staleInterval string, r rules) (*
 				if verdict == "" || !carriedForwardRe.MatchString(verdict) {
 					continue
 				}
+				// Under 0.2 a Covers limits what the carry-forward carries
+				// (D7, PX72-1).
+				if r.v02 {
+					if covered, ok := coveredSet(ch.e, []string{id}); ok {
+						for _, a := range e.Assertions {
+							if covered[fmt.Sprintf("%s#%d", id, a.N)] {
+								carried[a.N] = true
+							}
+						}
+						continue
+					}
+				}
 				refs := r.assertionRef.FindAllStringSubmatch(verdict, -1)
+				if len(refs) == 0 && r.v02 && assertionWordRe.MatchString(verdict) {
+					// It mentions an assertion it does not name in a form
+					// the check reads (an ID with `-1`, say): under 0.2 it
+					// carries nothing, rather than everything (PX72-3).
+					continue
+				}
 				if len(refs) == 0 {
 					// A carry-forward that names no assertion carries them all.
 					for _, a := range e.Assertions {

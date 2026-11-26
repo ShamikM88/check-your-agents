@@ -447,7 +447,9 @@ func (a *auditor) setDeadline(cl *auditClaim, ev *auditEvent) {
 	cl.hasDeadline = false
 	// E10 allows the field only on a CLAIM or STATUS (RV72-3).
 	if v, ok := ev.entry.Fields["Check in by"]; ok && (ev.entry.Type == "CLAIM" || ev.entry.Type == "STATUS") {
-		if d, err := entry.CheckInByDeadline(v, ev.id()); err == nil {
+		// A duration counts from the comment's time (the maintainer's
+		// decision of 2026-11-26 on PX72-8).
+		if d, err := entry.CheckInByDeadlineFrom(v, ev.id(), ev.at); err == nil {
 			cl.deadline, cl.hasDeadline = d, true
 		}
 	}
@@ -687,7 +689,7 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 					// more than an hour suggests a wrong clock or a typo
 					// (the maintainer's decision of 2026-11-26 on #72).
 					a.add("ENTRY-ID-FAR-BEFORE-COMMENT", "advisory", e.TaskID, []string{id},
-						fmt.Sprintf("the Entry ID's time, %s, is %s before its comment's, %s: more than an hour, so its clock may be wrong (D8)", t.Format(time.RFC3339), at.Sub(t).Round(time.Second), at.UTC().Format(time.RFC3339)))
+						fmt.Sprintf("the Entry ID's time, %s, is %s before its comment's, %s: more than an hour, so its clock may be wrong (D8)", t.Format(time.RFC3339), at.Sub(t).Truncate(time.Second), at.UTC().Format(time.RFC3339)))
 				}
 			}
 			if id != "" && all[id] == nil {

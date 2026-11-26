@@ -20,7 +20,9 @@ type rules struct {
 }
 
 var (
-	assertionRef02Re = regexp.MustCompile(`assertion (\d+) of (` + entry.EntryIDPattern02 + `)\b`)
+	// The ID must end where no suffix or other ID character follows, so
+	// `…Z-1` is not read as `…Z` (PX72-3).
+	assertionRef02Re = regexp.MustCompile(`assertion (\d+) of (` + entry.EntryIDPattern02 + `)(?:$|[^-0-9A-Za-z])`)
 	verdict02Re      = regexp.MustCompile(`assertion (\d+)(?: of (` + entry.EntryIDPattern02 + `))? (supported|contradicted)\b`)
 	// shortFindingIDRe is D10's short form, `prefixPR-n` (`CG36-12`), valid
 	// for a finding in the ledger's own repository.
@@ -59,10 +61,10 @@ func (r rules) findingIDs(text string) []string {
 	return ids
 }
 
-// isClose reports whether a DECISION's value is close.
+// isClose reports whether a DECISION's value is close, exactly as E6 reads
+// it: `Close` is not a valid value, so it closes nothing (PX72-7).
 func isClose(e entry.Entry) bool {
-	v := strings.TrimSpace(strings.SplitN(strings.TrimSpace(e.Fields["Decision"]), ",", 2)[0])
-	return strings.EqualFold(v, "close")
+	return strings.TrimSpace(strings.SplitN(strings.TrimSpace(e.Fields["Decision"]), ",", 2)[0]) == "close"
 }
 
 // closesByDecision reports whether, under 0.2, a DECISION close after the
@@ -91,7 +93,10 @@ func (r rules) deadline(latest entry.Entry) (time.Time, bool) {
 	if !ok || (latest.Type != "CLAIM" && latest.Type != "STATUS") {
 		return time.Time{}, false
 	}
-	t, err := entry.CheckInByDeadline(v, field(latest, "Entry ID"))
+	// A duration counts from the entry's posting time, its Time, when it
+	// has one (the maintainer's decision of 2026-11-26 on PX72-8).
+	posted, _ := entryTime(latest)
+	t, err := entry.CheckInByDeadlineFrom(v, field(latest, "Entry ID"), posted)
 	return t, err == nil
 }
 
@@ -137,6 +142,9 @@ func bareVerdict02(ch entry.Entry, id, word string, holders []string, byID map[s
 			target = holders[0]
 		}
 		if !isHolder[target] {
+			if _, in := byID[target]; !in && citesToken(ch.Fields["Cites"], target) {
+				continue // cited, but on another ledger: it cannot be read here (PX72-5)
+			}
 			problems = append(problems, fmt.Sprintf("check %s: its Covers names %s, which it does not cite as an OUTCOME or STATUS that holds assertions", id, target))
 			continue
 		}
@@ -165,4 +173,41 @@ func lastEntryBefore(state *State, task string, markerPos int) string {
 		}
 	}
 	return last
+}
+
+// citesToken reports whether a Cites value names id as a whole token.
+func citesToken(value, id string) bool {
+	for _, tok := range strings.FieldsFunc(value, func(c rune) bool { return c == ',' || c == ';' }) {
+		if strings.TrimSpace(tok) == id {
+			return true
+		}
+	}
+	return false
+}
+
+// coveredSet returns, under 0.2, the assertions a CHECK's Covers names, as
+// "<entry ID>#<n>", with an unqualified number read against the one cited
+// entry that holds assertions; ok is false when the CHECK has no Covers or
+// it cannot be read.
+func coveredSet(ch entry.Entry, holders []string) (map[string]bool, bool) {
+	v, has := ch.Fields["Covers"]
+	if !has {
+		return nil, false
+	}
+	refs, ok := entry.ParseCovers(v)
+	if !ok {
+		return nil, false
+	}
+	set := map[string]bool{}
+	for _, r := range refs {
+		target := r.Entry
+		if target == "" {
+			if len(holders) != 1 {
+				continue
+			}
+			target = holders[0]
+		}
+		set[fmt.Sprintf("%s#%d", target, r.N)] = true
+	}
+	return set, true
 }

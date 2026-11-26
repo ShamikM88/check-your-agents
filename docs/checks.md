@@ -200,10 +200,10 @@ Read as 0.1 (the default), it computes it exactly as above.
 | Item | Under 0.2 |
 |------|-----------|
 | D3 | a DECISION whose value is `close` closes every claim it cites that comes before it: the claim's state is `closed` |
-| D1 | a claim is stale once the `Check in by` of its holder's latest entry on the task has passed, whatever the stale interval; when that entry has no `Check in by`, or one the entries check refuses (E10: malformed, before the entry's time, or on a type other than CLAIM or STATUS), the stale interval applies as before |
-| D10 | a DECISION's finding IDs include the short form `prefixPR-n` (`CG36-12`), for findings in the ledger's own repository, as well as the full form |
+| D1 | a claim is stale once the `Check in by` of its holder's latest entry on the task has passed, whatever the stale interval (a duration counts from that entry's Time); when that entry has no `Check in by`, or one the entries check refuses (E10: malformed, before the entry's time, or on a type other than CLAIM or STATUS), the stale interval applies as before |
+| D10 | a DECISION's finding IDs include the short form `prefixPR-n` (`CG36-12`), for findings in the ledger's own repository, as well as the full form. The check does not know the ledger's repository, so a DECISION that names one finding in both forms lists both (the maintainer's decision of 2026-11-26) |
 | D11 | `Supersedes`, `Cites` and the `assertion N of <entry ID>` references compare whole IDs and accept the suffix, so `…Z-2` never stands for `…Z` (under 0.1 the check keeps its substring test) |
-| D7 | a CHECK's bare `supported` or `contradicted` covers every assertion of every OUTCOME and STATUS it cites that holds assertions, each cited entry counted once; with a `Covers`, it covers only the assertions `Covers` names. A per-assertion verdict may name a STATUS's assertion. Assertion levels are still compared for OUTCOMEs only |
+| D7 | a CHECK's bare `supported` or `contradicted` covers every assertion of every OUTCOME and STATUS it cites that holds assertions, each cited entry counted once; with a `Covers`, it covers only the assertions `Covers` names, and a per-assertion verdict on one it leaves out is a problem. A carry-forward with a `Covers` carries only those assertions. An item naming a cited entry on another ledger is not checked. A per-assertion verdict may name a STATUS's assertion. Assertion levels are still compared for OUTCOMEs only |
 | D5 | a rotation carry-over passes when it cites the claim, the task's last entry before the marker, or both; one that cites neither fails, naming both |
 
 ### Format 2 sections
@@ -452,10 +452,11 @@ heuristics.
   `ENTRY-ID-AFTER-COMMENT` (D8), and one more than an hour earlier than its
   comment is the advisory `ENTRY-ID-FAR-BEFORE-COMMENT`, since that suggests a
   wrong clock or a typo (the maintainer's decision of 2026-11-26). An Entry ID
-  less than an hour earlier is normal: it is written, then posted.
+  an hour or less earlier is normal: it is written, then posted.
 
 Read as 0.2, a snapshot of ledger #1 (2026-11-26) shows one claim closed by
-its DECISION `close` and 59 Entry IDs later than their comments; read as 0.1,
+its DECISION `close`, 59 Entry IDs later than their comments and one more
+than an hour before its comment; read as 0.1,
 its report is the same as before these rules.
 
 The report sorts findings deterministically, lists the open and closed
