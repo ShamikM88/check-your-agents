@@ -59,3 +59,16 @@ func TestV02CarryForwardReferenceOutsideCovers(t *testing.T) {
 		t.Errorf("want the problem, got %v", st.Problems)
 	}
 }
+
+// CG72-2: a per-assertion verdict on a cited entry from another ledger is not
+// checked here, as for Covers; one on an entry it does not cite still is.
+func TestV02VerdictOnAnExternalCitedEntry(t *testing.T) {
+	md := coversCheck("CL-20261112T090000Z, ZZ-20261112T080000Z", "assertion 3 of ZZ-20261112T080000Z supported", "assertion 3 of ZZ-20261112T080000Z")
+	if st := state02(t, md, "2026-11-12T12:00:00Z", entry.Protocol02); len(st.Problems) != 0 {
+		t.Errorf("cited external entry: want no problem, got %v", st.Problems)
+	}
+	md = coversCheck("CL-20261112T090000Z", "assertion 3 of ZZ-20261112T080000Z supported", "assertion 1")
+	if st := state02(t, md, "2026-11-12T12:00:00Z", entry.Protocol02); !strings.Contains(strings.Join(st.Problems, "\n"), "ZZ-20261112T080000Z, which is not an") {
+		t.Errorf("an entry it does not cite: want the problem, got %v", st.Problems)
+	}
+}
