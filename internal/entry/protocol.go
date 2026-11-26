@@ -11,8 +11,8 @@ type Protocol string
 const (
 	// Protocol01 is protocol 0.1, the version every check implements.
 	Protocol01 Protocol = "0.1"
-	// Protocol02 is protocol 0.2. No check branches on it yet: the 0.2
-	// rules arrive with #67 and #68.
+	// Protocol02 is protocol 0.2. The entries check applies its rules (#67);
+	// the lifecycle check and the audit apply theirs with #68.
 	Protocol02 Protocol = "0.2"
 )
 

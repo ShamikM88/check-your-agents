@@ -1,6 +1,9 @@
 package entry
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseCovers(t *testing.T) {
 	a, b := "CL-20261110T150000Z", "CL-20261110T120000Z-2"
@@ -14,6 +17,8 @@ func TestParseCovers(t *testing.T) {
 		{"assertion 2 of " + a, []CoverRef{{2, a}}},
 		{"assertion 2 of " + a + ", assertion 1 of " + b, []CoverRef{{2, a}, {1, b}}},
 		{"assertions 1 and 2 of " + b + " and assertion 3 of " + a, []CoverRef{{1, b}, {2, b}, {3, a}}},
+		{"assertion 2 of CL-20261110T150000Z-20", []CoverRef{{2, "CL-20261110T150000Z-20"}}},
+		{"assertion 1 of CL-20261110T150000Z-200, assertion 2 of CL-20261110T150000Z-13", []CoverRef{{1, "CL-20261110T150000Z-200"}, {2, "CL-20261110T150000Z-13"}}},
 	} {
 		got, ok := ParseCovers(tc.in)
 		if !ok || len(got) != len(tc.want) {
@@ -59,5 +64,20 @@ func TestParseCheckInBy(t *testing.T) {
 		if (err == nil) != tc.ok {
 			t.Errorf("CheckInByDeadline(%q): err = %v, want ok=%v", tc.in, err, tc.ok)
 		}
+	}
+}
+
+// An entry cited twice is one entry: an unqualified Covers still names its
+// assertion (RV71-2).
+func TestV02CoversWithAnEntryCitedTwice(t *testing.T) {
+	md := fixture(t, "v02", "valid", "covers.md")
+	const one = "- **Cites:** CL-20261110T150000Z\n- **Method:** inspected, **Verdict:** supported at e4f5a6b\n- **Covers:** assertion 2\n"
+	n := strings.Count(strings.ReplaceAll(md, "\r\n", "\n"), one)
+	if n != 1 {
+		t.Fatalf("fixture: want the one unqualified Covers, found %d", n)
+	}
+	md = strings.Replace(strings.ReplaceAll(md, "\r\n", "\n"), one, strings.Replace(one, "CL-20261110T150000Z", "CL-20261110T150000Z, CL-20261110T150000Z", 1), 1)
+	if p := Check(md, Options{Protocol: Protocol02}); len(p) != 0 {
+		t.Errorf("want no problem, got %v", p)
 	}
 }

@@ -322,13 +322,14 @@ declaration follows it. The `--protocol` flag overrides either, as
 `--stale-interval` does, and the report states the version and where it came
 from (`--protocol`, `opening post` or `default`). The two fields name their
 sources differently for the same place: the interval's are `issue body` and
-`protocol default`, which are kept so the existing report does not change. Nothing yet branches on `0.2`:
-the 0.2 rules arrive with #67 (entries) and #68 (lifecycle and the audit), so
-a 0.2 ledger is checked by the 0.1 rules until then.
+`protocol default`, which are kept so the existing report does not change. Under `0.2` the entries check
+applies its 0.2 rules (#67); the lifecycle check and the audit apply theirs
+with #68, and until then read a 0.2 ledger with the 0.1 rules.
 
 `entries` and `lifecycle` read files with no opening post, so they take
 `--protocol` too, defaulting to `0.1`. Both validate the value and refuse an
-unknown one, an empty one or a repeat; neither changes a check yet. The flag
+unknown one, an empty one or a repeat. Under `0.2`, `entries` applies the
+rules in "Protocol 0.2" under Check 1. The flag
 goes after `lifecycle`'s subcommand and after the audit's snapshot path; in
 front of either, the usage line is printed.
 
