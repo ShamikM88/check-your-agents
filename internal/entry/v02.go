@@ -2,6 +2,7 @@ package entry
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -81,10 +82,16 @@ func CheckInByDeadlineFrom(value, entryID string, posted time.Time) (time.Time, 
 	case checkInDurRe.MatchString(v):
 		m := checkInDurRe.FindStringSubmatch(v)
 		n, err := strconv.Atoi(m[1])
-		if err != nil || n > 100000 {
-			return time.Time{}, fmt.Errorf("Check in by %q is too long a duration", v)
-		}
 		unit := map[string]time.Duration{"minute": time.Minute, "hour": time.Hour, "day": 24 * time.Hour}[strings.TrimSuffix(m[2], "s")]
+		// No upper limit applies (the maintainer's decision of 2026-11-26),
+		// only what a duration can hold (PX71-10).
+		if err != nil || int64(n) > math.MaxInt64/int64(unit) {
+			return time.Time{}, fmt.Errorf("Check in by %q is too long a duration to compute", v)
+		}
+		// `1 hours` and `2 hour` do not read as written (PX71-15).
+		if plural := strings.HasSuffix(m[2], "s"); plural != (n != 1) {
+			return time.Time{}, fmt.Errorf("Check in by %q is not a UTC time (2026-11-24T18:00:00Z) or a whole positive number of minutes, hours or days (90 minutes, 1 hour)", v)
+		}
 		if !posted.IsZero() {
 			return posted.UTC().Add(time.Duration(n) * unit), nil
 		}
@@ -192,6 +199,7 @@ func checkV02(e Entry, byID map[string]Entry, at func(string, ...any)) {
 			holders = append(holders, tok)
 		}
 	}
+	resolved := map[string]bool{}
 	for _, r := range refs {
 		target := r.Entry
 		if target == "" {
@@ -212,6 +220,12 @@ func checkV02(e Entry, byID map[string]Entry, at func(string, ...any)) {
 			at("E11: Covers names assertion %d of %s, but the CHECK does not cite %s", r.N, target, target)
 			continue
 		}
+		key := fmt.Sprintf("%s#%d", target, r.N)
+		if resolved[key] {
+			at("E11: Covers names assertion %d of %s twice", r.N, target)
+			continue
+		}
+		resolved[key] = true
 		c, in := byID[target]
 		if !in {
 			continue

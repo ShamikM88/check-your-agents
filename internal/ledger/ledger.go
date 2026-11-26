@@ -33,6 +33,10 @@ type Options struct {
 	// 0.2 the entry rules change as entry.Check says, and a duplicated Entry
 	// ID that a CORRECTION repairs is an advisory (#67).
 	Protocol entry.Protocol
+	// Repository ("owner/repo") and Issue name the ledger, when known: under
+	// 0.2 a CORRECTION's comment links must point at this ledger (PX71-12).
+	Repository string
+	Issue      int
 }
 
 var lineRe = regexp.MustCompile(`^line (\d+): (.*)$`)
@@ -86,19 +90,19 @@ func CheckCommentsReport(comments []Comment, opt Options) Report {
 	if opt.Protocol.Effective() != entry.Protocol02 {
 		return Report{Problems: problems}
 	}
-	return correctedDuplicates(comments, problems)
+	return correctedDuplicates(comments, problems, opt)
 }
 
 // commentLinkRe matches a link to a GitHub issue comment: the full URL,
 // not a bare `#issuecomment-N` in prose or code, since D11 asks for the
 // comments to be named by link (CG71-1).
-var commentLinkRe = regexp.MustCompile(`https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+#issuecomment-([0-9]+)\b`)
+var commentLinkRe = regexp.MustCompile(`https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/issues/([0-9]+)#issuecomment-([0-9]+)\b`)
 
 // correctedDuplicates moves to the advisories each E2 duplicate problem of a
 // comment whose Entry ID every sharing comment of which a CORRECTION names by
 // link. The CORRECTION counts only when it was posted after every comment of
 // the pair and its own comment has no problem (PX71-3).
-func correctedDuplicates(comments []Comment, problems []string) Report {
+func correctedDuplicates(comments []Comment, problems []string, opt Options) Report {
 	failing := map[int64]bool{}
 	for _, p := range problems {
 		var c int64
@@ -123,8 +127,11 @@ func correctedDuplicates(comments []Comment, problems []string) Report {
 		}
 		if e.Type == "CORRECTION" {
 			links := map[int64]bool{}
-			for _, m := range commentLinkRe.FindAllStringSubmatch(e.Text, -1) {
-				if n, err := strconv.ParseInt(m[1], 10, 64); err == nil {
+			for _, m := range commentLinkRe.FindAllStringSubmatch(visibleText(e.Text), -1) {
+				if !onThisLedger(m[1], m[2], m[3], opt) {
+					continue
+				}
+				if n, err := strconv.ParseInt(m[4], 10, 64); err == nil {
 					links[n] = true
 				}
 			}
@@ -135,6 +142,9 @@ func correctedDuplicates(comments []Comment, problems []string) Report {
 	for id, ids := range byEntryID {
 		if len(ids) < 2 {
 			continue
+		}
+		if !hasSuffixedRepost(byEntryID, id) {
+			continue // D11's repair reposts the later entry with a suffix (PX71-13)
 		}
 		for _, k := range corrections {
 			if failing[k.id] {
@@ -256,4 +266,56 @@ func checkComments(comments []Comment, opt Options) []string {
 		}
 	}
 	return out
+}
+
+var (
+	htmlCommentRe = regexp.MustCompile(`(?s)<!--.*?-->`)
+	codeSpanRe    = regexp.MustCompile("`[^`\n]*`")
+)
+
+// visibleText removes what a reader does not see as a link: HTML comments,
+// fenced blocks and code spans (PX71-11).
+func visibleText(s string) string {
+	s = htmlCommentRe.ReplaceAllString(s, "")
+	var kept []string
+	fence := ""
+	for _, line := range strings.Split(s, "\n") {
+		t := strings.TrimLeft(line, " ")
+		if fence != "" {
+			if strings.HasPrefix(t, fence) && strings.TrimSpace(strings.TrimLeft(t, fence[:1])) == "" {
+				fence = ""
+			}
+			continue
+		}
+		if len(line)-len(t) <= 3 && (strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~")) {
+			n := len(t) - len(strings.TrimLeft(t, t[:1]))
+			fence = strings.Repeat(t[:1], n)
+			continue
+		}
+		kept = append(kept, line)
+	}
+	return codeSpanRe.ReplaceAllString(strings.Join(kept, "\n"), "")
+}
+
+// onThisLedger reports whether a comment link points at the ledger, when the
+// ledger is known (PX71-12).
+func onThisLedger(owner, repo, issue string, opt Options) bool {
+	if opt.Repository != "" && !strings.EqualFold(owner+"/"+repo, opt.Repository) {
+		return false
+	}
+	if opt.Issue != 0 && issue != strconv.Itoa(opt.Issue) {
+		return false
+	}
+	return true
+}
+
+// hasSuffixedRepost reports whether an entry carries the shared ID with a
+// suffix, as D11's repair posts it (PX71-13).
+func hasSuffixedRepost(byEntryID map[string][]int64, id string) bool {
+	for other := range byEntryID {
+		if strings.HasPrefix(other, id+"-") && entry.WellFormedID(other, entry.Protocol02) {
+			return true
+		}
+	}
+	return false
 }

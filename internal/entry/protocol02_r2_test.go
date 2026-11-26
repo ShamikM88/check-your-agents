@@ -96,3 +96,44 @@ func TestCheckInByDeadlineFromThePostingTime(t *testing.T) {
 		t.Error("a UTC time before the Entry ID time: want refused")
 	}
 }
+
+// Round 3 (Perplexity): PX71-10, no cap but an overflow guard; PX71-15, the
+// number and the unit agree.
+func TestCheckInByDurationsRound3(t *testing.T) {
+	for _, tc := range []struct {
+		in string
+		ok bool
+	}{
+		{"100001 minutes", true},
+		{"100000 days", true},
+		{"1 hour", true},
+		{"2 hours", true},
+		{"1 hours", false},
+		{"2 hour", false},
+		{"99999999999999 days", false},
+	} {
+		if _, err := CheckInByDeadline(tc.in, "CL-20261110T090000Z"); (err == nil) != tc.ok {
+			t.Errorf("%q: err = %v, want ok=%v", tc.in, err, tc.ok)
+		}
+	}
+}
+
+// PX71-14: a number named twice once an unqualified one is read against its
+// entry.
+func TestV02CoversRepeatAfterResolving(t *testing.T) {
+	md := strings.ReplaceAll(fixture(t, "v02", "valid", "covers.md"), "\r\n", "\n")
+	const one = "- **Covers:** assertion 2\n"
+	if strings.Count(md, one) != 1 {
+		t.Fatal("fixture changed")
+	}
+	md = strings.Replace(md, one, "- **Covers:** assertion 2, assertion 2 of CL-20261110T150000Z\n", 1)
+	found := false
+	for _, p := range Check(md, Options{Protocol: Protocol02}) {
+		if strings.Contains(p, "E11: Covers names assertion 2 of CL-20261110T150000Z twice") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("want E11 for the repeat, got %v", Check(md, Options{Protocol: Protocol02}))
+	}
+}
