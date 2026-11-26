@@ -97,8 +97,16 @@ var commentLinkRe = regexp.MustCompile(`#issuecomment-([0-9]+)`)
 
 // correctedDuplicates moves to the advisories each E2 duplicate problem of a
 // comment whose Entry ID every sharing comment of which a CORRECTION names by
-// link.
+// link. The CORRECTION counts only when it was posted after every comment of
+// the pair and its own comment has no problem (PX71-3).
 func correctedDuplicates(comments []Comment, problems []string) Report {
+	failing := map[int64]bool{}
+	for _, p := range problems {
+		var c int64
+		if _, err := fmt.Sscanf(p, "comment %d", &c); err == nil && !strings.Contains(p, "is used by more than one entry") {
+			failing[c] = true
+		}
+	}
 	byEntryID := map[string][]int64{}
 	type corr struct {
 		id    int64
@@ -131,9 +139,14 @@ func correctedDuplicates(comments []Comment, problems []string) Report {
 			continue
 		}
 		for _, k := range corrections {
+			if failing[k.id] {
+				continue
+			}
 			all := true
 			for _, c := range ids {
-				if !k.links[c] {
+				// Comment IDs grow with time, so a later comment has a
+				// larger ID.
+				if !k.links[c] || c >= k.id {
 					all = false
 				}
 			}
