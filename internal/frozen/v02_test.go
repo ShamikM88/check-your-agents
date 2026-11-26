@@ -61,3 +61,26 @@ func TestProtocol02OneCharacterChangeFails(t *testing.T) {
 		t.Errorf("protocol-0.1.md changed by one character: want a problem, got %v %v", err, problems)
 	}
 }
+
+// PX74-1: a pinned block hidden inside an HTML comment, with other text
+// shown after it, does not pass, on the kept 0.1 page or on the pair.
+func TestPinnedBlockHiddenInACommentFails(t *testing.T) {
+	hide := func(text string) string {
+		i := strings.Index(text, "<!-- normative:begin -->")
+		j := strings.Index(text, "<!-- normative:end -->") + len("<!-- normative:end -->")
+		return text[:i] + "<!--\n" + text[i:j] + "\n-->\n\nSomething else entirely.\n" + text[j:]
+	}
+	kept := hide(strings.ReplaceAll(readDoc(t, "protocol-0.1.md"), "\r\n", "\n"))
+	if problems, err := CheckPinnedMarkers(writeTemp(t, "protocol-0.1.md", kept), Protocol01SHA256); err != nil || len(problems) == 0 {
+		t.Errorf("kept page: want a problem, got %v %v", err, problems)
+	}
+	proto := hide(strings.ReplaceAll(readDoc(t, "protocol.md"), "\r\n", "\n"))
+	if problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", readDoc(t, "prd.md")), CurrentSHA256); err != nil || len(problems) == 0 {
+		t.Errorf("pair: want a problem, got %v %v", err, problems)
+	}
+	// The kept page needs its end marker exactly once too.
+	noEnd := strings.Replace(strings.ReplaceAll(readDoc(t, "protocol-0.1.md"), "\r\n", "\n"), "<!-- normative:end -->", "", 1)
+	if problems, _ := CheckPinnedMarkers(writeTemp(t, "protocol-0.1.md", noEnd), Protocol01SHA256); len(problems) == 0 {
+		t.Error("kept page without its end marker: want a problem")
+	}
+}

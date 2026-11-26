@@ -25,7 +25,7 @@ const Protocol01SHA256 = "b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42
 // Protocol02SHA256 is the SHA-256 of protocol 0.2: Appendix A of
 // docs/prd.md after Normalise, as proposed on #65. It changes only with a
 // versioned protocol change that the maintainer approves.
-const Protocol02SHA256 = "63bdcd13a8924c1107d5a2c02bf718efc84c44bfed1e862e96e7113a87c78672"
+const Protocol02SHA256 = "93c61d57d872ebf99a0fc484bcda6dfd9c8e071c0d671651d633a424b68abb40"
 
 // CurrentSHA256 is the pin of the protocol that docs/protocol.md and
 // Appendix A of docs/prd.md hold.
@@ -293,6 +293,46 @@ func countLines(text, prefix string) int {
 	return len(headingLine(prefix).FindAllStringIndex(text, -1))
 }
 
+// markerHidden reports whether a line holding marker is inside a fenced
+// block or an HTML comment that an earlier line opened: such a block is not
+// what a reader sees, so a pinned copy hidden there must not pass (PX74-1).
+func markerHidden(text, marker string) bool {
+	fence, inComment := "", false
+	for _, line := range strings.Split(text, "\n") {
+		content := containerRe.ReplaceAllString(line, "")
+		if strings.Contains(line, marker) && (fence != "" || inComment) {
+			return true
+		}
+		switch {
+		case fence != "":
+			if m := fenceRe.FindStringSubmatch(content); m != nil && m[1][0] == fence[0] && len(m[1]) >= len(fence) && strings.TrimSpace(content[strings.Index(content, m[1])+len(m[1]):]) == "" {
+				fence = ""
+			}
+		case inComment:
+			_, inComment = uncomment(content, true)
+		default:
+			if m := fenceRe.FindStringSubmatch(content); m != nil {
+				fence = m[1]
+				continue
+			}
+			_, inComment = uncomment(content, false)
+		}
+	}
+	return false
+}
+
+// hiddenMarkers returns a problem for each normative marker of path that
+// sits inside a fence or a comment.
+func hiddenMarkers(path, text string) []string {
+	var problems []string
+	for _, m := range []string{beginMarker, endMarker} {
+		if markerHidden(text, m) {
+			problems = append(problems, fmt.Sprintf("%s: %q is inside a fenced block or an HTML comment, so the text it marks is not what a reader sees", path, m))
+		}
+	}
+	return problems
+}
+
 // single reports each delimiter that count does not find exactly once in
 // text, or nil if each is found once. A marker is counted anywhere, because
 // ExtractMarkers finds it anywhere; a heading is counted at a line start.
@@ -325,6 +365,9 @@ func CheckFiles(protocolPath, prdPath string) ([]string, error) {
 	// the pin would read the first, and an unchanged decoy placed first
 	// would hide an edit to the second.
 	if p := single(protocolPath, protoText, strings.Count, beginMarker, endMarker); p != nil {
+		return p, nil
+	}
+	if p := hiddenMarkers(protocolPath, protoText); p != nil {
 		return p, nil
 	}
 	if p := single(prdPath, prdText, countLines, "## Appendix A", "## Appendix B"); p != nil {
@@ -379,9 +422,6 @@ func CheckFiles(protocolPath, prdPath string) ([]string, error) {
 	return problems, nil
 }
 
-// CheckPinned runs CheckFiles and also compares Appendix A with a pinned
-// hash, so that the same edit made to both copies still fails. An empty
-// slice means the two copies match each other and are the pinned text.
 // CheckPinnedMarkers checks that the normative block of a single protocol
 // page, such as docs/protocol-0.1.md, has the pinned hash: a kept version has
 // no PRD copy to compare it with, so the hash is its only check.
@@ -391,8 +431,11 @@ func CheckPinnedMarkers(path, want string) ([]string, error) {
 		return nil, err
 	}
 	text := strings.ReplaceAll(string(b), "\r\n", "\n")
-	if n := countLines(text, beginMarker); n != 1 {
-		return []string{fmt.Sprintf("%s has %d normative:begin markers; want exactly one", path, n)}, nil
+	if p := single(path, text, strings.Count, beginMarker, endMarker); p != nil {
+		return p, nil
+	}
+	if p := hiddenMarkers(path, text); p != nil {
+		return p, nil
 	}
 	block, ok := ExtractMarkers(text)
 	if !ok {
@@ -404,6 +447,9 @@ func CheckPinnedMarkers(path, want string) ([]string, error) {
 	return nil, nil
 }
 
+// CheckPinned runs CheckFiles and also compares Appendix A with a pinned
+// hash, so that the same edit made to both copies still fails. An empty
+// slice means the two copies match each other and are the pinned text.
 func CheckPinned(protocolPath, prdPath, want string) ([]string, error) {
 	problems, err := CheckFiles(protocolPath, prdPath)
 	if err != nil {

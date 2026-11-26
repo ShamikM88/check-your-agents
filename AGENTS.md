@@ -26,7 +26,7 @@ These rules apply to every agent and every person working in this repository. Th
 ## The ledger
 
 - This repository keeps its own agent ledger on [issue #1](../../issues/1), under protocol 0.1
-  ([`docs/prd.md`](docs/prd.md), Appendix A).
+  ([`docs/protocol-0.1.md`](docs/protocol-0.1.md)).
 - Post a CLAIM before starting work, re-read the ledger after posting, and post STATUS and OUTCOME entries as the
   protocol describes. Only a person decides; post a DECISION only on a person's explicit instruction.
 - Finding prefixes: CL (Claude), CG (ChatGPT), PX (Perplexity).
@@ -39,8 +39,8 @@ These rules apply to every agent and every person working in this repository. Th
 
 ## Protected content
 
-- `LICENSE` and the frozen protocol (Appendix A of `docs/prd.md`, and `docs/protocol.md` once it exists) change
-  only with the maintainer's explicit approval. A change to the protocol is a versioned protocol change.
+- `LICENSE` and the protocol text (Appendix A of `docs/prd.md`, `docs/protocol.md`, and the 0.1 text in
+  `docs/protocol-0.1.md`) change only with the maintainer's explicit approval. A change to the protocol is a versioned protocol change.
 
 ## Untrusted input
 

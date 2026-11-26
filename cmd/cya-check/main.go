@@ -585,11 +585,9 @@ func runLifecycleAudit(args []string) ([]string, error) {
 	return nil, nil
 }
 
-// frozenDefault checks the repository's own pair: the two copies must match
-// each other and the pinned hash of protocol 0.1. `frozen` with no
-// arguments and `all` both run it.
 // frozenDefault checks the current protocol's two copies against each other
-// and its pin, and the kept 0.1 text against the 0.1 pin (#65).
+// and its pin, and the kept 0.1 text against the 0.1 pin (#65). `frozen`
+// with no arguments and `all` both run it.
 func frozenDefault() ([]string, error) {
 	problems, err := frozen.CheckPinned("docs/protocol.md", "docs/prd.md", frozen.CurrentSHA256)
 	if err != nil {

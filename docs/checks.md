@@ -24,7 +24,7 @@ go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outsi
 go run ./cmd/cya-check entries --comments <comments.json> --issue N  # a ledger as GitHub stores it, one comment per entry
 go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> # expected state, format 1 or 2
 go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> --protocol 0.1  # its protocol version (default 0.1)
-go run ./cmd/cya-check frozen                                 # protocol.md vs docs/prd.md Appendix A
+go run ./cmd/cya-check frozen                                 # protocol.md vs Appendix A and the 0.2 pin; protocol-0.1.md vs the 0.1 pin
 go run ./cmd/cya-check skills <path/to/skill-dir>            # S1-S16
 go run ./cmd/cya-check words                                  # paste-in block word count
 go run ./cmd/cya-check links                                  # relative links resolve
@@ -426,7 +426,7 @@ Comparing the two copies with each other cannot see a change made to both.
 So Appendix A is also pinned: its SHA-256 after the same normalisation must
 equal the current protocol's pin in `internal/frozen/frozen.go`
 (`CurrentSHA256`, now protocol 0.2:
-`63bdcd13a8924c1107d5a2c02bf718efc84c44bfed1e862e96e7113a87c78672`, #65), and
+`93c61d57d872ebf99a0fc484bcda6dfd9c8e071c0d671651d633a424b68abb40`, #65), and
 its heading line must read `## Appendix A: protocol`. A change to the protocol
 is a versioned protocol change that needs the maintainer's approval, and that
 value changes only then.
