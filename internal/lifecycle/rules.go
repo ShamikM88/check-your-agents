@@ -26,6 +26,10 @@ var (
 	verdict02Re      = regexp.MustCompile(`assertion (\d+)(?: of (` + entry.EntryIDPattern02 + `))? (supported|contradicted)\b`)
 	// shortFindingIDRe is D10's short form, `prefixPR-n` (`CG36-12`), valid
 	// for a finding in the ledger's own repository.
+	// unreadableRefRe matches `assertion N of` followed by something shaped
+	// like an entry ID, so a malformed suffix can be told from a reason that
+	// names no assertion (PX72-15).
+	unreadableRefRe = regexp.MustCompile(`assertion [0-9]+ of [A-Z]{2}-[0-9]{8}T[0-9]{6}Z\S*`)
 	shortFindingIDRe = regexp.MustCompile(`\b[A-Z]{2}[0-9]+-[0-9]+\b`)
 )
 
