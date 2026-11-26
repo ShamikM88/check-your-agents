@@ -399,7 +399,7 @@ not a 0.2 change.
 **Problem.** An Entry ID is a prefix and the time to the second, so two entries with one prefix in the same second
 share an ID, even from two sessions or models of one product. A recount on ledger #1 found five duplicated Entry IDs,
 where a static scan had found four (the sign-off of 2026-11-20 on #20), and on 2026-11-23 a reviewer posted two CLAIMs
-with one ID. The [notes on 0.1](protocol.md#notes-on-01-non-normative) already say "A later version may add a
+with one ID. The [notes on 0.1](protocol-0.1.md#notes-on-01-non-normative) already say "A later version may add a
 suffix."
 
 **Proposed 0.2 text.** Add to the Entry ID purpose:
