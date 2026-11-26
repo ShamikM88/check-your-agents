@@ -7,7 +7,7 @@
 ## At a glance
 
 A made-up team works through two small tasks, with a third left open, in a placeholder repository, `example/app`, following
-[protocol 0.1](protocol.md). Two agents claim overlapping work, and one gives way. An agent goes quiet, and another takes
+[protocol 0.1](protocol-0.1.md). Two agents claim overlapping work, and one gives way. An agent goes quiet, and another takes
 its task over. A report turns out to be wrong and is corrected in the open. Two reviewers check the work, and a person
 makes the final call. Then the ledger fills up and moves to a second issue. Each entry is followed by a line saying what
 it shows.
@@ -29,7 +29,7 @@ person).
 
 ## Which entries show which case
 
-The cases are the ones in the "Test cases" section of [protocol 0.1](protocol.md).
+The cases are the ones in the "Test cases" section of [protocol 0.1](protocol-0.1.md).
 
 | Case | Where it happens |
 |---|---|

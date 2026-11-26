@@ -74,9 +74,9 @@ func TestFrozen_Repo(t *testing.T) {
 }
 
 // TestFrozen_Pinned_Repo checks the repository's own files against the
-// pinned hash of protocol 0.1.
+// pinned hash of the current protocol, 0.2 (#65).
 func TestFrozen_Pinned_Repo(t *testing.T) {
-	problems, err := CheckPinned(filepath.Join("..", "..", "docs", "protocol.md"), filepath.Join("..", "..", "docs", "prd.md"), Protocol01SHA256)
+	problems, err := CheckPinned(filepath.Join("..", "..", "docs", "protocol.md"), filepath.Join("..", "..", "docs", "prd.md"), CurrentSHA256)
 	if err != nil {
 		t.Fatalf("CheckPinned: %v", err)
 	}

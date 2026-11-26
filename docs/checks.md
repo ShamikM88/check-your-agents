@@ -424,13 +424,19 @@ be that visible heading itself, so a copy hidden in a comment fails.
 
 Comparing the two copies with each other cannot see a change made to both.
 So Appendix A is also pinned: its SHA-256 after the same normalisation must
-equal the value in `internal/frozen/frozen.go`
-(`b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42f1ffe5bf42`, protocol
-0.1 as frozen on 7 November 2026), and its heading line must read
-`## Appendix A: protocol`. A change to the protocol is a versioned
-protocol change that needs the maintainer's approval, and that value changes
-only then. `frozen` with no arguments and the frozen step of `all` run the
-same function. `frozen <protocol.md> <prd.md>`, with a pair named on the
+equal the current protocol's pin in `internal/frozen/frozen.go`
+(`CurrentSHA256`, now protocol 0.2:
+`63bdcd13a8924c1107d5a2c02bf718efc84c44bfed1e862e96e7113a87c78672`, #65), and
+its heading line must read `## Appendix A: protocol`. A change to the protocol
+is a versioned protocol change that needs the maintainer's approval, and that
+value changes only then.
+
+Protocol 0.1 is kept in `docs/protocol-0.1.md` for ledgers that state 0.1 or
+no version. It has no PRD copy, so its normative block is checked against its
+own pin only: `b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42f1ffe5bf42`,
+0.1 as frozen on 7 November 2026, with exactly one `normative:begin` marker.
+
+`frozen` with no arguments and the frozen step of `all` run both checks. `frozen <protocol.md> <prd.md>`, with a pair named on the
 command line, compares the pair with each other only.
 
 ## Check 4: skill folders (`skills`)

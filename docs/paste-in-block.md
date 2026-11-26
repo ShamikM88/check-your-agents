@@ -1,7 +1,7 @@
 # The paste-in block
 
 Paste this block into any AI agent's instructions, and it will keep a ledger of its work under
-[protocol 0.1](protocol.md), with nothing installed. It tells the agent how to claim a task, report progress, give way to
+[protocol 0.1](protocol-0.1.md), with nothing installed. It tells the agent how to claim a task, report progress, give way to
 an earlier claim, and finish with what it did and the evidence for each point. An agent that cannot reach the ledger
 hands its entries back as text for you to post.
 

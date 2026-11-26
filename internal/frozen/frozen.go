@@ -1,7 +1,9 @@
 // Package frozen checks that the normative block of docs/protocol.md still
 // matches Appendix A of docs/prd.md byte for byte after normalisation: line
 // endings converted to LF, trailing whitespace stripped from each line, and
-// leading and trailing blank lines removed. Nothing else may differ.
+// leading and trailing blank lines removed. Nothing else may differ. Both
+// carry the current protocol, 0.2, pinned by its hash; the 0.1 text, kept in
+// docs/protocol-0.1.md for 0.1 ledgers, stays pinned by its own (#65).
 package frozen
 
 import (
@@ -19,6 +21,15 @@ import (
 // is pinned here. A change to the protocol is a versioned protocol change
 // that needs the maintainer's approval; only then does this value change.
 const Protocol01SHA256 = "b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42f1ffe5bf42"
+
+// Protocol02SHA256 is the SHA-256 of protocol 0.2: Appendix A of
+// docs/prd.md after Normalise, as proposed on #65. It changes only with a
+// versioned protocol change that the maintainer approves.
+const Protocol02SHA256 = "63bdcd13a8924c1107d5a2c02bf718efc84c44bfed1e862e96e7113a87c78672"
+
+// CurrentSHA256 is the pin of the protocol that docs/protocol.md and
+// Appendix A of docs/prd.md hold.
+const CurrentSHA256 = Protocol02SHA256
 
 // Protocol01Heading is the heading line of Appendix A, pinned with the text.
 const Protocol01Heading = "## Appendix A: protocol"
@@ -371,6 +382,28 @@ func CheckFiles(protocolPath, prdPath string) ([]string, error) {
 // CheckPinned runs CheckFiles and also compares Appendix A with a pinned
 // hash, so that the same edit made to both copies still fails. An empty
 // slice means the two copies match each other and are the pinned text.
+// CheckPinnedMarkers checks that the normative block of a single protocol
+// page, such as docs/protocol-0.1.md, has the pinned hash: a kept version has
+// no PRD copy to compare it with, so the hash is its only check.
+func CheckPinnedMarkers(path, want string) ([]string, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	text := strings.ReplaceAll(string(b), "\r\n", "\n")
+	if n := countLines(text, beginMarker); n != 1 {
+		return []string{fmt.Sprintf("%s has %d normative:begin markers; want exactly one", path, n)}, nil
+	}
+	block, ok := ExtractMarkers(text)
+	if !ok {
+		return []string{fmt.Sprintf("%s has no normative block between the markers", path)}, nil
+	}
+	if got := Hash(block); got != want {
+		return []string{fmt.Sprintf("the normative block of %s is not the pinned protocol text: its SHA-256 is %s, and the pinned value is %s. A change to the protocol is a versioned protocol change that needs the maintainer's approval", path, got, want)}, nil
+	}
+	return nil, nil
+}
+
 func CheckPinned(protocolPath, prdPath, want string) ([]string, error) {
 	problems, err := CheckFiles(protocolPath, prdPath)
 	if err != nil {

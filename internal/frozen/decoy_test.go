@@ -45,7 +45,7 @@ func TestFrozen_Pinned_DecoyAppendixFirst(t *testing.T) {
 	decoy := "## Appendix A: protocol\n\n" + block + "\n\n## Appendix B: decoy\n\n"
 	real := strings.Replace(prd[i:], "CLAIM", "CLAIMED", 1)
 	path := writeTemp(t, "prd.md", prd[:i]+decoy+real)
-	problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), path, Protocol01SHA256)
+	problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), path, CurrentSHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestFrozen_Pinned_SecondMarkerPair(t *testing.T) {
 	decoy := "<!-- normative:begin -->\n" + block + "\n<!-- normative:end -->\n\n"
 	real := strings.Replace(proto[i:], "CLAIM", "CLAIMED", 1)
 	path := writeTemp(t, "protocol.md", proto[:i]+decoy+real)
-	problems, err := CheckPinned(path, writeTemp(t, "prd.md", prd), Protocol01SHA256)
+	problems, err := CheckPinned(path, writeTemp(t, "prd.md", prd), CurrentSHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
