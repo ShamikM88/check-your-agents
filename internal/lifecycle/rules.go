@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,16 +21,17 @@ type rules struct {
 }
 
 var (
+	// carryRefRe finds every assertion a carry-forward names: `assertion N`
+	// or `assertions N and M`, in any letter case, then `of` and a token,
+	// which carried02 reads as an entry ID or reports as malformed (PX72-19).
+	carryRefRe = regexp.MustCompile(`(?i)\bassertions?\s+([0-9]+(?:\s*(?:,\s*and|,|and)\s*[0-9]+)*)\s+of\s+(\S+)`)
+	carryNumRe = regexp.MustCompile(`[0-9]+`)
 	// The ID must end where no suffix or other ID character follows, so
 	// `…Z-1` is not read as `…Z` (PX72-3).
 	assertionRef02Re = regexp.MustCompile(`assertion (\d+) of (` + entry.EntryIDPattern02 + `)(?:$|[^-0-9A-Za-z])`)
 	verdict02Re      = regexp.MustCompile(`assertion (\d+)(?: of (` + entry.EntryIDPattern02 + `))? (supported|contradicted)\b`)
 	// shortFindingIDRe is D10's short form, `prefixPR-n` (`CG36-12`), valid
 	// for a finding in the ledger's own repository.
-	// unreadableRefRe matches `assertion N of` followed by something shaped
-	// like an entry ID, so a malformed suffix can be told from a reason that
-	// names no assertion (PX72-15).
-	unreadableRefRe = regexp.MustCompile(`assertion [0-9]+ of [A-Z]{2}-[0-9]{8}T[0-9]{6}Z\S*`)
 	shortFindingIDRe = regexp.MustCompile(`\b[A-Z]{2}[0-9]+-[0-9]+\b`)
 )
 
@@ -108,7 +110,7 @@ func (r rules) deadline(latest entry.Entry) (time.Time, bool) {
 // assertion of every cited OUTCOME and STATUS that holds assertions, or,
 // when the CHECK has a Covers, to the assertions it names. It records the
 // verdicts and returns the problems.
-func bareVerdict02(ch entry.Entry, id, word string, holders []string, byID map[string]indexed, verdicts map[string]map[string]string) []string {
+func bareVerdict02(ch entry.Entry, id, word string, holders []string, byID map[string]indexed, allIDs map[string]bool, verdicts map[string]map[string]string) []string {
 	var problems []string
 	set := func(ref string) {
 		if verdicts[id] == nil {
@@ -146,7 +148,7 @@ func bareVerdict02(ch entry.Entry, id, word string, holders []string, byID map[s
 			target = holders[0]
 		}
 		if !isHolder[target] {
-			if _, in := byID[target]; !in && citesToken(ch.Fields["Cites"], target) {
+			if _, in := byID[target]; !in && !allIDs[target] && citesToken(ch.Fields["Cites"], target) {
 				continue // cited, but on another ledger: it cannot be read here (PX72-5)
 			}
 			problems = append(problems, fmt.Sprintf("check %s: its Covers names %s, which it does not cite as an OUTCOME or STATUS that holds assertions", id, target))
@@ -214,4 +216,100 @@ func coveredSet(ch entry.Entry, holders []string) (map[string]bool, bool) {
 		set[fmt.Sprintf("%s#%d", target, r.N)] = true
 	}
 	return set, true
+}
+
+// carryRef is one assertion a carry-forward names, and the text that named it.
+type carryRef struct {
+	n     int
+	entry string
+	text  string
+}
+
+// carryRefs02 reads the assertions a carry-forward's verdict names. A token
+// after `of` that is not a well-formed Entry ID, trailing punctuation aside,
+// is malformed: its numbers name nothing the check can read.
+func carryRefs02(verdict string) (refs []carryRef, malformed []string) {
+	for _, m := range carryRefRe.FindAllStringSubmatch(verdict, -1) {
+		token := strings.TrimRight(m[2], ".,;:)")
+		if !entry.WellFormedID(token, entry.Protocol02) {
+			malformed = append(malformed, m[0])
+			continue
+		}
+		for _, d := range carryNumRe.FindAllString(m[1], -1) {
+			n, err := strconv.Atoi(d)
+			if err == nil {
+				refs = append(refs, carryRef{n, token, m[0]})
+			}
+		}
+	}
+	return refs, malformed
+}
+
+// carried02 returns the assertions of OUTCOME e (Entry ID id) that a 0.2
+// carry-forward CHECK carries: what its Covers names when it has one; else
+// what its verdict names; nothing when it names assertions only by malformed
+// IDs; and every assertion when it names none (D7 (a)).
+func carried02(ch entry.Entry, verdict string, e entry.Entry, id string) map[int]bool {
+	out := map[int]bool{}
+	if covered, ok := coveredSet(ch, []string{id}); ok {
+		for _, a := range e.Assertions {
+			if covered[fmt.Sprintf("%s#%d", id, a.N)] {
+				out[a.N] = true
+			}
+		}
+		return out
+	}
+	refs, malformed := carryRefs02(verdict)
+	if len(refs) == 0 && len(malformed) == 0 {
+		for _, a := range e.Assertions {
+			out[a.N] = true
+		}
+		return out
+	}
+	for _, r := range refs {
+		if r.entry == id {
+			out[r.n] = true
+		}
+	}
+	return out
+}
+
+// carryForwardProblems02 returns, once per carry-forward CHECK whether or not
+// anything it cites is overtaken (PX72-20): each assertion named by a
+// malformed ID (PX72-3, CG72-3), and each reference its Covers leaves out
+// (PX72-16).
+func carryForwardProblems02(kept []indexed) []string {
+	var problems []string
+	byID := map[string]indexed{}
+	for _, k := range kept {
+		byID[field(k.e, "Entry ID")] = k
+	}
+	for _, ch := range kept {
+		if ch.e.Type != "CHECK" {
+			continue
+		}
+		verdict := verdictOf(ch.e)
+		if verdict == "" || !carriedForwardRe.MatchString(verdict) {
+			continue
+		}
+		id := field(ch.e, "Entry ID")
+		refs, malformed := carryRefs02(verdict)
+		for _, m := range malformed {
+			problems = append(problems, fmt.Sprintf("check %s: its carry-forward names %q, which is not a well-formed entry ID, so it carries nothing for it", id, m))
+		}
+		var holders []string
+		for _, tok := range strings.FieldsFunc(field(ch.e, "Cites"), func(c rune) bool { return c == ',' || c == ';' }) {
+			if o, ok := byID[strings.TrimSpace(tok)]; ok && entry.AssertionHolder(o.e) {
+				holders = append(holders, strings.TrimSpace(tok))
+			}
+		}
+		if covered, ok := coveredSet(ch.e, holders); ok {
+			for _, r := range refs {
+				if !covered[fmt.Sprintf("%s#%d", r.entry, r.n)] {
+					problems = append(problems, fmt.Sprintf("check %s: its carry-forward names assertion %d of %s, which its Covers leaves out", id, r.n, r.entry))
+				}
+			}
+		}
+	}
+	return problems
 }
