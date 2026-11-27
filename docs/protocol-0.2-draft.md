@@ -77,7 +77,8 @@ commit:
 **Change.** Additive.
 
 **Checks.** `entries`: the field's form, and a time that is not before the entry's own Entry ID time. `lifecycle`
-and the live-ledger audit: a per-claim deadline in the stale computation.
+and the live-ledger audit: a per-claim deadline in the stale computation, with a duration counted from the posting
+time, or from the Entry ID time when a file has no posting times.
 
 ## D2. Ending a claim whose holder went silent
 

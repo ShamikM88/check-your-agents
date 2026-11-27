@@ -298,13 +298,21 @@ func countLines(text, prefix string) int {
 // what a reader sees, so a pinned copy hidden there must not pass (PX74-1).
 func markerHidden(text, marker string) bool {
 	fence, inComment := "", false
+	// An indented code block starts after a blank line, at four spaces or a
+	// tab outside a container, and runs on through blank lines; an indented
+	// line after a paragraph line continues the paragraph (PX74-13).
+	prevBlank, prevCode := true, false
 	for _, line := range strings.Split(text, "\n") {
 		content := containerRe.ReplaceAllString(line, "")
+		code := fence == "" && !inComment && content == line && (prevBlank || prevCode) &&
+			(strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t")) && strings.TrimSpace(line) != ""
+		prevBlank = strings.TrimSpace(line) == ""
+		prevCode = code || (prevCode && prevBlank)
 		// Hiding is decided at the marker's own column: a comment that closes
 		// earlier on the line does not hide it, and one that opens earlier on
 		// the line does (PX74-7).
 		if i := strings.Index(line, marker); i >= 0 {
-			if fence != "" {
+			if fence != "" || code {
 				return true
 			}
 			if _, open := uncomment(line[:i], inComment); open {

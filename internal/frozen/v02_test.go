@@ -115,3 +115,21 @@ func TestPinnedMarkerSameLineComments(t *testing.T) {
 		t.Error("a comment opened before the marker on its line: want a problem")
 	}
 }
+
+// PX74-13: a marker in an indented code block is hidden: four spaces or a tab
+// after a blank line, outside a list. Four spaces that continue a paragraph
+// are not code, so the marker there is not hidden.
+func TestPinnedMarkerInIndentedCode(t *testing.T) {
+	text := strings.ReplaceAll(readDoc(t, "protocol-0.1.md"), "\r\n", "\n")
+	i := strings.Index(text, "<!-- normative:begin -->")
+	for name, indent := range map[string]string{"spaces": "\n    ", "a tab": "\n\t"} {
+		code := text[:i] + indent + text[i:]
+		if problems, _ := CheckPinnedMarkers(writeTemp(t, "protocol-0.1.md", code), Protocol01SHA256); len(problems) == 0 {
+			t.Errorf("a marker in code indented by %s: want a problem", name)
+		}
+	}
+	para := text[:i] + "\nA paragraph line.\n    " + text[i:]
+	if problems, err := CheckPinnedMarkers(writeTemp(t, "protocol-0.1.md", para), Protocol01SHA256); err != nil || len(problems) != 0 {
+		t.Errorf("a marker that continues a paragraph: want no problem, got %v %v", err, problems)
+	}
+}
