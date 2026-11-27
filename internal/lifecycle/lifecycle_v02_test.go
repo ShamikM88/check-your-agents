@@ -64,6 +64,17 @@ func TestV02RotationCarryOverCitingNeither(t *testing.T) {
 	}
 }
 
+// D10: under 0.2 a token that is not `prefixPR-n` (lower case, a dash after
+// the prefix, no finding number, three letters) names no finding, so an
+// expected state that lists one fails.
+func TestV02MalformedShortFindingIDsNameNothing(t *testing.T) {
+	problems := v02Check(t, "short-ids-malformed", entry.Protocol02)
+	want := "decision PM-20261112T100000Z: computed [], expected [cg36-12]"
+	if len(problems) != 1 || problems[0] != want {
+		t.Errorf("want exactly %q, got:\n%s", want, strings.Join(problems, "\n"))
+	}
+}
+
 // The 0.1 fixtures are unchanged when read as 0.2 where 0.2 does not change
 // their meaning: none of them uses a 0.2 field, a suffix, a short finding ID
 // or a DECISION close.
