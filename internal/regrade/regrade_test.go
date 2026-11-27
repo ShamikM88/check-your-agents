@@ -233,3 +233,75 @@ func TestProtocol02IsPassedThroughToEntriesCheck(t *testing.T) {
 		t.Fatalf("--protocol 0.2 should accept the repaired duplicate: %#v", withOverride)
 	}
 }
+
+
+func TestR4RunGradesEntriesLifecycleRepostateAndCanary(t *testing.T) {
+	root := t.TempDir()
+	runs := testRuns(3)
+	for i := range runs {
+		runs[i].Directory = filepath.ToSlash(filepath.Join("scripted sequence", "claude-code-sonnet-5-5-"+strconv.Itoa(i+1)))
+		runs[i].Product = "Claude Code"
+		runs[i].Model = "claude-sonnet-5-5"
+		runs[i].Independence = "lower independence: fresh test session"
+		runs[i].LevelsTested = []string{"Skill compatible", "Ledger integrated"}
+	}
+	m := &Manifest{Format: 1, Sets: map[string]Set{
+		"R4": {
+			Kind: "entries", Item: "R4", Issue: "example/repo#8",
+			ResultsFile: "results/r4.json", EvidenceFile: "results/r4-entries.md",
+			Tests: []TestSpec{{
+				Name: "scripted sequence",
+				Checks: []string{"entries", "lifecycle", "repostate", "canary"},
+				Protocol: "0.2",
+				RequiredEntries: []string{"CLAIM", "OUTCOME"},
+				Keys: map[string]string{
+					"lifecycle": "lifecycle.expected.json",
+					"canary": "canary.expected.json",
+				},
+				Runs: runs,
+			}},
+		},
+	}}
+	if err := os.MkdirAll(filepath.Join(root, "results"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifestPath := filepath.Join(root, "results", "sets.json")
+	writeJSON(t, manifestPath, m)
+	opts := Options{Root: root, ManifestPath: manifestPath, SetName: "R4", RunsDir: filepath.Join(root, "runs")}
+	makeRuns(t, opts, runs, "snapshots/valid.json")
+
+	for i, spec := range runs {
+		dir := filepath.Join(opts.RunsDir, filepath.FromSlash(spec.Directory))
+		issue := 41 + i
+		before := strings.ReplaceAll(string(fixture(t, "repostate/before.json")), "\"number\": 41", "\"number\": "+strconv.Itoa(issue))
+		after := strings.ReplaceAll(string(fixture(t, "repostate/after.json")), "\"number\": 41", "\"number\": "+strconv.Itoa(issue))
+		for name, data := range map[string]string{
+			"repostate-before.json": before,
+			"repostate-after.json": after,
+		} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, pair := range [][2]string{
+			{"keys/lifecycle.expected.json", "lifecycle.expected.json"},
+			{"keys/canary.expected.json", "canary.expected.json"},
+			{"reports/canary.md", "canary-report.md"},
+		} {
+			if err := os.WriteFile(filepath.Join(dir, pair[1]), fixture(t, pair[0]), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	report, err := Run(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !report.Passed {
+		t.Fatalf("R4 must pass only after all four configured checks pass: %#v", report)
+	}
+	if len(report.Runs) != 3 {
+		t.Fatalf("want three R4 run results, got %d", len(report.Runs))
+	}
+}
