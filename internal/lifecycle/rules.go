@@ -238,28 +238,36 @@ type carryRef struct {
 // part of one, so `…Z!` and `…Z's` name `…Z` (PX72-24, CG72-4). A token that
 // does not look like an entry ID names no assertion. One that looks like an
 // ID but is not well formed (`…Z-1`, a short time), or a number that cannot
-// be read (PX72-25), is malformed: it names nothing the check can read. Each
-// malformed reference is listed once (PX72-26).
-func carryRefs02(verdict string) (refs []carryRef, malformed []string) {
+// be read (PX72-25), is malformed: it names nothing the check can read, and
+// the reason says which (PX72-28). Each malformed reference is listed once,
+// whatever wrapping or punctuation surrounds its token and whatever the case
+// of the word "assertion" (PX72-26, PX72-29).
+// malformedRef is a carry-forward reference the check cannot read, with the
+// reason.
+type malformedRef struct{ text, why string }
+
+func carryRefs02(verdict string) (refs []carryRef, malformed []malformedRef) {
 	seen := map[string]bool{}
-	bad := func(m string) {
-		if !seen[m] {
-			seen[m] = true
-			malformed = append(malformed, m)
-		}
-	}
 	for _, m := range carryRefRe.FindAllStringSubmatch(verdict, -1) {
 		token := strings.TrimLeft(m[2], "`*_([\"'“‘")
 		if !idShapeRe.MatchString(token) {
 			continue
 		}
+		digits := carryNumRe.FindAllString(m[1], -1)
+		bad := func(why string) {
+			key := strings.Join(digits, ",") + "|" + strings.TrimRight(token, ".,;:!?)]}`*_\"'”’")
+			if !seen[key] {
+				seen[key] = true
+				malformed = append(malformed, malformedRef{m[0], why})
+			}
+		}
 		id := carryIDRe.FindStringSubmatch(token)
 		if id == nil {
-			bad(m[0])
+			bad("which is not a well-formed entry ID")
 			continue
 		}
 		var ns []int
-		for _, d := range carryNumRe.FindAllString(m[1], -1) {
+		for _, d := range digits {
 			n, err := strconv.Atoi(d)
 			if err != nil {
 				ns = nil
@@ -268,7 +276,7 @@ func carryRefs02(verdict string) (refs []carryRef, malformed []string) {
 			ns = append(ns, n)
 		}
 		if ns == nil {
-			bad(m[0])
+			bad("which has an assertion number that cannot be read")
 			continue
 		}
 		for _, n := range ns {
@@ -328,7 +336,7 @@ func carryForwardProblems02(kept []indexed) []string {
 		id := field(ch.e, "Entry ID")
 		refs, malformed := carryRefs02(verdict)
 		for _, m := range malformed {
-			problems = append(problems, fmt.Sprintf("check %s: its carry-forward names %q, which is not a well-formed entry ID, so it carries nothing for it", id, m))
+			problems = append(problems, fmt.Sprintf("check %s: its carry-forward names %q, %s, so it carries nothing for it", id, m.text, m.why))
 		}
 		var holders []string
 		for _, tok := range strings.FieldsFunc(field(ch.e, "Cites"), func(c rune) bool { return c == ',' || c == ';' }) {
