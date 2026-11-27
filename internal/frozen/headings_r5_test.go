@@ -10,7 +10,7 @@ import (
 func pinnedWith(t *testing.T, extra string) []string {
 	t.Helper()
 	proto, prd := repoFiles(t)
-	problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", prd+"\n\n"+extra), Protocol01SHA256)
+	problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", prd+"\n\n"+extra), CurrentSHA256)
 	if err != nil {
 		t.Fatal(err)
 	}

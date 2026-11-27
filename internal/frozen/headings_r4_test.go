@@ -10,7 +10,7 @@ import (
 func TestFrozen_Pinned_DecoyHeadingWithMarkup(t *testing.T) {
 	proto, prd := repoFiles(t)
 	for _, heading := range []string{"## **Appendix A**: alternate", "## _Appendix A_: alternate", "## `Appendix A`: alternate"} {
-		problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", prd+"\n\n"+heading+"\n"), Protocol01SHA256)
+		problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", prd+"\n\n"+heading+"\n"), CurrentSHA256)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -25,7 +25,7 @@ func TestFrozen_Pinned_DecoyHeadingWithMarkup(t *testing.T) {
 func TestFrozen_Pinned_FenceInsideAQuoteIsNotADecoy(t *testing.T) {
 	proto, prd := repoFiles(t)
 	doc := prd + "\n\n> ```\n> ## Appendix A: in a quote of code\n> ```\n"
-	problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", doc), Protocol01SHA256)
+	problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", doc), CurrentSHA256)
 	if err != nil {
 		t.Fatal(err)
 	}

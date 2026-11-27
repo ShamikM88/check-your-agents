@@ -36,12 +36,15 @@ func copyFile(t *testing.T, from, to string) {
 
 // `frozen` with no arguments, which `all` runs too, must compare the
 // repository's pair with the pinned hash, not only with each other. The
-// fixture pair matches each other and is not protocol 0.1.
+// fixture pair matches each other and is not the current protocol; the kept
+// 0.1 text is the repository's own, so it passes its pin (#65).
 func TestFrozenCommand_DefaultPairIsPinned(t *testing.T) {
 	src, _ := filepath.Abs(filepath.Join("..", "..", "testdata", "frozen"))
 	dir := t.TempDir()
 	copyFile(t, filepath.Join(src, "protocol-ok.md"), filepath.Join(dir, "docs", "protocol.md"))
 	copyFile(t, filepath.Join(src, "prd-ok.md"), filepath.Join(dir, "docs", "prd.md"))
+	kept, _ := filepath.Abs(filepath.Join("..", "..", "docs", "protocol-0.1.md"))
+	copyFile(t, kept, filepath.Join(dir, "docs", "protocol-0.1.md"))
 	chdir(t, dir)
 	problems, err := runFrozen(nil)
 	if err != nil {

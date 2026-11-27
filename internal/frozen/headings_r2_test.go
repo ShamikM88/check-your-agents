@@ -23,7 +23,7 @@ func TestFrozen_Pinned_DecoyHeadingForms(t *testing.T) {
 		"Appendix A: protocol\n=======", // setext, level 1
 	} {
 		doc := prd + "\n\n" + heading + "\n\n" + edited + "\n"
-		problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", doc), Protocol01SHA256)
+		problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", doc), CurrentSHA256)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -37,7 +37,7 @@ func TestFrozen_Pinned_DecoyHeadingForms(t *testing.T) {
 func TestFrozen_Pinned_FencedHeadingIsNotADecoy(t *testing.T) {
 	proto, prd := repoFiles(t)
 	doc := prd + "\n\n```\nAppendix A: protocol\n---\n### Appendix A: an example\n```\n"
-	problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", doc), Protocol01SHA256)
+	problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", doc), CurrentSHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestFrozen_Pinned_HeadingText(t *testing.T) {
 	if doc == prd {
 		t.Fatal("test setup: heading not found")
 	}
-	problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", doc), Protocol01SHA256)
+	problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", doc), CurrentSHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestFrozen_Pinned_DecoyHeadingInAContainer(t *testing.T) {
 		"> Appendix A: protocol\n> ---",
 	} {
 		doc := prd + "\n\n" + heading + "\n\n" + edited + "\n"
-		problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", doc), Protocol01SHA256)
+		problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", doc), CurrentSHA256)
 		if err != nil {
 			t.Fatal(err)
 		}

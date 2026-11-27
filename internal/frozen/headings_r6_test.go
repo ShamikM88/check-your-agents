@@ -17,7 +17,7 @@ func TestFrozen_Pinned_HiddenRawCopy(t *testing.T) {
 	}
 	endB := iB + 1 + strings.Index(prd[iB+1:], "\n")
 	doc := prd[:iA+1] + "<!--\n" + prd[iA+1:endB+1] + "-->\n\n### Appendix A: visible\n\nchanged text\n\n### Appendix B: visible\n" + prd[endB+1:]
-	problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", doc), Protocol01SHA256)
+	problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", doc), CurrentSHA256)
 	if err != nil {
 		t.Fatal(err)
 	}

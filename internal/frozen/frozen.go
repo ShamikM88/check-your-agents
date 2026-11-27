@@ -1,7 +1,9 @@
 // Package frozen checks that the normative block of docs/protocol.md still
 // matches Appendix A of docs/prd.md byte for byte after normalisation: line
 // endings converted to LF, trailing whitespace stripped from each line, and
-// leading and trailing blank lines removed. Nothing else may differ.
+// leading and trailing blank lines removed. Nothing else may differ. Both
+// carry the current protocol, 0.2, pinned by its hash; the 0.1 text, kept in
+// docs/protocol-0.1.md for 0.1 ledgers, stays pinned by its own (#65).
 package frozen
 
 import (
@@ -20,6 +22,15 @@ import (
 // that needs the maintainer's approval; only then does this value change.
 const Protocol01SHA256 = "b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42f1ffe5bf42"
 
+// Protocol02SHA256 is the SHA-256 of protocol 0.2: Appendix A of
+// docs/prd.md after Normalise, as proposed on #65. It changes only with a
+// versioned protocol change that the maintainer approves.
+const Protocol02SHA256 = "93c61d57d872ebf99a0fc484bcda6dfd9c8e071c0d671651d633a424b68abb40"
+
+// CurrentSHA256 is the pin of the protocol that docs/protocol.md and
+// Appendix A of docs/prd.md hold.
+const CurrentSHA256 = Protocol02SHA256
+
 // Protocol01Heading is the heading line of Appendix A, pinned with the text.
 const Protocol01Heading = "## Appendix A: protocol"
 
@@ -29,7 +40,50 @@ var (
 	fenceRe  = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
 	// containerRe is the block-quote and list-item markers at a line's start.
 	containerRe = regexp.MustCompile(`^(?:(?: {0,3}>[ ]?)|(?: {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ ]{1,4}))+`)
+	// quoteMarkRe is one block-quote marker at a line's start.
+	quoteMarkRe = regexp.MustCompile(`^ {0,3}> ?`)
+	// listItemRe is a list-item marker and the spaces after it, which together
+	// set the item's content column.
+	listItemRe = regexp.MustCompile(`^( {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ ]{1,4})\S`)
+	// headingStartRe is an ATX heading line; breakRe a thematic break.
+	headingStartRe = regexp.MustCompile(`^ {0,3}#{1,6}(?:[ \t]|$)`)
+	breakRe        = regexp.MustCompile(`^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$`)
 )
+
+// indentWidth is the number of leading spaces of s, whose tabs expandTabs has
+// already expanded.
+func indentWidth(s string) int {
+	return len(s) - len(strings.TrimLeft(s, " "))
+}
+
+// expandTabs replaces each tab with the spaces that reach the next multiple
+// of four columns, counted from the start of the line, as CommonMark counts
+// them after a container marker (CG74-7).
+func expandTabs(s string) string {
+	if !strings.Contains(s, "\t") {
+		return s
+	}
+	var b strings.Builder
+	col := 0
+	for _, r := range s {
+		if r == '\t' {
+			n := 4 - col%4
+			b.WriteString(strings.Repeat(" ", n))
+			col += n
+			continue
+		}
+		b.WriteRune(r)
+		col++
+	}
+	return b.String()
+}
+
+// container is an open block quote or list item; a list item's width is its
+// content column, counted from where its container's content starts.
+type container struct {
+	quote bool
+	width int
+}
 
 // countHeadings counts the Markdown headings whose text starts with name;
 // see headingLines.
@@ -282,6 +336,117 @@ func countLines(text, prefix string) int {
 	return len(headingLine(prefix).FindAllStringIndex(text, -1))
 }
 
+// markerHidden reports whether a line holding marker is inside a fenced
+// block or an HTML comment that an earlier line opened: such a block is not
+// what a reader sees, so a pinned copy hidden there must not pass (PX74-1).
+func markerHidden(text, marker string) bool {
+	fence, inComment := "", false
+	// An indented code block starts at an indent of four columns past every
+	// open container: the block quotes and list items open on earlier lines,
+	// in the order they nest, each line's prefixes read in that order, and
+	// tabs expanded from the start of the line (PX74-13, PX74-14, CG74-6,
+	// CG74-7). It cannot interrupt a paragraph, so the line before it is
+	// blank, a heading, a thematic break, a closing fence or code; an indented
+	// line after a paragraph line continues the paragraph. A container a line
+	// does not continue is closed after a blank line or a code line, or by a
+	// new block marker, and is kept for a lazy paragraph line. Lines inside
+	// a fence or a comment open no container, and a closing fence ends a
+	// paragraph.
+	prevBlank, prevCode := true, false
+	var open []container
+	for _, line := range strings.Split(text, "\n") {
+		content := containerRe.ReplaceAllString(line, "")
+		rest := expandTabs(strings.TrimRight(line, "\r"))
+		n := 0
+		for ; n < len(open); n++ {
+			if open[n].quote {
+				m := quoteMarkRe.FindString(rest)
+				if m == "" {
+					break
+				}
+				rest = rest[len(m):]
+			} else {
+				if indentWidth(rest) < open[n].width {
+					break
+				}
+				rest = rest[open[n].width:]
+			}
+		}
+		blank := strings.TrimSpace(rest) == ""
+		inBlock := fence != "" || inComment
+		code, ends := false, blank
+		if !inBlock && !blank {
+			if n < len(open) && (prevBlank || prevCode || startsBlock(rest)) {
+				open = open[:n]
+			}
+			code = (prevBlank || prevCode) && indentWidth(rest) >= 4
+			for !code {
+				if breakRe.MatchString(rest) || headingStartRe.MatchString(rest) {
+					ends = true
+					break
+				}
+				if m := quoteMarkRe.FindString(rest); m != "" {
+					open = append(open, container{quote: true})
+					rest = rest[len(m):]
+					// A new block quote's first line may itself be code.
+					code = indentWidth(rest) >= 4
+				} else if m := listItemRe.FindStringSubmatch(rest); m != nil {
+					open = append(open, container{width: len(m[1])})
+					rest = rest[len(m[1]):]
+				} else {
+					break
+				}
+			}
+		}
+		prevBlank, prevCode = ends, code
+		// Hiding is decided at the marker's own column: a comment that closes
+		// earlier on the line does not hide it, and one that opens earlier on
+		// the line does (PX74-7).
+		if i := strings.Index(line, marker); i >= 0 {
+			if fence != "" || code {
+				return true
+			}
+			if _, open := uncomment(line[:i], inComment); open {
+				return true
+			}
+		}
+		switch {
+		case fence != "":
+			if m := fenceRe.FindStringSubmatch(content); m != nil && m[1][0] == fence[0] && len(m[1]) >= len(fence) && strings.TrimSpace(content[strings.Index(content, m[1])+len(m[1]):]) == "" {
+				fence = ""
+				prevBlank, prevCode = true, false
+			}
+		case inComment:
+			_, inComment = uncomment(content, true)
+		default:
+			if m := fenceRe.FindStringSubmatch(content); m != nil {
+				fence = m[1]
+				continue
+			}
+			_, inComment = uncomment(content, false)
+		}
+	}
+	return false
+}
+
+// startsBlock reports whether s opens a block quote, a list item, a heading or
+// a thematic break, which ends a paragraph instead of continuing it lazily.
+func startsBlock(s string) bool {
+	return quoteMarkRe.MatchString(s) || listItemRe.MatchString(s) || headingStartRe.MatchString(s) || breakRe.MatchString(s)
+}
+
+// hiddenMarkers returns a problem for each normative marker of path that
+// sits inside a fence or a comment.
+func hiddenMarkers(path, text string) []string {
+	var problems []string
+	for _, m := range []string{beginMarker, endMarker} {
+		if markerHidden(text, m) {
+			problems = append(problems, fmt.Sprintf("%s: %q is inside a fenced block or an HTML comment, so the text it marks is not what a reader sees", path, m))
+		}
+	}
+	return problems
+}
+
 // single reports each delimiter that count does not find exactly once in
 // text, or nil if each is found once. A marker is counted anywhere, because
 // ExtractMarkers finds it anywhere; a heading is counted at a line start.
@@ -314,6 +479,9 @@ func CheckFiles(protocolPath, prdPath string) ([]string, error) {
 	// the pin would read the first, and an unchanged decoy placed first
 	// would hide an edit to the second.
 	if p := single(protocolPath, protoText, strings.Count, beginMarker, endMarker); p != nil {
+		return p, nil
+	}
+	if p := hiddenMarkers(protocolPath, protoText); p != nil {
 		return p, nil
 	}
 	if p := single(prdPath, prdText, countLines, "## Appendix A", "## Appendix B"); p != nil {
@@ -366,6 +534,31 @@ func CheckFiles(protocolPath, prdPath string) ([]string, error) {
 		}
 	}
 	return problems, nil
+}
+
+// CheckPinnedMarkers checks that the normative block of a single protocol
+// page, such as docs/protocol-0.1.md, has the pinned hash: a kept version has
+// no PRD copy to compare it with, so the hash is its only check.
+func CheckPinnedMarkers(path, want string) ([]string, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	text := strings.ReplaceAll(string(b), "\r\n", "\n")
+	if p := single(path, text, strings.Count, beginMarker, endMarker); p != nil {
+		return p, nil
+	}
+	if p := hiddenMarkers(path, text); p != nil {
+		return p, nil
+	}
+	block, ok := ExtractMarkers(text)
+	if !ok {
+		return []string{fmt.Sprintf("%s has no normative block between the markers", path)}, nil
+	}
+	if got := Hash(block); got != want {
+		return []string{fmt.Sprintf("the normative block of %s is not the pinned protocol text: its SHA-256 is %s, and the pinned value is %s. A change to the protocol is a versioned protocol change that needs the maintainer's approval", path, got, want)}, nil
+	}
+	return nil, nil
 }
 
 // CheckPinned runs CheckFiles and also compares Appendix A with a pinned

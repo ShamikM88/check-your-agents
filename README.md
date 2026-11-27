@@ -20,9 +20,10 @@ a reference ledger, a ledger skill and a compatibility guide.
 - [Security and permissions](docs/security.md): checking is read-only by default, and the only write is a documented
   ledger entry.
 - [All pages](docs/README.md): an index of everything in `docs/`.
-- [Product requirements](docs/prd.md): what 0.1 is, who it is for, and the protocol (Appendix A, frozen as
-  protocol 0.1).
-- [Protocol 0.1](docs/protocol.md): the rules agents follow, with a reader's guide, a template and examples.
+- [Product requirements](docs/prd.md): what 0.1 is, who it is for, and the protocol (Appendix A, now protocol
+  0.2).
+- [Protocol 0.2](docs/protocol.md): the rules agents follow, with a reader's guide, a template and examples.
+  [Protocol 0.1](docs/protocol-0.1.md) is kept for ledgers that state 0.1 or no version.
 - [Build plan](docs/build-plan.md): what 0.1 delivers, in what order, and how each piece is checked.
 - [Reference ledger](docs/reference-ledger.md): a worked, synthetic ledger on real GitHub comments. It shows every protocol
   test case except the planted instruction, which the ledger skill's agent runs test.

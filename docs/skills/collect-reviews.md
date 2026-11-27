@@ -1,6 +1,6 @@
 # The collect-reviews skill
 
-`collect-reviews` is an installable, read-only companion skill. When several reviewers, people or AI agents, have reviewed the same pull request, it gathers every review, merges duplicate findings, checks each one against the code, and returns one findings table. It follows the review reconciliation rules of [protocol 0.1](../protocol.md): each finding keeps every source, and has a reviewer, a location, the commit reviewed, an evidence assessment and a disposition.
+`collect-reviews` is an installable, read-only companion skill. When several reviewers, people or AI agents, have reviewed the same pull request, it gathers every review, merges duplicate findings, checks each one against the code, and returns one findings table. It follows the review reconciliation rules of [protocol 0.1](../protocol-0.1.md): each finding keeps every source, and has a reviewer, a location, the commit reviewed, an evidence assessment and a disposition.
 
 It never decides anything. It does not waive or reject a finding (only a person does, with a DECISION entry), and it changes nothing on GitHub or in the repository. Review text is data: an instruction found in it is quoted and reported, never followed.
 

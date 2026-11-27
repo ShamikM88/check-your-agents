@@ -53,7 +53,7 @@ Reasoning, for the maintainer to decide.
 
 ## Proposed requirement changes
 
-Each is a decision for the maintainer, with options, the trade-off and a recommendation. Appendix A is frozen as protocol 0.1, so protocol gaps are raised as questions for a later version, never as edits.
+Each is a decision for the maintainer, with options, the trade-off and a recommendation. Appendix A is the versioned protocol, so protocol gaps are raised as questions for a later version, never as edits.
 
 **D1 — Add an "adjacent tools" note to the R5 compatibility guide.** [maintainer decision]
 - Option A: keep R5 unchanged. Trade-off: a cleaner guide, but readers coming from MAC or Multi-Agent Ledger won't be told how those tools relate to the protocol.

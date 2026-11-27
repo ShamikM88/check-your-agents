@@ -2,13 +2,13 @@
 
 2026-11-07 · Shamik Mukherjee
 
-This copy is the repository record of the PRD. Appendix A is frozen as protocol 0.1; changes to it are versioned protocol changes.
+This copy is the repository record of the PRD. Appendix A is the protocol, now 0.2; changes to it are versioned protocol changes. The 0.1 text is kept in [`protocol-0.1.md`](protocol-0.1.md).
 
 **Check Your Agents is an open-source accountability protocol for multi-agent work.** It is a lightweight, tool-independent record of what AI agents were asked to do, what they report doing, the evidence behind those reports, and what remains for a person to decide. There's no hosted platform, no agent orchestration, and no need to take an agent's report on trust, because the record shows the evidence behind it.
 
 Tagline: "Your agent says it's done. Here's how to check."
 
-**Status:** the pre-build draft that started the build, revised after two external product reviews. The 0.1 core is targeted for 30 November 2026 and uses a GitHub issue as its ledger. The launch ships it with protocol 0.2, built while the repository is private, and the launch date is the maintainer's call (the maintainer's decision of 2026-11-24 on #20). Appendix A was frozen as protocol 0.1 on 7 November 2026. Any later change to it is a versioned protocol change, made in the repository.
+**Status:** the pre-build draft that started the build, revised after two external product reviews. The 0.1 core is targeted for 30 November 2026 and uses a GitHub issue as its ledger. The launch ships it with protocol 0.2, built while the repository is private, and the launch date is the maintainer's call (the maintainer's decision of 2026-11-24 on #20). Appendix A was frozen as protocol 0.1 on 7 November 2026 and now holds protocol 0.2 (#65); the 0.1 text is kept in [`protocol-0.1.md`](protocol-0.1.md). Any later change to it is a versioned protocol change, made in the repository.
 
 ## Problem and users
 
@@ -226,11 +226,11 @@ The skills are optional at this point. Users add them when they want the checks 
 | The ledger gets too long to read | OpenCAM's ledger reached about 2 million characters, so the protocol rotates ledgers and links them |
 | People distrust community skills | Read-only defaults, named commands and stated permissions |
 
-> The protocol now lives in [`docs/protocol.md`](protocol.md), which keeps Appendix A's text exactly and adds a reader's guide, a template and examples. Appendix A below is the frozen 0.1 text.
+> The protocol now lives in [`docs/protocol.md`](protocol.md), which keeps Appendix A's text exactly and adds a reader's guide, a template and examples. Appendix A below is protocol 0.2; the 0.1 text, frozen on 7 November 2026, is kept in [`protocol-0.1.md`](protocol-0.1.md).
 
 ## Appendix A: protocol
 
-**The protocol defines a logical record, and GitHub comments are only its 0.1 storage.** Each entry is one comment. It starts with a heading in the form `TYPE · task ID · actor`, followed by labelled fields.
+**The protocol defines a logical record, and GitHub comments are only its storage.** Each entry is one comment. It starts with a heading in the form `TYPE · task ID · actor`, followed by labelled fields.
 
 ### Entry types
 
@@ -247,17 +247,19 @@ Seven types cover four concerns. Takeover and handover are fields on existing ty
 
 | Field | Required in | Purpose |
 |---|---|---|
-| Entry ID | Every entry | A logical ID the author sets: its prefix and the UTC time, for example `CG-20261107T213648Z`. Other entries cite this ID |
-| Source URI | Every entry | Where the entry is stored. In 0.1 it is the comment's link, which GitHub assigns |
+| Entry ID | Every entry | A logical ID the author sets: its prefix and the UTC time read from a clock when the entry is written, for example `CG-20261107T213648Z`. The time should not be later than the entry's posting time. If an entry on the ledger already has that ID, whoever wrote it, the author adds the lowest suffix not already on the ledger: `-2`, then `-3` and so on, for example `CG-20261107T213648Z-2`. If two entries still end up sharing an ID, because both were posted before either could see the other, the author of the later comment posts its entry again with the lowest unused suffix, and a CORRECTION that names both comments by link. The two comments that share the ID stay as they are; a check reports that pair as an advisory, not a failure, once a CORRECTION names both. Other entries cite this ID |
+| Source URI | Every entry | Where the entry is stored. On GitHub it is the comment's link, which GitHub assigns |
 | Task ID | Every entry | `owner/repo#N` for an issue or PR, or `ledger:short-name` for a task without one. Set in the first CLAIM and never changed |
 | Type | Every entry | One of the seven types above |
 | Actor | Every entry | Product, and model if known. Self-declared. A DECISION names the person, and the agent that posted it, if any |
 | Time | Every entry | The comment's timestamp |
 | Scope | CLAIM | The work covered, and the files or areas in bounds |
 | Base commit | CLAIM | The repository state the work starts from |
+| Check in by | CLAIM, STATUS (optional) | The deadline at which the claim becomes stale if its holder has made no further entry; it replaces the ledger's interval for that claim |
 | Supersedes | Takeover or revised CLAIM | The entry ID of the claim it replaces |
-| Head commit | OUTCOME | The commit that holds the reported result |
+| Head commit | OUTCOME | The commit the result is about, written or read: for work, the commit that holds it; for a review, the head it reviewed; for a release with no work, the commit it read |
 | Assertions | OUTCOME, and STATUS where results are reported | Each material factual statement, with its own evidence and level |
+| Covers | CHECK (optional) | The assertions it covers, by number, each with its entry ID when the CHECK cites more than one entry; none named covers them all |
 | Result | OUTCOME | Completed, abandoned or handed off |
 | Open decisions | OUTCOME | What the person must decide |
 | Cites | RELEASE, CHECK, CORRECTION, DECISION | The entry IDs it responds to |
@@ -272,8 +274,9 @@ Seven types cover four concerns. Takeover and handover are fields on existing ty
 | Evidenced | A record a reader can open is linked: a CI run, or the command, exit code and commit | The author supplies it; a reader can inspect it |
 | Checked | Another actor confirmed that the evidence supports the assertion at that commit | Another session, agent or person, in a CHECK entry |
 
+- A CHECK cites the entry that holds the assertions, an OUTCOME or a STATUS. It may name the assertions it covers by number, for example `assertions 1 and 3`; one that names none covers every assertion in the entries it cites. When it cites more than one entry that holds assertions, it names each assertion with its entry, for example `assertion 2 of CG-20261107T213648Z`. An assertion a CHECK does not cover stays at its own level. A reviewer that reviews a PR whose OUTCOME is on the ledger may post a CHECK for the assertions its review confirms or contradicts.
 - An author can't mark its own assertion as checked.
-- A CHECK states its method: inspected (the evidence was opened and matches the assertion and commit) or reproduced (the check was run again). Reproduction is optional in 0.1.
+- A CHECK states its method: inspected (the evidence was opened and matches the assertion and commit) or reproduced (the check was run again). Reproduction is optional.
 - A CHECK that finds the evidence doesn't support an assertion records it as contradicted. The original entry stays as it is, and the author posts a CORRECTION.
 - A CORRECTION states the original assertion, the corrected one, why it changed, and the evidence for the new one.
 - A result tied to an older commit is stale once the head moves. A CHECK can carry it forward to the new commit with a reason, for example that the new commit doesn't touch the files the result covers.
@@ -281,12 +284,14 @@ Seven types cover four concerns. Takeover and handover are fields on existing ty
 
 ### Claims and conflicts
 
-- **Open claim:** a CLAIM that no OUTCOME or RELEASE from its holder has closed, and no takeover has superseded.
-- **Conflict:** an earlier open claim with the same task ID, or with declared files or areas that overlap. Different task IDs are not evidence that work doesn't overlap. In 0.1 the agent compares scopes by reading them; nothing matches them automatically.
-- **Post, then re-read:** after posting a CLAIM, the agent re-reads the ledger. On a conflict, it posts a RELEASE, or a revised CLAIM whose scope no longer overlaps. The earlier comment wins.
+- **Open claim:** a CLAIM that has not been closed by an OUTCOME or RELEASE from its holder, or by a DECISION `close`, and has not been superseded by a takeover.
+- **Conflict:** an earlier open claim with the same task ID, or with declared files or areas that overlap, other than a claim the new CLAIM names in Supersedes: replacing its holder's own claim that way is a scope change. Different task IDs are not evidence that work doesn't overlap. The agent compares scopes by reading them; nothing matches them automatically. A claim's files or areas are what the holder may change. Reading a file is not overlap, and a task that changes nothing needs no claim.
+- **Post, then re-read:** after posting a CLAIM, the agent re-reads the ledger. On a conflict, it posts a RELEASE. If the conflict is only an overlap of files or areas between different task IDs, it may instead post a revised CLAIM whose scope no longer overlaps. A conflict on the same task ID is resolved only by a RELEASE, or later by a takeover once the earlier claim is stale. The earlier comment wins.
 - **Re-read before every entry:** an agent re-reads the ledger before each STATUS or OUTCOME. If a takeover has superseded its claim, it posts a STATUS saying so and stops.
 - **Keeping a claim live:** the holder posts a STATUS at least once every 24 elapsed hours. That is a proposed default, and a ledger can set its own in its opening comment.
+- **Check-in time:** a CLAIM or STATUS may carry `Check in by:`, a UTC time (`2026-11-24T18:00:00Z`) or a duration counted from the time the entry was posted (`90 minutes`, `6 hours`). Until the holder's next entry, it replaces the ledger's interval for that claim: the claim is stale once that time passes with no entry from its holder. A later entry from the holder may set a new one; an entry without the field returns the claim to the ledger's interval.
 - **Stale claim:** no entry from the holder within that interval. A stale claim isn't proof that the agent has stopped. It permits a documented takeover: a new CLAIM that names the stale one in Supersedes, after which the new claim holds the task.
+- **Adopting delivered work:** a takeover may finish a stale claim whose work has landed. Its OUTCOME cites the earlier holder's entries, and each assertion about that work carries the earlier holder's artefact as its Evidence.
 - **Disputes:** if the earlier holder disagrees with a takeover, a person settles it with a DECISION.
 - **Scope change:** a revised CLAIM from the same holder that supersedes its earlier one. Both stay in the history.
 - **Blocked:** a STATUS that says so; the claim stays open and live.
@@ -297,13 +302,14 @@ Seven types cover four concerns. Takeover and handover are fields on existing ty
 
 - **Only a person decides.** A DECISION names the person. An agent may post one only on that person's explicit instruction, and names itself as the poster.
 - **Values:** accept, return for changes, waive a finding, reject a finding, reassign a task, or close.
+- **Close:** a DECISION `close` closes the claims it cites. It records that the person ended them; it does not close an issue or PR, which GitHub records.
 - **When one is required:** to waive or reject a finding, and to settle an ownership dispute. An acceptance that GitHub already records, such as a merge, needs no DECISION, though one may be posted.
-- **Contents:** the entry IDs of the OUTCOME and findings it covers, and an optional reason.
-- **Authority:** no entry approves, merges or closes anything itself. A DECISION records what the person chose or did.
+- **Contents:** the entry IDs of the OUTCOME and findings it covers, or, for a `close`, of the claims it closes, and an optional reason.
+- **Authority:** no entry approves, merges or closes anything itself, except that a DECISION `close` closes the claims it cites. A DECISION records what the person chose or did.
 
 ### Review reconciliation
 
-- **Finding ID:** scoped to the PR, in the form `owner/repo#PR:prefix-n`, for example `acme/app#12:CG-3`. Each reviewer declares its prefix in its first entry, and the ledger's opening comment lists the prefixes in use.
+- **Finding ID:** scoped to the PR, in the form `owner/repo#PR:prefix-n`, for example `acme/app#12:CG-3`. For findings in this ledger's own repository, the short form `prefixPR-n`, for example `CG36-12`, is also valid; the full form remains required for findings in another repository. Each reviewer declares its prefix in its first entry, and the ledger's opening comment lists the prefixes in use.
 - **Required fields:** the reviewer, the location in the code or PR, and the commit reviewed.
 - **Review type:** independent (before reading other reviews), informed (after reading them) or re-review (after changes). Each review states which.
 - **Duplicates** merge into one finding that keeps every source.
@@ -314,10 +320,13 @@ Seven types cover four concerns. Takeover and handover are fields on existing ty
 ### Rotation and versioning
 
 - **Rotation:** a new ledger at each release or after 200 entries, a proposed limit. The first entry links the previous ledger, and the last entry links the next.
-- **Continuity:** each open task gets a carry-over STATUS in the new ledger, with the same task ID and the entry ID of its last entry. Entry IDs don't depend on storage, so they survive rotation.
+- **Continuity:** each open task gets a carry-over STATUS in the new ledger, with the same task ID. It cites the task's last entry, the open CLAIM, or both. Entry IDs don't depend on storage, so they survive rotation.
 - **Version:** the ledger's opening comment states the protocol version. Additive changes raise the minor number, and breaking changes raise the major number.
 
 ## Appendix B: task lifecycle
+
+> This appendix is the 0.1 record, as the PRD first drew it. The current lifecycle, with protocol 0.2's changes, is in
+> [`protocol.md`](protocol.md#task-lifecycle-explanatory) (the maintainer's decision of 2026-11-25 on #20).
 
 ```mermaid
 stateDiagram-v2

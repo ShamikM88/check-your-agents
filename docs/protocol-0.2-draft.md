@@ -1,7 +1,7 @@
 # Protocol 0.2 draft
 
-**This is a proposal, not the protocol.** Protocol 0.1 in [`protocol.md`](protocol.md) is the protocol, and nothing
-here changes it. No protocol check in `cya-check` reads this page; the link checks, the data scan and the outside-link
+**This is a proposal, not the protocol.** The protocol is in [`protocol.md`](protocol.md): 0.2, drawn from this page
+(#65), with 0.1 kept in [`protocol-0.1.md`](protocol-0.1.md). Nothing on this page changes either. No protocol check in `cya-check` reads this page; the link checks, the data scan and the outside-link
 report read it, as they read every page in `docs/`. 0.2 is built while the repository is private, and the launch
 ships 0.2 (the maintainer's decision of 2026-11-24 on #20); this page collects what 0.2 changes, so each change is
 reviewed before it is made.
@@ -59,9 +59,13 @@ proposed default, and a ledger can set its own in its opening comment."
 **Proposed 0.2 text.** Add to Claims and conflicts:
 
 > - **Check-in time:** a CLAIM or STATUS may carry `Check in by:`, a UTC time (`2026-11-24T18:00:00Z`) or a
->   duration from the entry's own time (`90 minutes`, `6 hours`). Until the holder's next entry, it replaces the
->   ledger's interval for that claim: the claim is stale once that time passes with no entry from its holder. A later
->   entry from the holder may set a new one; an entry without the field returns the claim to the ledger's interval.
+>   duration counted from the time the entry was posted (`90 minutes`, `6 hours`). Until the holder's next entry, it
+>   replaces the ledger's interval for that claim: the claim is stale once that time passes with no entry from its
+>   holder. A later entry from the holder may set a new one; an entry without the field returns the claim to the
+>   ledger's interval.
+
+"Counted from the time the entry was posted" replaces the first draft's "from the entry's own time", on the
+maintainer's decision of 2026-11-26 on #72.
 
 Add `Check in by` to the schema table, as optional on CLAIM and STATUS, and add to the entry template, after Base
 commit:
@@ -73,7 +77,8 @@ commit:
 **Change.** Additive.
 
 **Checks.** `entries`: the field's form, and a time that is not before the entry's own Entry ID time. `lifecycle`
-and the live-ledger audit: a per-claim deadline in the stale computation.
+and the live-ledger audit: a per-claim deadline in the stale computation, with a duration counted from the posting
+time, or from the Entry ID time when a file has no posting times.
 
 ## D2. Ending a claim whose holder went silent
 
@@ -399,7 +404,7 @@ not a 0.2 change.
 **Problem.** An Entry ID is a prefix and the time to the second, so two entries with one prefix in the same second
 share an ID, even from two sessions or models of one product. A recount on ledger #1 found five duplicated Entry IDs,
 where a static scan had found four (the sign-off of 2026-11-20 on #20), and on 2026-11-23 a reviewer posted two CLAIMs
-with one ID. The [notes on 0.1](protocol.md#notes-on-01-non-normative) already say "A later version may add a
+with one ID. The [notes on 0.1](protocol-0.1.md#notes-on-01-non-normative) already say "A later version may add a
 suffix."
 
 **Proposed 0.2 text.** Add to the Entry ID purpose:
