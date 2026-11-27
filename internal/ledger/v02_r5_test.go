@@ -71,7 +71,7 @@ func TestV02CorrectionParseCap(t *testing.T) {
 	if repaired(t, pair(pad+l+"701 and "+l+"702", true), Options{}) {
 		t.Error("links past the cap: want no repair")
 	}
-	if !repaired(t, pair(l+"701 and "+l+"702 "+strings.Repeat("[a](", 16000), true), Options{}) {
+	if !repaired(t, pair(l+"701 and "+l+"702\n\n"+strings.Repeat("[a](", 16000), true), Options{}) {
 		t.Error("links before 64 KB of hostile text: want the pair repaired")
 	}
 }

@@ -53,7 +53,7 @@ func TestV02CarryForwardTokens(t *testing.T) {
 		if got := strings.Join(st.StaleResults, ","); got != tc.stale {
 			t.Errorf("%q: stale %q, want %q (problems %v)", tc.verdict, got, tc.stale, st.Problems)
 		}
-		if got := countProblems(st.Problems, "not a well-formed entry ID") > 0; got != tc.problem {
+		if got := countProblems(st.Problems, "so it carries nothing for it") > 0; got != tc.problem {
 			t.Errorf("%q: problems %v, want a problem: %v", tc.verdict, st.Problems, tc.problem)
 		}
 	}
