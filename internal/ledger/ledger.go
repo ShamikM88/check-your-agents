@@ -19,6 +19,7 @@ import (
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
 )
 
 // Comment is one ledger comment, in the order it was posted.
@@ -99,8 +100,14 @@ func CheckCommentsReport(comments []Comment, opt Options) Report {
 
 // commentLinkRe matches a link to a GitHub issue comment: the full URL,
 // not a bare `#issuecomment-N` in prose or code, since D11 asks for the
-// comments to be named by link (CG71-1).
-var commentLinkRe = regexp.MustCompile(`^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/issues/([0-9]+)#issuecomment-([0-9]+)$`)
+// comments to be named by link (CG71-1). The scheme and host match in any
+// letter case, and `http` too, as GitHub links them (PX71-22).
+var commentLinkRe = regexp.MustCompile(`^(?i:https?://github\.com)/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/issues/([0-9]+)#issuecomment-([0-9]+)$`)
+
+// duplicateRe matches the E2 problem for an Entry ID shared by two comments,
+// whole, so a problem that only quotes its words is not taken for it
+// (PX71-23).
+var duplicateRe = regexp.MustCompile(`^comment [0-9]+, line [0-9]+: E2: entry ID \S+ is used by more than one entry \(first at line [0-9]+\)$`)
 
 // correctedDuplicates moves to the advisories each E2 duplicate problem of a
 // comment whose Entry ID every sharing comment of which a CORRECTION names by
@@ -110,7 +117,7 @@ func correctedDuplicates(comments []Comment, problems []string, opt Options) Rep
 	failing := map[int64]bool{}
 	for _, p := range problems {
 		var c int64
-		if _, err := fmt.Sscanf(p, "comment %d", &c); err == nil && !strings.Contains(p, "is used by more than one entry") {
+		if _, err := fmt.Sscanf(p, "comment %d", &c); err == nil && !duplicateRe.MatchString(p) {
 			failing[c] = true
 		}
 	}
@@ -175,7 +182,7 @@ func correctedDuplicates(comments []Comment, problems []string, opt Options) Rep
 	}
 	var r Report
 	for _, p := range problems {
-		if strings.Contains(p, "E2: entry ID ") && strings.Contains(p, "is used by more than one entry") {
+		if duplicateRe.MatchString(p) {
 			var c int64
 			if _, err := fmt.Sscanf(p, "comment %d,", &c); err == nil {
 				if why, ok := repaired[c]; ok {
@@ -275,15 +282,25 @@ func checkComments(comments []Comment, opt Options) []string {
 	return out
 }
 
-// markdown renders as GitHub does for links: CommonMark, with bare URLs
-// turned into links (GFM's autolinks).
+// markdown renders links as goldmark does: CommonMark, with bare URLs turned
+// into links by its Linkify extension.
 var markdown = goldmark.New(goldmark.WithExtensions(extension.Linkify))
 
-// renderedLinks returns the destination of every link a reader sees in md:
-// a Markdown link, an autolink or a bare URL. Text in code, HTML comments
-// and raw HTML is not a link (the maintainer's decision of 2026-11-26 on
-// CG71-5 and PX71-16).
+// maxCorrectionParse is how much of a CORRECTION the parser reads: its parse
+// time grows quadratically on hostile text, and a real CORRECTION is far
+// shorter (PX71-25, the maintainer's decision of 2026-11-27).
+const maxCorrectionParse = 16 << 10
+
+// renderedLinks returns the destination of every link goldmark renders in md:
+// a Markdown link, an autolink or a bare URL, with escapes and entities
+// resolved as in the rendered page. Text in code, HTML comments and raw HTML
+// is not a link (the maintainer's decisions of 2026-11-26 on CG71-5 and
+// PX71-16, and of 2026-11-27 on PX71-22 and CG71-6). Only the first
+// maxCorrectionParse bytes are read.
 func renderedLinks(md string) []string {
+	if len(md) > maxCorrectionParse {
+		md = md[:maxCorrectionParse]
+	}
 	src := []byte(md)
 	var out []string
 	_ = ast.Walk(markdown.Parser().Parse(text.NewReader(src)), func(n ast.Node, entering bool) (ast.WalkStatus, error) {
@@ -292,7 +309,7 @@ func renderedLinks(md string) []string {
 		}
 		switch l := n.(type) {
 		case *ast.Link:
-			out = append(out, string(l.Destination))
+			out = append(out, string(util.ResolveEntityNames(util.ResolveNumericReferences(util.UnescapePunctuations(l.Destination)))))
 		case *ast.AutoLink:
 			out = append(out, string(l.URL(src)))
 		}
@@ -314,9 +331,11 @@ func onThisLedger(owner, repo, issue string, opt Options) bool {
 }
 
 // hasRepost reports whether D11's repost exists for the duplicated id: an
-// entry with the same base ID and another suffix (the base of `X-2` is `X`, so
-// its repost is `X-3`), posted after every duplicate, that is not a
-// CORRECTION and whose comment passes (PX71-13, PX71-17, PX71-18).
+// entry with the same base ID and the lowest suffix not already on the ledger
+// when it was posted (the base of `X-2` is `X`, so its repost is `X-3`),
+// posted after every duplicate, whose own ID no other comment shares, that is
+// not a CORRECTION and whose comment passes (PX71-13, PX71-17, PX71-18,
+// PX71-26).
 func hasRepost(byEntryID map[string][]int64, types map[int64]string, id string, dups []int64, failing map[int64]bool) bool {
 	base := id
 	if m := suffixRe.FindStringSubmatch(id); m != nil {
@@ -329,13 +348,30 @@ func hasRepost(byEntryID map[string][]int64, types map[int64]string, id string, 
 		}
 	}
 	for other, cs := range byEntryID {
-		if other == id || !strings.HasPrefix(other, base+"-") || !entry.WellFormedID(other, entry.Protocol02) {
+		if other == id || len(cs) != 1 || !strings.HasPrefix(other, base+"-") || !entry.WellFormedID(other, entry.Protocol02) {
 			continue
 		}
-		for _, c := range cs {
-			if c > latest && types[c] != "CORRECTION" && !failing[c] {
-				return true
+		c := cs[0]
+		if c <= latest || types[c] == "CORRECTION" || failing[c] {
+			continue
+		}
+		n, err := strconv.Atoi(strings.TrimPrefix(other, base+"-"))
+		if err != nil {
+			continue
+		}
+		// Every lower suffix was already on the ledger: comment IDs grow with
+		// time, so an earlier comment has a smaller ID.
+		lowest := true
+		for k := 2; k < n && lowest; k++ {
+			lowest = false
+			for _, e := range byEntryID[fmt.Sprintf("%s-%d", base, k)] {
+				if e < c {
+					lowest = true
+				}
 			}
+		}
+		if lowest {
+			return true
 		}
 	}
 	return false

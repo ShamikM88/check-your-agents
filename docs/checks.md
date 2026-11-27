@@ -135,14 +135,19 @@ Under 0.2 (`--protocol 0.2`), comments that share an Entry ID are an
 advisory, printed and not failing the check, once a CORRECTION names every one
 of them by link (the comment's full URL, `https://github.com/<owner>/<repo>/issues/<N>#issuecomment-<id>`; a bare `#issuecomment-<id>` in prose or code is not a link): D11's repair reposts the later entry
 with a suffix and leaves both comments as they are. The CORRECTION counts only
-when it was posted after every comment it names, its own comment passes, and an
-entry with the shared ID plus a suffix exists (the repost). A link counts only
-where a reader sees one: the check renders the CORRECTION as GitHub does
-(CommonMark with bare URLs as links, by the goldmark library), so a URL in
-code, an HTML comment or raw HTML is not a link. It must point at this ledger's
-issue (`--issue`; the audit also knows the repository). The repost is a later
-entry with the shared ID's base and another suffix (for `X-2`, `X-3`), not a
-CORRECTION, that passes its own checks. A
+when it was posted after every comment it names, its own comment passes, and the
+repost exists. A link counts only where the goldmark library renders one
+(CommonMark, with bare URLs as links by its Linkify extension), with escapes and
+entities in it resolved and the scheme and host in any letter case, `http`
+included; a URL in code, an HTML comment or raw HTML is not a link. Known gaps,
+where GitHub shows a link that the check does not count, so the duplicate stays a
+problem: an HTML `<a href>` tag, a bare URL in quotes, and a bare URL followed by
+`;` (the maintainer's decision of 2026-11-27). Only the first 16 KB of the
+CORRECTION are read. A link must point at this ledger's issue (`--issue`; the
+audit also knows the repository). The repost is a later entry, not a CORRECTION,
+that passes its own checks and whose ID no other comment shares. Its ID is the
+shared ID's base with the lowest suffix not already on the ledger when it was
+posted (for `X`, `X-2`; for `X-2`, `X-3`). A
 CORRECTION that names only some of them repairs nothing, and the duplicate
 stays a problem. The repair needs the comments' links, so it applies here and
 in the audit; `entries --exported` on a file reports the pair under E2.
