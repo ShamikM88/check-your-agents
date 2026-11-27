@@ -40,8 +40,8 @@ var (
 	fenceRe  = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
 	// containerRe is the block-quote and list-item markers at a line's start.
 	containerRe = regexp.MustCompile(`^(?:(?: {0,3}>[ ]?)|(?: {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ ]{1,4}))+`)
-	// quoteRe is the block-quote markers at a line's start.
-	quoteRe = regexp.MustCompile(`^(?: {0,3}>[ ]?)+`)
+	// quoteMarkRe is one block-quote marker at a line's start.
+	quoteMarkRe = regexp.MustCompile(`^ {0,3}> ?`)
 	// listItemRe is a list-item marker and the spaces after it, which together
 	// set the item's content column.
 	listItemRe = regexp.MustCompile(`^( {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ ]{1,4})\S`)
@@ -50,21 +50,39 @@ var (
 	breakRe        = regexp.MustCompile(`^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$`)
 )
 
-// indentWidth is the width of s's leading spaces and tabs, a tab reaching the
-// next multiple of four columns.
+// indentWidth is the number of leading spaces of s, whose tabs expandTabs has
+// already expanded.
 func indentWidth(s string) int {
+	return len(s) - len(strings.TrimLeft(s, " "))
+}
+
+// expandTabs replaces each tab with the spaces that reach the next multiple
+// of four columns, counted from the start of the line, as CommonMark counts
+// them after a container marker (CG74-7).
+func expandTabs(s string) string {
+	if !strings.Contains(s, "\t") {
+		return s
+	}
+	var b strings.Builder
 	col := 0
 	for _, r := range s {
-		switch r {
-		case ' ':
-			col++
-		case '\t':
-			col += 4 - col%4
-		default:
-			return col
+		if r == '\t' {
+			n := 4 - col%4
+			b.WriteString(strings.Repeat(" ", n))
+			col += n
+			continue
 		}
+		b.WriteRune(r)
+		col++
 	}
-	return col
+	return b.String()
+}
+
+// container is an open block quote or list item; a list item's width is its
+// content column, counted from where its container's content starts.
+type container struct {
+	quote bool
+	width int
 }
 
 // countHeadings counts the Markdown headings whose text starts with name;
@@ -323,35 +341,60 @@ func countLines(text, prefix string) int {
 // what a reader sees, so a pinned copy hidden there must not pass (PX74-1).
 func markerHidden(text, marker string) bool {
 	fence, inComment := "", false
-	// An indented code block starts at an indent of four columns, tabs
-	// expanded, past any block-quote markers and past the content column of
-	// an open list item. It cannot interrupt a paragraph, so the line before
-	// it is blank, a heading, a thematic break, a closing fence or code; an
-	// indented line after a paragraph line continues the paragraph (PX74-13,
-	// PX74-14, CG74-6). Lines inside a fence or a comment are neither code
-	// nor list items, and a closing fence ends a paragraph.
-	prevBlank, prevCode, list := true, false, -1
+	// An indented code block starts at an indent of four columns past every
+	// open container: the block quotes and list items open on earlier lines,
+	// in the order they nest, each line's prefixes read in that order, and
+	// tabs expanded from the start of the line (PX74-13, PX74-14, CG74-6,
+	// CG74-7). It cannot interrupt a paragraph, so the line before it is
+	// blank, a heading, a thematic break, a closing fence or code; an indented
+	// line after a paragraph line continues the paragraph. A container a line
+	// does not continue is closed after a blank line or a code line, or by a
+	// new block marker, and is kept for a lazy paragraph line. Lines inside
+	// a fence or a comment open no container, and a closing fence ends a
+	// paragraph.
+	prevBlank, prevCode := true, false
+	var open []container
 	for _, line := range strings.Split(text, "\n") {
 		content := containerRe.ReplaceAllString(line, "")
-		rest := quoteRe.ReplaceAllString(line, "")
+		rest := expandTabs(strings.TrimRight(line, "\r"))
+		n := 0
+		for ; n < len(open); n++ {
+			if open[n].quote {
+				m := quoteMarkRe.FindString(rest)
+				if m == "" {
+					break
+				}
+				rest = rest[len(m):]
+			} else {
+				if indentWidth(rest) < open[n].width {
+					break
+				}
+				rest = rest[open[n].width:]
+			}
+		}
 		blank := strings.TrimSpace(rest) == ""
 		inBlock := fence != "" || inComment
 		code, ends := false, blank
 		if !inBlock && !blank {
-			ind := indentWidth(rest)
-			if list >= 0 && ind < list && prevBlank {
-				list = -1
+			if n < len(open) && (prevBlank || prevCode || startsBlock(rest)) {
+				open = open[:n]
 			}
-			base := 0
-			if list >= 0 {
-				base = list
-			}
-			code = (prevBlank || prevCode) && ind >= base+4
-			if !code {
-				if headingStartRe.MatchString(rest) || breakRe.MatchString(rest) {
+			code = (prevBlank || prevCode) && indentWidth(rest) >= 4
+			for !code {
+				if breakRe.MatchString(rest) || headingStartRe.MatchString(rest) {
 					ends = true
+					break
+				}
+				if m := quoteMarkRe.FindString(rest); m != "" {
+					open = append(open, container{quote: true})
+					rest = rest[len(m):]
+					// A new block quote's first line may itself be code.
+					code = indentWidth(rest) >= 4
 				} else if m := listItemRe.FindStringSubmatch(rest); m != nil {
-					list = len(m[1])
+					open = append(open, container{width: len(m[1])})
+					rest = rest[len(m[1]):]
+				} else {
+					break
 				}
 			}
 		}
@@ -384,6 +427,12 @@ func markerHidden(text, marker string) bool {
 		}
 	}
 	return false
+}
+
+// startsBlock reports whether s opens a block quote, a list item, a heading or
+// a thematic break, which ends a paragraph instead of continuing it lazily.
+func startsBlock(s string) bool {
+	return quoteMarkRe.MatchString(s) || listItemRe.MatchString(s) || headingStartRe.MatchString(s) || breakRe.MatchString(s)
 }
 
 // hiddenMarkers returns a problem for each normative marker of path that
