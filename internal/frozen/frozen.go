@@ -40,7 +40,32 @@ var (
 	fenceRe  = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
 	// containerRe is the block-quote and list-item markers at a line's start.
 	containerRe = regexp.MustCompile(`^(?:(?: {0,3}>[ ]?)|(?: {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ ]{1,4}))+`)
+	// quoteRe is the block-quote markers at a line's start.
+	quoteRe = regexp.MustCompile(`^(?: {0,3}>[ ]?)+`)
+	// listItemRe is a list-item marker and the spaces after it, which together
+	// set the item's content column.
+	listItemRe = regexp.MustCompile(`^( {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ ]{1,4})\S`)
+	// headingStartRe is an ATX heading line; breakRe a thematic break.
+	headingStartRe = regexp.MustCompile(`^ {0,3}#{1,6}(?:[ \t]|$)`)
+	breakRe        = regexp.MustCompile(`^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$`)
 )
+
+// indentWidth is the width of s's leading spaces and tabs, a tab reaching the
+// next multiple of four columns.
+func indentWidth(s string) int {
+	col := 0
+	for _, r := range s {
+		switch r {
+		case ' ':
+			col++
+		case '\t':
+			col += 4 - col%4
+		default:
+			return col
+		}
+	}
+	return col
+}
 
 // countHeadings counts the Markdown headings whose text starts with name;
 // see headingLines.
@@ -298,16 +323,39 @@ func countLines(text, prefix string) int {
 // what a reader sees, so a pinned copy hidden there must not pass (PX74-1).
 func markerHidden(text, marker string) bool {
 	fence, inComment := "", false
-	// An indented code block starts after a blank line, at four spaces or a
-	// tab outside a container, and runs on through blank lines; an indented
-	// line after a paragraph line continues the paragraph (PX74-13).
-	prevBlank, prevCode := true, false
+	// An indented code block starts at an indent of four columns, tabs
+	// expanded, past any block-quote markers and past the content column of
+	// an open list item. It cannot interrupt a paragraph, so the line before
+	// it is blank, a heading, a thematic break, a closing fence or code; an
+	// indented line after a paragraph line continues the paragraph (PX74-13,
+	// PX74-14, CG74-6). Lines inside a fence or a comment are neither code
+	// nor list items, and a closing fence ends a paragraph.
+	prevBlank, prevCode, list := true, false, -1
 	for _, line := range strings.Split(text, "\n") {
 		content := containerRe.ReplaceAllString(line, "")
-		code := fence == "" && !inComment && content == line && (prevBlank || prevCode) &&
-			(strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t")) && strings.TrimSpace(line) != ""
-		prevBlank = strings.TrimSpace(line) == ""
-		prevCode = code || (prevCode && prevBlank)
+		rest := quoteRe.ReplaceAllString(line, "")
+		blank := strings.TrimSpace(rest) == ""
+		inBlock := fence != "" || inComment
+		code, ends := false, blank
+		if !inBlock && !blank {
+			ind := indentWidth(rest)
+			if list >= 0 && ind < list && prevBlank {
+				list = -1
+			}
+			base := 0
+			if list >= 0 {
+				base = list
+			}
+			code = (prevBlank || prevCode) && ind >= base+4
+			if !code {
+				if headingStartRe.MatchString(rest) || breakRe.MatchString(rest) {
+					ends = true
+				} else if m := listItemRe.FindStringSubmatch(rest); m != nil {
+					list = len(m[1])
+				}
+			}
+		}
+		prevBlank, prevCode = ends, code
 		// Hiding is decided at the marker's own column: a comment that closes
 		// earlier on the line does not hide it, and one that opens earlier on
 		// the line does (PX74-7).
@@ -323,6 +371,7 @@ func markerHidden(text, marker string) bool {
 		case fence != "":
 			if m := fenceRe.FindStringSubmatch(content); m != nil && m[1][0] == fence[0] && len(m[1]) >= len(fence) && strings.TrimSpace(content[strings.Index(content, m[1])+len(m[1]):]) == "" {
 				fence = ""
+				prevBlank, prevCode = true, false
 			}
 		case inComment:
 			_, inComment = uncomment(content, true)
