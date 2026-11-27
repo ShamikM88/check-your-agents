@@ -143,7 +143,7 @@ included; a URL in code, an HTML comment or raw HTML is not a link. Known gaps,
 where GitHub shows a link that the check does not count, so the duplicate stays a
 problem: an HTML `<a href>` tag, a bare URL in quotes, and a bare URL followed by
 `;` (the maintainer's decision of 2026-11-27). Only the first 16 KB of the
-CORRECTION are read. A link must point at this ledger's issue (`--issue`; the
+CORRECTION are read, up to the last blank line in them. A link must point at this ledger's issue (`--issue`; the
 audit also knows the repository). The repost is a later entry, not a CORRECTION,
 that passes its own checks and whose ID no other comment shares. Its ID is the
 shared ID's base with the lowest suffix not already on the ledger when it was

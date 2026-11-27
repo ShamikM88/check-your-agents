@@ -291,15 +291,26 @@ var markdown = goldmark.New(goldmark.WithExtensions(extension.Linkify))
 // shorter (PX71-25, the maintainer's decision of 2026-11-27).
 const maxCorrectionParse = 16 << 10
 
+// lastBlankLineRe finds a blank line: a line end, then only spaces or tabs,
+// then a line end.
+var lastBlankLineRe = regexp.MustCompile(`\n[ \t\r]*\n`)
+
 // renderedLinks returns the destination of every link goldmark renders in md:
 // a Markdown link, an autolink or a bare URL, with escapes and entities
 // resolved as in the rendered page. Text in code, HTML comments and raw HTML
 // is not a link (the maintainer's decisions of 2026-11-26 on CG71-5 and
 // PX71-16, and of 2026-11-27 on PX71-22 and CG71-6). Only the first
-// maxCorrectionParse bytes are read.
+// maxCorrectionParse bytes are read, cut back to the last blank line in them:
+// no inline construct crosses a blank line, so none is left unclosed and no
+// URL is cut short (PX71-27). With no blank line there, nothing is read.
 func renderedLinks(md string) []string {
 	if len(md) > maxCorrectionParse {
 		md = md[:maxCorrectionParse]
+		cut := 0
+		if m := lastBlankLineRe.FindAllStringIndex(md, -1); m != nil {
+			cut = m[len(m)-1][0]
+		}
+		md = md[:cut]
 	}
 	src := []byte(md)
 	var out []string
