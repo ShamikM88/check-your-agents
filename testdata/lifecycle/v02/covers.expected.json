@@ -1,0 +1,7 @@
+{"format": 2, "as_of": "2026-11-12T12:00:00Z", "stale_interval": "24h",
+ "claims": {"CL-20261112T090000Z": "closed"}, "stale_results": [], "decisions": {},
+ "assertion_levels": {"CL-20261112T100000Z": {"1": "evidenced", "2": "reported"}},
+ "checks": {
+  "CG-20261112T110000Z": {"verdicts": {"CL-20261112T100000Z#1": "supported", "CL-20261112T100000Z#2": "supported", "CL-20261112T093000Z#1": "supported", "CL-20261112T093000Z#2": "supported"}, "unchanged": []},
+  "CG-20261112T110100Z": {"verdicts": {"CL-20261112T100000Z#2": "contradicted"}, "unchanged": ["CL-20261112T100000Z"]}
+ }}

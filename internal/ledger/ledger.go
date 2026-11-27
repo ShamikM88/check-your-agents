@@ -85,6 +85,10 @@ func CheckComments(comments []Comment, opt Options) []string {
 type Report struct {
 	Problems   []string
 	Advisories []string
+	// Repaired holds each Entry ID whose sharing comments a CORRECTION names
+	// (0.2 only): the earliest comment keeps the ID, and the later ones are
+	// the duplicates D11 leaves standing (RV72-1).
+	Repaired map[string]bool
 }
 
 // CheckCommentsReport is CheckComments with its advisories. Under protocol
@@ -153,6 +157,7 @@ func correctedDuplicates(comments []Comment, problems []string, opt Options) Rep
 		}
 	}
 	repaired := map[int64]string{} // comment -> the advisory's suffix
+	repairedIDs := map[string]bool{}
 	for id, ids := range byEntryID {
 		if len(ids) < 2 {
 			continue
@@ -173,6 +178,7 @@ func correctedDuplicates(comments []Comment, problems []string, opt Options) Rep
 				}
 			}
 			if all {
+				repairedIDs[id] = true
 				for _, c := range ids {
 					repaired[c] = fmt.Sprintf("%s is shared by comments %s, and the CORRECTION in comment %d names them all", id, joinIDs(ids), k.id)
 				}
@@ -180,7 +186,7 @@ func correctedDuplicates(comments []Comment, problems []string, opt Options) Rep
 			}
 		}
 	}
-	var r Report
+	r := Report{Repaired: repairedIDs}
 	for _, p := range problems {
 		if duplicateRe.MatchString(p) {
 			var c int64

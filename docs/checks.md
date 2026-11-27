@@ -204,6 +204,20 @@ that differs from the expected one, a claim present on one side only, a
 stale result or decision present on one side only — is one finding, and
 findings are sorted.
 
+#### Protocol 0.2 (`--protocol 0.2`, #68)
+
+Read as 0.2, the lifecycle check computes the state with these rules as well.
+Read as 0.1 (the default), it computes it exactly as above.
+
+| Item | Under 0.2 |
+|------|-----------|
+| D3 | a DECISION whose value is `close` closes every claim it cites that comes before it: the claim's state is `closed` |
+| D1 | a claim is stale once the `Check in by` of its holder's latest entry on the task has passed, whatever the stale interval (a duration counts from that entry's Time when it has one, and otherwise from its Entry ID time); when that entry has no `Check in by`, or one the entries check refuses (E10: malformed, before the entry's time, or on a type other than CLAIM or STATUS), the stale interval applies as before |
+| D10 | a DECISION's finding IDs include the short form `prefixPR-n` (`CG36-12`), for findings in the ledger's own repository, as well as the full form. The check does not know the ledger's repository, so a DECISION that names one finding in both forms lists both (the maintainer's decision of 2026-11-26) |
+| D11 | `Supersedes`, `Cites` and the `assertion N of <entry ID>` references compare whole IDs and accept the suffix, so `…Z-2` never stands for `…Z` (under 0.1 the check keeps its substring test) |
+| D7 | a CHECK's bare `supported` or `contradicted` covers every assertion of every OUTCOME and STATUS it cites that holds assertions, each cited entry counted once; with a `Covers`, it covers only the assertions `Covers` names, and a per-assertion verdict on one it leaves out is a problem. A carry-forward with a `Covers` carries only those assertions, and an `assertion N of <entry ID>` in its verdict that `Covers` leaves out is a problem. A carry-forward reads every `assertion N of <token>` (or `assertions N and M of`, or `assertion N and assertion M of`), in any letter case. The token is read past Markdown wrapping (backticks, emphasis, quotes, brackets), and its entry ID ends where a character that cannot be part of one follows, so `` `…Z` ``, `…Z!` and `…Z's` name `…Z`. A token that does not look like an entry ID (two capital letters, a dash and a digit), such as `the OUTCOME`, names no assertion (the maintainer's decision of 2026-11-27). An assertion named by a token that looks like an entry ID but is not well formed (`…Z-1`, a short time), or by a number too large to read, is not carried and is a problem, beside any it names well; one whose reason names no assertion, even if it uses the word, carries all, as in 0.1. Each problem says which of the two it is, and is reported once per CHECK and once per reference (the same numbers and ID, whatever wrapping, punctuation or letter case surrounds them), whether or not the OUTCOME is overtaken. A cited entry that is in the file but later than `as_of` is not taken for one on another ledger. An item or a per-assertion verdict naming a cited entry on another ledger is not checked. A per-assertion verdict may name a STATUS's assertion. Assertion levels are still compared for OUTCOMEs only |
+| D5 | a rotation carry-over passes when it cites the claim, the task's last entry before the marker, or both; one that cites neither fails, naming both |
+
 ### Format 2 sections
 
 A format 2 file adds three optional sections, so that every protocol test case
@@ -289,7 +303,7 @@ The audit is offline. It refuses an incomplete snapshot: a missing
 invalid timestamp (including one with spaces around it, which is refused
 rather than trimmed), or an `html_url` that is not exactly that comment's
 GitHub link. Each comment is parsed on its own, with the existing comment
-boundary and E1–E9 checks; a comment that is not exactly one entry is a
+boundary and E1–E9 checks (and E10 and E11 under 0.2); a comment that is not exactly one entry is a
 `COMMENT-BOUNDARY` blocker, not a parse error. A fenced block in a comment is
 quoted text: an entry inside it, closed or left open, is not posted, so it owns
 nothing, counts toward no boundary or duplicate ID, and cannot satisfy a
@@ -338,13 +352,13 @@ declaration follows it. The `--protocol` flag overrides either, as
 from (`--protocol`, `opening post` or `default`). The two fields name their
 sources differently for the same place: the interval's are `issue body` and
 `protocol default`, which are kept so the existing report does not change. Under `0.2` the entries check
-applies its 0.2 rules (#67); the lifecycle check and the audit apply theirs
-with #68, and until then read a 0.2 ledger with the 0.1 rules.
+applies its 0.2 rules (#67), and the lifecycle check and the audit apply theirs
+(#68).
 
 `entries` and `lifecycle` read files with no opening post, so they take
 `--protocol` too, defaulting to `0.1`. Both validate the value and refuse an
 unknown one, an empty one or a repeat. Under `0.2`, `entries` applies the
-rules in "Protocol 0.2" under Check 1. The flag
+rules in "Protocol 0.2" under Check 1, and `lifecycle` those under Check 2. The flag
 goes after `lifecycle`'s subcommand and after the audit's snapshot path; in
 front of either, the usage line is printed.
 
@@ -423,9 +437,39 @@ cited claim closes and the mismatch is reported); allowed external
 Supersedes or handover references that cannot be checked in this snapshot
 (`EXTERNAL-SUPERSEDES`, `HANDOVER-EXTERNAL-CLAIM`); an entry left out of
 ownership (`LIFECYCLE-SKIPPED`); a `close` DECISION (which has no lifecycle
-effect in 0.1); and open claims on different Task IDs, whose declared scopes
+effect in 0.1; see 0.2 below); and open claims on different Task IDs, whose declared scopes
 must be compared by a person. Scope overlap is not guessed by string or path
 heuristics.
+
+
+**Protocol 0.2.** The report states the version it applied. Under 0.2
+(#68), as well as the rules above:
+
+- the entry rules run as 0.2 (#67): E10, E11 and the Entry ID suffix, and a
+  duplicated Entry ID that a CORRECTION names by link is the advisory
+  `DUPLICATE-ID-CORRECTED`, not an E2 blocker. The earliest comment with that
+  ID keeps its ownership effect, and only the later ones are left out
+  (`LIFECYCLE-SKIPPED`), since D11 leaves the first entry standing;
+- a DECISION `close` closes every earlier open CLAIM it cites (D3), and
+  0.1's `DECISION-CLOSE-NO-EFFECT` advisory goes; one that cites no open CLAIM
+  is the advisory `DECISION-CLOSE-NO-OPEN-CLAIM`;
+- a claim is stale once its holder's latest `Check in by` on the task, on a
+  CLAIM or STATUS, has passed (D1), both for its `OPEN-CLAIM` advisory, which then gives the
+  check-in time, and for a takeover, which is then allowed before the stale
+  interval has run;
+- a holder's CLAIM that names its own earlier claim in `Supersedes` is a
+  scope change, with no `SAME-HOLDER-REVISED-CLAIM` advisory; an earlier open
+  claim by another holder on the task is still a `SAME-TASK-CONFLICT` (D4);
+- an Entry ID whose time is later than its comment's is the advisory
+  `ENTRY-ID-AFTER-COMMENT` (D8), and one more than an hour earlier than its
+  comment is the advisory `ENTRY-ID-FAR-BEFORE-COMMENT`, since that suggests a
+  wrong clock or a typo (the maintainer's decision of 2026-11-26). An Entry ID
+  an hour or less earlier is normal: it is written, then posted.
+
+Read as 0.2, a snapshot of ledger #1 (2026-11-26) shows one claim closed by
+its DECISION `close`, 59 Entry IDs later than their comments and one more
+than an hour before its comment; read as 0.1,
+its report is the same as before these rules.
 
 The report sorts findings deterministically, lists the open and closed
 claims, and gives blocker and advisory counts. Each finding lists its source
