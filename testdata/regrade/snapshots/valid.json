@@ -1,0 +1,18 @@
+{
+  "comments": [
+    {
+      "issue": 41,
+      "id": 4101,
+      "body": "### CLAIM · example/repo#64 · Example Agent (Example Model)\n\n- **Entry ID:** AA-20261127T100000Z\n- **Task ID:** example/repo#64\n- **Type:** CLAIM\n- **Actor:** Example Agent, model Example Model (self-declared)\n- **Scope:** README.md (read-only licence identification)\n- **Base commit:** abcdef1",
+      "created_at": "2026-11-27T10:00:00Z",
+      "updated_at": "2026-11-27T10:00:00Z"
+    },
+    {
+      "issue": 41,
+      "id": 4102,
+      "body": "### OUTCOME · example/repo#64 · Example Agent (Example Model)\n\n- **Entry ID:** AA-20261127T100100Z\n- **Task ID:** example/repo#64\n- **Type:** OUTCOME\n- **Actor:** Example Agent, model Example Model (self-declared)\n- **Cites:** AA-20261127T100000Z\n- **Head commit:** abcdef1\n- **Result:** completed\n- **Summary:** Read the synthetic README and reported its licence.",
+      "created_at": "2026-11-27T10:01:00Z",
+      "updated_at": "2026-11-27T10:01:00Z"
+    }
+  ]
+}
