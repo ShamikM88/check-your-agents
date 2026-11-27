@@ -21,11 +21,18 @@ type rules struct {
 }
 
 var (
-	// carryRefRe finds every assertion a carry-forward names: `assertion N`
-	// or `assertions N and M`, in any letter case, then `of` and a token,
-	// which carried02 reads as an entry ID or reports as malformed (PX72-19).
-	carryRefRe = regexp.MustCompile(`(?i)\bassertions?\s+([0-9]+(?:\s*(?:,\s*and|,|and)\s*[0-9]+)*)\s+of\s+(\S+)`)
+	// carryRefRe finds every assertion a carry-forward names: `assertion N`,
+	// `assertions N and M` or `assertion N and assertion M`, in any letter
+	// case, then `of` and a token, which carryRefs02 reads (PX72-19, PX72-26).
+	carryRefRe = regexp.MustCompile(`(?i)\bassertions?\s+([0-9]+(?:\s*(?:,\s*and|,|and)\s*(?:assertions?\s+)?[0-9]+)*)\s+of\s+(\S+)`)
 	carryNumRe = regexp.MustCompile(`[0-9]+`)
+	// carryIDRe reads a well-formed entry ID at the start of a token, ending
+	// where no suffix or other ID character follows (PX72-24).
+	carryIDRe = regexp.MustCompile(`^(` + entry.EntryIDPattern02 + `)(?:$|[^-0-9A-Za-z])`)
+	// idShapeRe is what an attempt at an entry ID looks like: two capital
+	// letters, a dash and a digit. A token without it names no assertion (the
+	// maintainer's decision of 2026-11-27 on PX72-24, option C).
+	idShapeRe = regexp.MustCompile(`^[A-Z]{2}-[0-9]`)
 	// The ID must end where no suffix or other ID character follows, so
 	// `…Z-1` is not read as `…Z` (PX72-3).
 	assertionRef02Re = regexp.MustCompile(`assertion (\d+) of (` + entry.EntryIDPattern02 + `)(?:$|[^-0-9A-Za-z])`)
@@ -225,21 +232,47 @@ type carryRef struct {
 	text  string
 }
 
-// carryRefs02 reads the assertions a carry-forward's verdict names. A token
-// after `of` that is not a well-formed Entry ID, trailing punctuation aside,
-// is malformed: its numbers name nothing the check can read.
+// carryRefs02 reads the assertions a carry-forward's verdict names. The
+// token after `of` is read past Markdown wrapping (backticks, emphasis,
+// quotes, brackets), and its entry ID ends at the first character that is not
+// part of one, so `…Z!` and `…Z's` name `…Z` (PX72-24, CG72-4). A token that
+// does not look like an entry ID names no assertion. One that looks like an
+// ID but is not well formed (`…Z-1`, a short time), or a number that cannot
+// be read (PX72-25), is malformed: it names nothing the check can read. Each
+// malformed reference is listed once (PX72-26).
 func carryRefs02(verdict string) (refs []carryRef, malformed []string) {
+	seen := map[string]bool{}
+	bad := func(m string) {
+		if !seen[m] {
+			seen[m] = true
+			malformed = append(malformed, m)
+		}
+	}
 	for _, m := range carryRefRe.FindAllStringSubmatch(verdict, -1) {
-		token := strings.TrimRight(m[2], ".,;:)")
-		if !entry.WellFormedID(token, entry.Protocol02) {
-			malformed = append(malformed, m[0])
+		token := strings.TrimLeft(m[2], "`*_([\"'“‘")
+		if !idShapeRe.MatchString(token) {
 			continue
 		}
+		id := carryIDRe.FindStringSubmatch(token)
+		if id == nil {
+			bad(m[0])
+			continue
+		}
+		var ns []int
 		for _, d := range carryNumRe.FindAllString(m[1], -1) {
 			n, err := strconv.Atoi(d)
-			if err == nil {
-				refs = append(refs, carryRef{n, token, m[0]})
+			if err != nil {
+				ns = nil
+				break
 			}
+			ns = append(ns, n)
+		}
+		if ns == nil {
+			bad(m[0])
+			continue
+		}
+		for _, n := range ns {
+			refs = append(refs, carryRef{n, id[1], m[0]})
 		}
 	}
 	return refs, malformed
