@@ -1,0 +1,4 @@
+line 10: E2: entry ID "CL-20261110T090000Z-2" does not match ^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$
+line 19: E2: entry ID "CL-20261110T090000Z-3" does not match ^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$
+line 28: E2: entry ID "CL-20261110T090000Z-20" does not match ^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$
+line 37: E9: "CL-20261110T090000Z-2" in Cites is not a well-formed entry ID

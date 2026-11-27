@@ -17,7 +17,7 @@ From the repository root:
 
 ```bash
 go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + words + results + guide + release + links + scan
-go run ./cmd/cya-check entries <ledger.md>                   # E2-E9, entry shapes
+go run ./cmd/cya-check entries <ledger.md>                   # E2-E9 (E10, E11 under 0.2), entry shapes
 go run ./cmd/cya-check entries <ledger.md> --protocol 0.1     # the ledger's protocol version (default 0.1)
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
 go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outside cites as known IDs
@@ -94,6 +94,18 @@ Per rule:
 | E8 | with `--exported`, an entry that is an exported copy of a ledger requires Source URI and Time, non-empty |
 | E9 | every `Cites` value must be a list of well-formed entry IDs (comma- or semicolon-separated), and each cited entry ID exists in the same file; a `Cites` value with prose and no well-formed entry ID fails. An entry never cites itself. A `Cites` or `Supersedes` of separators and white space only (`,;`, a non-breaking space included) names no entry and fails. A `Supersedes` value must be a well-formed entry ID of an earlier entry in the same file: not the entry itself, and not one after it. `--allow-external-cites` lets a citation or a `Supersedes` name an entry that is not in the file; it does not waive the well-formed entry ID |
 
+#### Protocol 0.2 (`--protocol 0.2`, #67)
+
+Read as 0.2, the entries check applies these rules as well. Read as 0.1 (the
+default), it checks exactly as above: no 0.1 rule reads `Check in by` or
+`Covers`, and a suffixed Entry ID fails E2.
+
+| Rule | What it checks under 0.2 |
+|------|----------------|
+| E2 | an Entry ID may end in a suffix of `-2` or more (`CG-20261107T213648Z-2`, D11); `-1` and a leading zero (`-02`) are not suffixes. Every ID is compared whole, so `…Z-2` never stands for `…Z`. The same form applies to the IDs in `Cites` and `Supersedes` (E9) |
+| E10 | `Check in by` (D1) appears only on a CLAIM or STATUS. Its value is a UTC time, `2026-11-24T18:00:00Z`, not before the entry's own Entry ID time, or a whole positive number of minutes, hours or days (`90 minutes`, `1 hour`, `2 days`; the singular for 1 and the plural otherwise). Nothing may follow the value, and no upper limit applies beyond what a duration can hold (about 290 years): a person can close a claim that sets a far-off time with a DECISION `close` (D3). The lifecycle check and the audit count a duration from the entry's posting time when they know it, and otherwise from its Entry ID time (the maintainer's decision of 2026-11-26) |
+| E11 | `Covers` (D7) appears only on a CHECK. Its value is one or more items, `assertion 2` or `assertions 1 and 3` (the plural when an item names more than one), each optionally followed by `of <entry ID>`, separated by `, `, ` and ` or `, and `. A named entry must be one the CHECK cites. When the CHECK cites more than one entry in the file that holds assertions (an OUTCOME or STATUS with at least one), every item names its entry. No assertion may be named twice, also once an unqualified number is read against its entry. Each named assertion must exist on its entry; when every cited entry is in the file and none holds assertions, a number names nothing and fails. An entry on another ledger cannot be read, so its numbers are not checked |
+
 ### A ledger as GitHub stores it (`entries --comments`)
 
 `entries --comments <comments.json> --issue N` reads the comments of issue N
@@ -118,6 +130,27 @@ unit:
   fenced blocks with the comment, so a fence a comment leaves open is closed
   at its end and cannot hide the next comment's entry, and a near-miss
   heading inside such a fence is still reported.
+
+Under 0.2 (`--protocol 0.2`), comments that share an Entry ID are an
+advisory, printed and not failing the check, once a CORRECTION names every one
+of them by link (the comment's full URL, `https://github.com/<owner>/<repo>/issues/<N>#issuecomment-<id>`; a bare `#issuecomment-<id>` in prose or code is not a link): D11's repair reposts the later entry
+with a suffix and leaves both comments as they are. The CORRECTION counts only
+when it was posted after every comment it names, its own comment passes, and the
+repost exists. A link counts only where the goldmark library renders one
+(CommonMark, with bare URLs as links by its Linkify extension), with escapes and
+entities in it resolved and the scheme and host in any letter case, `http`
+included; a URL in code, an HTML comment or raw HTML is not a link. Known gaps,
+where GitHub shows a link that the check does not count, so the duplicate stays a
+problem: an HTML `<a href>` tag, a bare URL in quotes, and a bare URL followed by
+`;` (the maintainer's decision of 2026-11-27). Only the first 16 KB of the
+CORRECTION are read, up to the last blank line in them. A link must point at this ledger's issue (`--issue`; the
+audit also knows the repository). The repost is a later entry, not a CORRECTION,
+that passes its own checks and whose ID no other comment shares. Its ID is the
+shared ID's base with the lowest suffix not already on the ledger when it was
+posted (for `X`, `X-2`; for `X-2`, `X-3`). A
+CORRECTION that names only some of them repairs nothing, and the duplicate
+stays a problem. The repair needs the comments' links, so it applies here and
+in the audit; `entries --exported` on a file reports the pair under E2.
 
 A ledger with no comment in the snapshot is a problem, because nothing was
 checked. `--allow-external-cites` lets a ledger cite a rotated one.
@@ -304,13 +337,14 @@ declaration follows it. The `--protocol` flag overrides either, as
 `--stale-interval` does, and the report states the version and where it came
 from (`--protocol`, `opening post` or `default`). The two fields name their
 sources differently for the same place: the interval's are `issue body` and
-`protocol default`, which are kept so the existing report does not change. Nothing yet branches on `0.2`:
-the 0.2 rules arrive with #67 (entries) and #68 (lifecycle and the audit), so
-a 0.2 ledger is checked by the 0.1 rules until then.
+`protocol default`, which are kept so the existing report does not change. Under `0.2` the entries check
+applies its 0.2 rules (#67); the lifecycle check and the audit apply theirs
+with #68, and until then read a 0.2 ledger with the 0.1 rules.
 
 `entries` and `lifecycle` read files with no opening post, so they take
 `--protocol` too, defaulting to `0.1`. Both validate the value and refuse an
-unknown one, an empty one or a repeat; neither changes a check yet. The flag
+unknown one, an empty one or a repeat. Under `0.2`, `entries` applies the
+rules in "Protocol 0.2" under Check 1. The flag
 goes after `lifecycle`'s subcommand and after the audit's snapshot path; in
 front of either, the usage line is printed.
 

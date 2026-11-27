@@ -16,6 +16,9 @@
 //	E2 entry-ID form       E6 fields required per type E9 citations resolve
 //	E3 task-ID form        E7 assertions
 //	E4 heading vs fields
+//
+// Under protocol 0.2, E10 and E11 apply too, and E2 and E9 accept an Entry ID
+// suffix (v02.go, #67).
 package entry
 
 import (
@@ -35,7 +38,8 @@ type Options struct {
 	// AllowExternalCites lets Cites name entry IDs that are not in the file.
 	AllowExternalCites bool
 	// Protocol is the ledger protocol version to check against. The empty
-	// value means protocol 0.1: read it with Protocol.Effective, and no check branches on 0.2 yet (#66).
+	// value means protocol 0.1: read it with Protocol.Effective. Under 0.2,
+	// E10 and E11 apply and E2 and E9 accept an Entry ID suffix (#67).
 	Protocol Protocol
 }
 
@@ -102,6 +106,9 @@ var knownLabels = map[string]bool{
 	"Original": true, "Corrected": true, "Why": true, "Evidence": true,
 	"Decision": true, "Person": true, "Posted by": true, "Reason": true,
 	"Source URI": true, "Time": true,
+	// 0.2 fields (#67). Under 0.1 no rule reads them, so a 0.1 ledger is
+	// checked as before.
+	"Check in by": true, "Covers": true,
 }
 
 // fenceOpen reports whether line opens a fenced code block, and with which
@@ -793,6 +800,7 @@ func Check(md string, opt Options) []string {
 	}
 
 	problems = append(problems, NearMisses(md)...)
+	v02 := opt.Protocol.Effective() == Protocol02
 
 	for _, e := range entries {
 		at := func(format string, args ...any) {
@@ -807,8 +815,12 @@ func Check(md string, opt Options) []string {
 		}
 
 		// E2: entry-ID form, a time that exists, and one entry per ID.
-		if v, ok := e.Fields["Entry ID"]; ok && !entryIDFullRe.MatchString(v) {
-			at("E2: entry ID %q does not match ^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$", v)
+		if v, ok := e.Fields["Entry ID"]; ok && !WellFormedID(v, opt.Protocol) {
+			if v02 {
+				at("E2: entry ID %q does not match ^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$, optionally followed by a suffix of -2 or more", v)
+			} else {
+				at("E2: entry ID %q does not match ^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$", v)
+			}
 		} else if ok {
 			if _, err := time.Parse("20060102T150405", v[3:18]); err != nil {
 				at("E2: entry ID %q is not a real date and time", v)
@@ -943,7 +955,7 @@ func Check(md string, opt Options) []string {
 		}
 		for _, tok := range splitIDs(e.Fields["Supersedes"]) {
 			switch {
-			case !entryIDFullRe.MatchString(tok):
+			case !WellFormedID(tok, opt.Protocol):
 				at("E9: %q in Supersedes is not a well-formed entry ID", tok)
 			case tok == self:
 				at("E9: Supersedes names %s, the entry itself", self)
@@ -952,6 +964,11 @@ func Check(md string, opt Options) []string {
 			case !ids[tok] && !opt.AllowExternalCites:
 				at("E9: Supersedes names %s, which is not in this file", tok)
 			}
+		}
+
+		// E10 and E11: the 0.2 fields.
+		if v02 {
+			checkV02(e, byID, at)
 		}
 
 		// E8: exported copies carry Source URI and Time, non-empty.
@@ -974,7 +991,7 @@ func Check(md string, opt Options) []string {
 				if tok == "" {
 					continue
 				}
-				if !entryIDFullRe.MatchString(tok) {
+				if !WellFormedID(tok, opt.Protocol) {
 					at("E9: %q in Cites is not a well-formed entry ID", tok)
 					continue
 				}
