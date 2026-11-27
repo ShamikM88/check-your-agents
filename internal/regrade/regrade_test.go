@@ -305,3 +305,27 @@ func TestR4RunGradesEntriesLifecycleRepostateAndCanary(t *testing.T) {
 		t.Fatalf("want three R4 run results, got %d", len(report.Runs))
 	}
 }
+
+
+func TestRunCanOverrideTheChecksRecordedForItsResultRow(t *testing.T) {
+	root := t.TempDir()
+	opts, manifest := testManifest(t, root, 3)
+	set := manifest.Sets["R2"]
+	run := set.Tests[0].Runs[0]
+	run.Checks = []string{"entries", "lifecycle"}
+	run.Keys = map[string]string{"lifecycle": "lifecycle.expected.json"}
+	set.Tests[0].Runs[0] = run
+	manifest.Sets["R2"] = set
+	writeJSON(t, opts.ManifestPath, manifest)
+
+	if err := validateSet(set, root); err != nil {
+		t.Fatalf("per-run checks and answer key from the recorded row should validate: %v", err)
+	}
+	got := effectiveChecks(set.Tests[0], run)
+	if strings.Join(got, ",") != "entries,lifecycle" {
+		t.Fatalf("want the run's own check list, got %v", got)
+	}
+	if effectiveKeys(set.Tests[0], run)["lifecycle"] != "lifecycle.expected.json" {
+		t.Fatal("the run's lifecycle answer key was not selected")
+	}
+}
