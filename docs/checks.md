@@ -135,14 +135,19 @@ Under 0.2 (`--protocol 0.2`), comments that share an Entry ID are an
 advisory, printed and not failing the check, once a CORRECTION names every one
 of them by link (the comment's full URL, `https://github.com/<owner>/<repo>/issues/<N>#issuecomment-<id>`; a bare `#issuecomment-<id>` in prose or code is not a link): D11's repair reposts the later entry
 with a suffix and leaves both comments as they are. The CORRECTION counts only
-when it was posted after every comment it names, its own comment passes, and an
-entry with the shared ID plus a suffix exists (the repost). A link counts only
-where a reader sees one: the check renders the CORRECTION as GitHub does
-(CommonMark with bare URLs as links, by the goldmark library), so a URL in
-code, an HTML comment or raw HTML is not a link. It must point at this ledger's
-issue (`--issue`; the audit also knows the repository). The repost is a later
-entry with the shared ID's base and another suffix (for `X-2`, `X-3`), not a
-CORRECTION, that passes its own checks. A
+when it was posted after every comment it names, its own comment passes, and the
+repost exists. A link counts only where the goldmark library renders one
+(CommonMark, with bare URLs as links by its Linkify extension), with escapes and
+entities in it resolved and the scheme and host in any letter case, `http`
+included; a URL in code, an HTML comment or raw HTML is not a link. Known gaps,
+where GitHub shows a link that the check does not count, so the duplicate stays a
+problem: an HTML `<a href>` tag, a bare URL in quotes, and a bare URL followed by
+`;` (the maintainer's decision of 2026-11-27). Only the first 16 KB of the
+CORRECTION are read. A link must point at this ledger's issue (`--issue`; the
+audit also knows the repository). The repost is a later entry, not a CORRECTION,
+that passes its own checks and whose ID no other comment shares. Its ID is the
+shared ID's base with the lowest suffix not already on the ledger when it was
+posted (for `X`, `X-2`; for `X-2`, `X-3`). A
 CORRECTION that names only some of them repairs nothing, and the duplicate
 stays a problem. The repair needs the comments' links, so it applies here and
 in the audit; `entries --exported` on a file reports the pair under E2.
@@ -210,7 +215,7 @@ Read as 0.1 (the default), it computes it exactly as above.
 | D1 | a claim is stale once the `Check in by` of its holder's latest entry on the task has passed, whatever the stale interval (a duration counts from that entry's Time when it has one, and otherwise from its Entry ID time); when that entry has no `Check in by`, or one the entries check refuses (E10: malformed, before the entry's time, or on a type other than CLAIM or STATUS), the stale interval applies as before |
 | D10 | a DECISION's finding IDs include the short form `prefixPR-n` (`CG36-12`), for findings in the ledger's own repository, as well as the full form. The check does not know the ledger's repository, so a DECISION that names one finding in both forms lists both (the maintainer's decision of 2026-11-26) |
 | D11 | `Supersedes`, `Cites` and the `assertion N of <entry ID>` references compare whole IDs and accept the suffix, so `…Z-2` never stands for `…Z` (under 0.1 the check keeps its substring test) |
-| D7 | a CHECK's bare `supported` or `contradicted` covers every assertion of every OUTCOME and STATUS it cites that holds assertions, each cited entry counted once; with a `Covers`, it covers only the assertions `Covers` names, and a per-assertion verdict on one it leaves out is a problem. A carry-forward with a `Covers` carries only those assertions, and an `assertion N of <entry ID>` in its verdict that `Covers` leaves out is a problem. A carry-forward reads every `assertion N of <token>` (or `assertions N and M of`), in any letter case. An assertion named by a token that is not a well-formed entry ID (`…Z-1`) is not carried and is a problem, beside any it names well; one whose reason names no assertion, even if it uses the word, carries all, as in 0.1. These problems are reported once per CHECK, whether or not the OUTCOME is overtaken. A cited entry that is in the file but later than `as_of` is not taken for one on another ledger. An item or a per-assertion verdict naming a cited entry on another ledger is not checked. A per-assertion verdict may name a STATUS's assertion. Assertion levels are still compared for OUTCOMEs only |
+| D7 | a CHECK's bare `supported` or `contradicted` covers every assertion of every OUTCOME and STATUS it cites that holds assertions, each cited entry counted once; with a `Covers`, it covers only the assertions `Covers` names, and a per-assertion verdict on one it leaves out is a problem. A carry-forward with a `Covers` carries only those assertions, and an `assertion N of <entry ID>` in its verdict that `Covers` leaves out is a problem. A carry-forward reads every `assertion N of <token>` (or `assertions N and M of`, or `assertion N and assertion M of`), in any letter case. The token is read past Markdown wrapping (backticks, emphasis, quotes, brackets), and its entry ID ends where a character that cannot be part of one follows, so `` `…Z` ``, `…Z!` and `…Z's` name `…Z`. A token that does not look like an entry ID (two capital letters, a dash and a digit), such as `the OUTCOME`, names no assertion (the maintainer's decision of 2026-11-27). An assertion named by a token that looks like an entry ID but is not well formed (`…Z-1`, a short time), or by a number too large to read, is not carried and is a problem, beside any it names well; one whose reason names no assertion, even if it uses the word, carries all, as in 0.1. These problems are reported once per CHECK and once per reference, whether or not the OUTCOME is overtaken. A cited entry that is in the file but later than `as_of` is not taken for one on another ledger. An item or a per-assertion verdict naming a cited entry on another ledger is not checked. A per-assertion verdict may name a STATUS's assertion. Assertion levels are still compared for OUTCOMEs only |
 | D5 | a rotation carry-over passes when it cites the claim, the task's last entry before the marker, or both; one that cites neither fails, naming both |
 
 ### Format 2 sections
