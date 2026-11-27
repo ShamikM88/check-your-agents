@@ -22,7 +22,7 @@ import (
 
 var (
 	liveRepositoryRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
-	entryRuleRE      = regexp.MustCompile(`\b(E[1-9]):`)
+	entryRuleRE      = regexp.MustCompile(`\b(E[1-9][0-9]*):`)
 	commentIDRE      = regexp.MustCompile(`^comment ([0-9]+)`)
 	// protocolFieldLineRE reads the Protocol version field's leading version
 	// token and ignores a note after it, as staleFieldRE does for the
@@ -34,9 +34,6 @@ var (
 	// staleFieldRE reads the leading "<number> <unit>" of that field and
 	// ignores the explanatory text after it (CL60-3, PX60-1).
 	staleFieldRE = regexp.MustCompile(`^ {0,3}[-*] \*\*Stale interval:\*\* *([0-9]+(?:\.[0-9]+)?) *((?i:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s|days?|d))\b`)
-	// wellFormedIDRe is the Entry ID form E9 accepts. A token of any other
-	// shape, a backticked ID say, is never used for ownership (PX60-28).
-	wellFormedIDRe = regexp.MustCompile(`^[A-Z]{2}-[0-9]{8}T[0-9]{6}Z$`)
 	// listItemRE matches a list item's marker and the space after it; its
 	// length is the item's content column.
 	listItemRE = regexp.MustCompile(`^ *(?:[-*+]|[0-9]{1,9}[.)]) +`)
@@ -395,11 +392,67 @@ type auditClaim struct {
 	event        *auditEvent
 	state        string
 	lastActivity time.Time
+	// deadline is the check-in time the holder's latest entry on the task
+	// sets under 0.2 (D1); hasDeadline is false when that entry sets none,
+	// and the ledger's interval applies.
+	deadline    time.Time
+	hasDeadline bool
 }
 
-// auditor holds one audit's findings.
+// staleAt reports whether the claim is stale at t: past its holder's
+// check-in time when one is set (0.2, D1), otherwise more than the interval
+// after the holder's last entry on the task.
+func (cl *auditClaim) staleAt(t time.Time, interval time.Duration) bool {
+	if cl.hasDeadline {
+		return t.After(cl.deadline)
+	}
+	return t.Sub(cl.lastActivity) > interval
+}
+
+// farBeforeComment is how far an Entry ID's time may be before its
+// comment's before the 0.2 audit reports it (D8).
+const farBeforeComment = time.Hour
+
+// auditor holds one audit's findings and the protocol it applies.
 type auditor struct {
 	report *AuditReport
+	v02    bool
+}
+
+// splitCites returns the well-formed Entry IDs of a Cites or Supersedes
+// value: the 0.1 form, and under 0.2 the suffixed form too (D11).
+func (a *auditor) splitCites(value string) []string {
+	p := entry.Protocol01
+	if a.v02 {
+		p = entry.Protocol02
+	}
+	var out []string
+	for _, t := range strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ';' }) {
+		// E9 reports a malformed token; it has no ownership effect and is
+		// never taken for an external ID (PX60-28).
+		if t = strings.TrimSpace(t); entry.WellFormedID(t, p) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// setDeadline records, under 0.2, the check-in time ev sets for cl, or
+// clears it when ev sets none (D1). A malformed value is reported by E10
+// and sets none.
+func (a *auditor) setDeadline(cl *auditClaim, ev *auditEvent) {
+	if !a.v02 {
+		return
+	}
+	cl.hasDeadline = false
+	// E10 allows the field only on a CLAIM or STATUS (RV72-3).
+	if v, ok := ev.entry.Fields["Check in by"]; ok && (ev.entry.Type == "CLAIM" || ev.entry.Type == "STATUS") {
+		// A duration counts from the comment's time (the maintainer's
+		// decision of 2026-11-26 on PX72-8).
+		if d, err := entry.CheckInByDeadlineFrom(v, ev.id(), ev.at); err == nil {
+			cl.deadline, cl.hasDeadline = d, true
+		}
+	}
 }
 
 func (a *auditor) add(rule, severity, task string, ids []string, reason string) {
@@ -420,7 +473,8 @@ func sameHolder(a, b string) bool { return entry.SameActorHolder(a, b) }
 
 func sameProduct(a, b string) bool { return entry.SameActorProduct(a, b) }
 
-// AuditSnapshot audits a complete issue snapshot against protocol 0.1.
+// AuditSnapshot audits a complete issue snapshot against the ledger's
+// protocol version: 0.1, or 0.2 with the rules of #67 and #68.
 // Each comment is parsed on its own. The --as-of cut applies to every rule:
 // comments created after it are not read at all (PX60-11).
 func AuditSnapshot(snap *LiveSnapshot, opt AuditOptions) (*AuditReport, error) {
@@ -454,7 +508,7 @@ func AuditSnapshot(snap *LiveSnapshot, opt AuditOptions) (*AuditReport, error) {
 		Protocol: string(protocol), ProtocolSource: protocolSource,
 		OpenClaims: []string{}, ClosedClaims: []string{}, Findings: []AuditFinding{},
 	}
-	a := &auditor{report: report}
+	a := &auditor{report: report, v02: protocol.Effective() == entry.Protocol02}
 
 	comments := append([]LiveComment(nil), snap.Comments...)
 	sortLiveComments(comments)
@@ -491,11 +545,15 @@ func AuditSnapshot(snap *LiveSnapshot, opt AuditOptions) (*AuditReport, error) {
 		openByTask[task] = append(openByTask[task], cl)
 		age := asOfTime.Sub(cl.lastActivity)
 		freshness := "fresh"
-		if age > interval {
+		if cl.staleAt(asOfTime, interval) {
 			freshness = "stale"
 		}
+		checkIn := ""
+		if cl.hasDeadline {
+			checkIn = fmt.Sprintf(" (its check-in time is %s)", cl.deadline.Format(time.RFC3339))
+		}
 		a.add("OPEN-CLAIM", "advisory", task, []string{id},
-			fmt.Sprintf("claim remains %s, %s after its holder's last entry on this task; staleness does not close a claim", freshness, age.Round(time.Second)))
+			fmt.Sprintf("claim remains %s, %s after its holder's last entry on this task%s; staleness does not close a claim", freshness, age.Round(time.Second), checkIn))
 	}
 	sort.Strings(report.OpenClaims)
 	sort.Strings(report.ClosedClaims)
@@ -555,7 +613,21 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 		}
 		return task, ids
 	}
-	for _, problem := range ledger.CheckComments(raw, ledger.Options{AllowExternalCites: opt.AllowExternalCites}) {
+	p := entry.Protocol01
+	if a.v02 {
+		p = entry.Protocol02
+	}
+	checked := ledger.CheckCommentsReport(raw, ledger.Options{AllowExternalCites: opt.AllowExternalCites, Protocol: p, Repository: a.report.Repository, Issue: a.report.Issue})
+	for _, adv := range checked.Advisories {
+		var ids []string
+		task := ""
+		if m := commentIDRE.FindStringSubmatch(adv); m != nil {
+			cid, _ := strconv.ParseInt(m[1], 10, 64)
+			task, ids = commentEntries(cid)
+		}
+		a.add("DUPLICATE-ID-CORRECTED", "advisory", task, ids, adv)
+	}
+	for _, problem := range checked.Problems {
 		rule := "COMMENT-BOUNDARY"
 		if m := entryRuleRE.FindStringSubmatch(problem); m != nil {
 			rule = m[1]
@@ -589,9 +661,13 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 
 	// Duplicate Entry IDs make every reference to them ambiguous.
 	uses := map[string]int{}
+	firstComment := map[string]int64{}
 	for _, c := range selected {
 		for _, e := range parsed[c.ID] {
 			if id := strings.TrimSpace(e.Fields["Entry ID"]); id != "" {
+				if uses[id] == 0 {
+					firstComment[id] = c.ID
+				}
 				uses[id]++
 			}
 		}
@@ -604,6 +680,18 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 		for _, e := range parsed[c.ID] {
 			ev := &auditEvent{entry: e, comment: c, at: at}
 			id := ev.id()
+			if a.v02 {
+				if t, ok := entry.IDTime(id); ok && t.After(at) {
+					a.add("ENTRY-ID-AFTER-COMMENT", "advisory", e.TaskID, []string{id},
+						fmt.Sprintf("the Entry ID's time, %s, is later than its comment's, %s; protocol 0.2 says it should not be (D8)", t.Format(time.RFC3339), at.UTC().Format(time.RFC3339)))
+				} else if ok && at.Sub(t) > farBeforeComment {
+					// An ID written first and posted minutes later is normal;
+					// more than an hour suggests a wrong clock or a typo
+					// (the maintainer's decision of 2026-11-26 on #72).
+					a.add("ENTRY-ID-FAR-BEFORE-COMMENT", "advisory", e.TaskID, []string{id},
+						fmt.Sprintf("the Entry ID's time, %s, is %s before its comment's, %s: more than an hour, so its clock may be wrong (D8)", t.Format(time.RFC3339), at.Sub(t).Truncate(time.Second), at.UTC().Format(time.RFC3339)))
+				}
+			}
 			if id != "" && all[id] == nil {
 				all[id] = ev
 			}
@@ -621,7 +709,10 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 			if len(identityBad[c.ID]) > 0 {
 				why = append(why, "it fails "+strings.Join(identityBad[c.ID], ", "))
 			}
-			if id != "" && uses[id] > 1 && !contains(identityBad[c.ID], "E2") {
+			// Under 0.2 a duplicate a CORRECTION repairs leaves the earliest
+			// comment its ID (D11): only the later ones are skipped (RV72-1).
+			keepsID := checked.Repaired[id] && firstComment[id] == c.ID
+			if id != "" && uses[id] > 1 && !keepsID && !contains(identityBad[c.ID], "E2") {
 				why = append(why, "its Entry ID is used by more than one entry")
 			}
 			if id == "" || strings.TrimSpace(e.TaskID) == "" {
@@ -668,6 +759,7 @@ func (a *auditor) reduce(events []*auditEvent, all map[string]*auditEvent, inter
 		for _, cl := range claims {
 			if cl.state == "open" && cl.event.entry.TaskID == task && sameHolder(cl.event.actor(), actor) {
 				cl.lastActivity = ev.at
+				a.setDeadline(cl, ev)
 			}
 		}
 		switch e.Type {
@@ -675,6 +767,7 @@ func (a *auditor) reduce(events []*auditEvent, all map[string]*auditEvent, inter
 			a.claim(ev, all, claimsByID, interval, opt)
 			if claimsByID[id] == nil {
 				cl := &auditClaim{event: ev, state: "open", lastActivity: ev.at}
+				a.setDeadline(cl, ev)
 				claims = append(claims, cl)
 				claimsByID[id] = cl
 			}
@@ -682,9 +775,25 @@ func (a *auditor) reduce(events []*auditEvent, all map[string]*auditEvent, inter
 			a.closure(ev, all, claimsByID, claims)
 		case "DECISION":
 			decision := strings.TrimSpace(strings.SplitN(strings.TrimSpace(e.Fields["Decision"]), ",", 2)[0])
-			if strings.EqualFold(decision, "close") {
+			if !strings.EqualFold(decision, "close") {
+				break
+			}
+			if !a.v02 {
 				a.add("DECISION-CLOSE-NO-EFFECT", "advisory", task, []string{id},
 					"DECISION close has no lifecycle effect in protocol 0.1; issue #20 item 3 remains open")
+				break
+			}
+			// Under 0.2 a DECISION close closes the claims it cites (D3).
+			closedAny := false
+			for _, citedID := range a.splitCites(e.Fields["Cites"]) {
+				if cl := claimsByID[citedID]; cl != nil && cl.state == "open" && eventBefore(cl.event, ev) {
+					cl.state = "closed"
+					closedAny = true
+				}
+			}
+			if !closedAny {
+				a.add("DECISION-CLOSE-NO-OPEN-CLAIM", "advisory", task, []string{id},
+					"DECISION close cites no open CLAIM, so it closes nothing")
 			}
 		}
 	}
@@ -705,7 +814,7 @@ func (a *auditor) claim(ev *auditEvent, all map[string]*auditEvent, claimsByID m
 		a.add(rule, "blocker", task, []string{id, target}, reason)
 		valid = false
 	}
-	for _, targetID := range splitCites(ev.entry.Fields["Supersedes"]) {
+	for _, targetID := range a.splitCites(ev.entry.Fields["Supersedes"]) {
 		target := all[targetID]
 		if target == nil {
 			if opt.AllowExternalCites {
@@ -731,8 +840,13 @@ func (a *auditor) claim(ev *auditEvent, all map[string]*auditEvent, claimsByID m
 			block("TAKEOVER-TARGET-CLOSED", targetID, "Supersedes target is not an open CLAIM when this CLAIM was posted")
 		case sameHolder(claim.event.actor(), actor):
 			changes = append(changes, change{claim: claim, revision: true})
-		case ev.at.Sub(claim.lastActivity) > interval:
+		case claim.staleAt(ev.at, interval):
 			changes = append(changes, change{claim: claim})
+		case claim.hasDeadline:
+			a.addActors("TAKEOVER-FRESH", "blocker", task, []string{id, targetID}, actor, claim.event.actor(),
+				fmt.Sprintf("a different holder's takeover was posted %s after the holder's last entry, before the holder's check-in time, %s",
+					ev.at.Sub(claim.lastActivity).Round(time.Second), claim.deadline.Format(time.RFC3339)))
+			valid = false
 		default:
 			a.addActors("TAKEOVER-FRESH", "blocker", task, []string{id, targetID}, actor, claim.event.actor(),
 				fmt.Sprintf("a different holder's takeover was posted %s after the holder's last entry, within the %s stale interval",
@@ -745,7 +859,10 @@ func (a *auditor) claim(ev *auditEvent, all map[string]*auditEvent, claimsByID m
 	}
 	for _, c := range changes {
 		c.claim.state = "superseded"
-		if c.revision {
+		// Under 0.2 a holder's CLAIM that names its own earlier claim in
+		// Supersedes is a scope change (D4); an open earlier claim by
+		// another holder is still a same-task conflict.
+		if c.revision && !a.v02 {
 			a.add("SAME-HOLDER-REVISED-CLAIM", "advisory", task, []string{id, c.claim.event.id()},
 				"same-holder revised CLAIM is advisory until issue #20 item 4 is decided")
 		}
@@ -773,7 +890,7 @@ func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID
 	id, task, actor := ev.id(), e.TaskID, ev.actor()
 	var eligible, wrong []*auditClaim
 	citesSkipped := false
-	for _, citedID := range splitCites(e.Fields["Cites"]) {
+	for _, citedID := range a.splitCites(e.Fields["Cites"]) {
 		if isSkipped(all[citedID]) {
 			citesSkipped = true
 			continue
@@ -841,7 +958,7 @@ func (a *auditor) closure(ev *auditEvent, all map[string]*auditEvent, claimsByID
 		cited := map[string]bool{}
 		if ev.outgoing {
 			holder = ev.outgoingActor
-			for _, citedID := range splitCites(e.Fields["Cites"]) {
+			for _, citedID := range a.splitCites(e.Fields["Cites"]) {
 				cited[citedID] = true
 			}
 		}
@@ -896,7 +1013,7 @@ func (a *auditor) handovers(events []*auditEvent, all map[string]*auditEvent, op
 			continue
 		}
 		namesSkipped := false
-		for _, citedID := range splitCites(e.Fields["Cites"]) {
+		for _, citedID := range a.splitCites(e.Fields["Cites"]) {
 			if next := all[citedID]; isSkipped(next) && next.entry.Type == "CLAIM" {
 				namesSkipped = true
 			}
@@ -914,7 +1031,7 @@ func (a *auditor) handovers(events []*auditEvent, all map[string]*auditEvent, op
 		}
 		found := false
 		var external []string
-		for _, citedID := range splitCites(e.Fields["Cites"]) {
+		for _, citedID := range a.splitCites(e.Fields["Cites"]) {
 			next := all[citedID]
 			if next == nil {
 				if opt.AllowExternalCites {
@@ -1233,18 +1350,6 @@ func durationLabel(d time.Duration) string {
 		s = strings.TrimSuffix(s, "0m")
 	}
 	return s
-}
-
-func splitCites(value string) []string {
-	var out []string
-	for _, t := range strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ';' }) {
-		// E9 reports a malformed token; it has no ownership effect and is
-		// never taken for an external ID (PX60-28).
-		if t = strings.TrimSpace(t); wellFormedIDRe.MatchString(t) {
-			out = append(out, t)
-		}
-	}
-	return out
 }
 
 func uniqueInOrder(values []string) []string {

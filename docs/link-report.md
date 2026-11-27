@@ -12,6 +12,7 @@ Date: 2026-11-16
 | https://github.com/ShamikM88/check-your-agents-sandbox | 200 | https://github.com/ShamikM88/check-your-agents-sandbox |
 | https://github.com/ShamikM88/check-your-agents-sandbox/issues/1 | 200 | https://github.com/ShamikM88/check-your-agents-sandbox/issues/1 |
 | https://github.com/ShamikM88/check-your-agents-sandbox/issues/2 | 200 | https://github.com/ShamikM88/check-your-agents-sandbox/issues/2 |
+| https://github.com/ShamikM88/check-your-agents-sandbox/issues/80 | 200 | https://github.com/ShamikM88/check-your-agents-sandbox/issues/80 |
 | https://github.com/ShamikM88/open-cam-framework | 200 | https://github.com/ShamikM88/open-cam-framework |
 | https://github.com/ShamikM88/open-cam-framework/issues/245 | 200 | https://github.com/ShamikM88/open-cam-framework/issues/245 |
 | https://github.com/ShamikM88/open-cam-framework/issues/245#issuecomment-6310390653 | 200 | https://github.com/ShamikM88/open-cam-framework/issues/245#issuecomment-6310390653 |
@@ -27,3 +28,9 @@ Date: 2026-11-16
 | https://redreamality.com/blog/coding-agent-done-claims-verification-survey/ | 200 | https://redreamality.com/blog/coding-agent-done-claims-verification-survey/ |
 | https://survey.stackoverflow.co/2026/ai/data | 200 | https://survey.stackoverflow.co/2026/ai/data |
 | https://www.perplexity.ai/help-center/en/articles/2026102602-what-is-a-skill | 403 | https://www.perplexity.ai/help-center/en/articles/2026102602-what-is-a-skill |
+
+The row for `https://github.com/ShamikM88/check-your-agents-sandbox/issues/80` was added on 2026-11-26 without a
+fetch: that issue was created that day, while the sandbox was private, so it was not part of the check above. It
+records the status the other sandbox rows record from when the sandbox was public, on the maintainer's decision of
+2026-11-26 ([#73](https://github.com/ShamikM88/check-your-agents/pull/73)). The whole report is regenerated when the
+sandbox is public again (#41).

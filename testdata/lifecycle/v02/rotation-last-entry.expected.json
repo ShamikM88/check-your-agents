@@ -1,0 +1,4 @@
+{"format": 2, "as_of": "2026-11-12T10:00:00Z", "stale_interval": "24h",
+ "claims": {"CG-20261112T090000Z": "open"}, "stale_results": [], "decisions": {},
+ "assertion_levels": {}, "checks": {},
+ "rotation": {"marker": "PM-20261112T093000Z", "carried": [{"claim": "CG-20261112T090000Z", "task": "example/app#30", "by": "CG-20261112T093500Z"}]}}

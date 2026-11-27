@@ -461,7 +461,12 @@ func runEntries(args []string) ([]string, error) {
 			lc = append(lc, ledger.Comment{ID: c.ID, Body: c.Body})
 		}
 		fmt.Printf("%d comments read on issue %d\n", len(lc), issue)
-		return ledger.CheckComments(lc, ledger.Options{AllowExternalCites: opt.AllowExternalCites, Protocol: opt.Protocol}), nil
+		r := ledger.CheckCommentsReport(lc, ledger.Options{AllowExternalCites: opt.AllowExternalCites, Protocol: opt.Protocol, Issue: issue})
+		// An advisory is reported and does not fail the check (#67).
+		for _, a := range r.Advisories {
+			fmt.Println(a)
+		}
+		return r.Problems, nil
 	}
 	if len(files) != 1 || issue != 0 {
 		return nil, fmt.Errorf(usage)
