@@ -276,7 +276,9 @@ type entryFile struct {
 // SKILL.md shows worked examples. A file that does not exist is left out,
 // except docs/protocol.md, whose absence is an error when it is read.
 func entryFiles(root string) []entryFile {
-	files := []entryFile{{path: filepath.Join(root, "docs", "protocol.md")}}
+	// docs/protocol.md holds the protocol 0.2 text, so its examples are read
+	// under 0.2 (#66).
+	files := []entryFile{{filepath.Join(root, "docs", "protocol.md"), entry.Options{Protocol: entry.Protocol02}}}
 	if _, err := os.Stat(filepath.Join(root, "docs", "reference-ledger.md")); err == nil {
 		files = append(files, entryFile{filepath.Join(root, "docs", "reference-ledger.md"), entry.Options{Exported: true}})
 	}

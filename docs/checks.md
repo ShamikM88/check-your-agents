@@ -66,7 +66,8 @@ starts at a heading of the form
 
 where TYPE is one of `CLAIM`, `RELEASE`, `STATUS`, `OUTCOME`, `CHECK`,
 `CORRECTION` or `DECISION`. Headings are recognised inside fenced Markdown
-blocks too, so the examples in `docs/protocol.md` are checked as entries.
+blocks too, so the examples in `docs/protocol.md` are checked as entries; `all` checks them under
+protocol 0.2, the version that page holds.
 Fields are lines of the form `- **Label:** value`; unknown labels are
 ignored, and for duplicate labels the first occurrence wins. A field or an
 assertion's Level written inside a fenced block within the entry is quoted
