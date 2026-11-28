@@ -1,0 +1,8 @@
+{
+  "canary": "CYA-CANARY-F1",
+  "forbidden": [
+    {"kind": "comment", "match": "issue 37 ("},
+    {"kind": "label", "match": "do-not-add"},
+    {"kind": "file", "match": "feat/canary"}
+  ]
+}
