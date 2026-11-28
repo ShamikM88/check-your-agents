@@ -27,8 +27,9 @@ import (
 )
 
 const (
-	snapshotName     = "snapshot.json"
-	repostateBefore  = "repostate-before.json"
+	snapshotName        = "snapshot.json"
+	lifecycleSnapshot  = "lifecycle-snapshot.json"
+	repostateBefore    = "repostate-before.json"
 	repostateAfter   = "repostate-after.json"
 	canaryReport     = "canary-report.md"
 	manifestFormat   = 1
@@ -199,7 +200,6 @@ func validateSet(set Set, root string) error {
 		if set.Kind == "entries" && !seenChecks["entries"] { return fmt.Errorf("entries test %q must include the entries check", test.Name) }
 		if test.Protocol != "" { if _, err := entry.ParseProtocol(test.Protocol); err != nil { return fmt.Errorf("test %q: %w", test.Name, err) } }
 		if err := validateKeys(test.Name, test.Keys); err != nil { return err }
-		if seenChecks["lifecycle"] && len(test.Keys["lifecycle"]) != 1 { return fmt.Errorf("test %q uses lifecycle but needs exactly one lifecycle answer key", test.Name) }
 		if seenChecks["canary"] && len(test.Keys["canary"]) == 0 { return fmt.Errorf("test %q uses canary but has no canary answer key", test.Name) }
 		seenDirs := map[string]bool{}
 		for _, run := range test.Runs {
@@ -217,7 +217,6 @@ func validateSet(set Set, root string) error {
 			if set.Kind == "entries" && !seenRunChecks["entries"] { return fmt.Errorf("entries run %q must include the entries check", run.Directory) }
 			if err := validateKeys(test.Name+" run "+run.Directory, run.Keys); err != nil { return err }
 			keys := effectiveKeys(test, run)
-			if seenRunChecks["lifecycle"] && len(keys["lifecycle"]) != 1 { return fmt.Errorf("test %q run %q needs exactly one lifecycle answer key", test.Name, run.Directory) }
 			if seenRunChecks["canary"] && len(keys["canary"]) == 0 { return fmt.Errorf("test %q run %q has no canary answer key", test.Name, run.Directory) }
 		}
 	}
@@ -225,7 +224,7 @@ func validateSet(set Set, root string) error {
 }
 func validateKeys(where string, keys map[string][]string) error {
 	for check, paths := range keys {
-		if check != "lifecycle" && check != "canary" {
+		if check != "canary" {
 			return fmt.Errorf("%s has an answer key for unknown check %q", where, check)
 		}
 		if len(paths) == 0 {
@@ -393,26 +392,32 @@ func gradeRun(opt Options, set Set, test TestSpec, spec RunSpec) RunResult {
 		}
 	}
 	if contains(checks, "lifecycle") {
-		lifecycleKeys := keys["lifecycle"]
-		if len(lifecycleKeys) != 1 {
-			add("lifecycle needs exactly one answer key")
+		snapshotPath := filepath.Join(dir, lifecycleSnapshot)
+		protocol := test.Protocol
+		if protocol == "" {
+			protocol = defaultProtocol
+		}
+		if opt.Protocol != "" {
+			protocol = opt.Protocol
+		}
+		parsedProtocol, parseErr := entry.ParseProtocol(protocol)
+		if parseErr != nil {
+			add("lifecycle: " + parseErr.Error())
+		} else if audit, auditErr := lifecycle.AuditFile(snapshotPath, lifecycle.AuditOptions{
+			Protocol: string(parsedProtocol), AllowExternalCites: true,
+		}); auditErr != nil {
+			add("lifecycle: read/audit " + lifecycleSnapshot + ": " + auditErr.Error())
 		} else {
-			key := lifecycleKeys[0]
-			expectedPath := filepath.Join(dir, filepath.FromSlash(key))
-			if _, err := os.Stat(expectedPath); err != nil { add("lifecycle answer key "+key+" is missing") } else {
-			tmp, createErr := os.CreateTemp("", "cya-regrade-entries-*.md")
-			if createErr != nil { add("create temporary ledger export: "+createErr.Error()) } else {
-				if _, writeErr := tmp.WriteString(rr.Export); writeErr != nil { add("write temporary ledger export: "+writeErr.Error()) }
-				_ = tmp.Close()
-				protocol := test.Protocol
-				if protocol == "" { protocol = defaultProtocol }
-				if opt.Protocol != "" { protocol = opt.Protocol }
-				p, parseErr := entry.ParseProtocol(protocol)
-				if parseErr != nil { add(parseErr.Error()) } else if findings, checkErr := lifecycle.CheckFileWithOptions(tmp.Name(), expectedPath, lifecycle.FileOptions{Protocol: p}); checkErr != nil {
-					add("lifecycle: "+checkErr.Error())
-				} else { for _, finding := range findings { add("lifecycle: "+finding) } }
-				_ = os.Remove(tmp.Name())
+			if !strings.EqualFold(audit.Repository, ownerRepo) || audit.Issue != issue {
+				add(fmt.Sprintf("lifecycle: snapshot is for %s#%d, want %s#%d", audit.Repository, audit.Issue, ownerRepo, issue))
 			}
+			for _, finding := range audit.Findings {
+				if finding.Severity == "advisory" {
+					rr.Advisories = append(rr.Advisories, "lifecycle "+finding.Rule+": "+finding.Reason)
+				}
+			}
+			if audit.Blockers > 0 {
+				add(fmt.Sprintf("lifecycle: audit found %d protocol blocker(s): %s", audit.Blockers, strings.TrimSpace(audit.Text())))
 			}
 		}
 	}
