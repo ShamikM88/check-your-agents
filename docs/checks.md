@@ -40,6 +40,8 @@ go run ./cmd/cya-check outside-links <out.md>
 go run ./cmd/cya-check results [file...]                       # agent-run results files (default results/*.json)
 go run ./cmd/cya-check skilldocs                              # docs/skills/<name>.md matches skills/<name>/SKILL.md
 go run ./cmd/cya-check release [root]                          # README opening, LICENSE, committed outside-link report
+go run ./cmd/cya-check skillzip build <out.zip> [root]          # the release zip of skills/
+go run ./cmd/cya-check skillzip check <zip> [root]              # a zip holds exactly the files under skills/
 go run ./cmd/cya-check grade <kind> <key> <reply.md>           # grade a companion-skill or cold-reader run against its key
 go run ./cmd/cya-check guide [--write]                         # docs/compatibility.md matches what results/*.json generate
 ```
@@ -1172,6 +1174,22 @@ This command is deliberately not run by `cya-check all`: it needs a
 manifest with collected run inputs, and the normal repository check must not
 depend on a particular regrade batch being present.
 
+## Check 17: release zip (`skillzip`)
+
+`skillzip build <out.zip>` writes every file under `skills/` into one zip,
+named `<skill>/<path>` so that unzipping it into a tool's skills folder gives
+one folder per skill. Entries are sorted and carry a fixed time, so the same
+tree always gives the same bytes. A symbolic link or other non-regular file
+under `skills/` is an error, and so is an empty `skills/` folder.
+
+`skillzip check <zip>` compares a zip with `skills/` and fails with one
+problem per difference: an entry with no file, a file with no entry, an
+entry whose bytes differ, or an entry that appears twice. Folder entries are
+ignored.
+
+The release workflow runs both on the tagged commit (see CI). `all` does not
+run this check; its tests build and check the repository's own `skills/`.
+
 ## Markdown the checks read (a 0.1 limit)
 
 The checks read Markdown with rules written for this repository, not with a
@@ -1227,6 +1245,14 @@ forms below; anything else is not promised.
 `go run ./cmd/cya-check all` on `ubuntu-latest` and `windows-latest`, reading
 `secrets.CYA_DENYLIST` if present. The cross-check job is described under
 Check 4. A `secrets` job checks out the full history, runs gitleaks 8.30.1 over it (pinned by version and by the published checksum of its archive), then runs `cya-check scan --history` with `secrets.CYA_DENYLIST`, even when gitleaks has failed, so both sets of findings show. The workflow can also be started by hand (`workflow_dispatch`). `.gitleaks.toml` keeps the default rules and excludes only `testdata/scan/`, whose fixtures hold deliberately fake tokens for the `scan` check's own tests. `.gitleaksignore` lists one finding by its fingerprint: a test line in commit `10f42b8` (PR #62) that holds only synthetic model names, which the generic-api-key rule misreads as a key. A fingerprint names one commit, file, rule and line, so it exempts nothing else. All actions are pinned to full commit SHAs.
+
+`.github/workflows/release.yml` runs only when a `v*` tag is pushed. On the
+tagged commit it runs `go vet ./...`, `go test ./...` and `cya-check all`,
+builds `check-your-agents-skills-<tag>.zip` with `skillzip build`, checks it
+with `skillzip check`, writes its SHA-256 checksum, and attaches both to the
+tag's GitHub Release, creating the release if it does not exist. A test
+fails if the workflow's trigger is anything but a `v*` tag push, or if it
+attaches before it checks.
 
 ## Fixtures
 

@@ -22,6 +22,7 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/links"
 	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
 	"github.com/ShamikM88/check-your-agents/internal/release"
+	"github.com/ShamikM88/check-your-agents/internal/skillzip"
 	"github.com/ShamikM88/check-your-agents/internal/repostate"
 	"github.com/ShamikM88/check-your-agents/internal/results"
 	"github.com/ShamikM88/check-your-agents/internal/scan"
@@ -72,6 +73,8 @@ func main() {
 		problems, err = runResults(os.Args[2:])
 	case "release":
 		problems, err = runRelease(os.Args[2:])
+	case "skillzip":
+		problems, err = runSkillzip(os.Args[2:])
 	case "grade":
 		problems, err = runGrade(os.Args[2:])
 	case "guide":
@@ -121,6 +124,7 @@ subcommands:
   skilldocs [root]
   results [file...]
   release [root]
+  skillzip build <out.zip> [root] | skillzip check <zip> [root]
   grade <collect-reviews|verify-claims|entry-types> <key> <reply.md>
   regrade <set> <runs-dir> [--manifest <results/regrade/sets.json>] [--protocol 0.1|0.2] [--write]
   guide [--write]
@@ -1052,3 +1056,28 @@ func runGuide(args []string) ([]string, error) {
 // entryRoot is the tree whose entry files `all` checks: the repository it
 // runs in. Tests point it elsewhere.
 var entryRoot = "."
+
+// runSkillzip builds the release zip of skills/ (build) or compares a zip with
+// skills/ (check), for the repository at root (default: the current
+// directory). The release workflow runs both on the tagged commit (#80).
+func runSkillzip(args []string) ([]string, error) {
+	const usage = "usage: cya-check skillzip build <out.zip> [root] | skillzip check <zip> [root]"
+	if len(args) < 2 || len(args) > 3 {
+		return nil, fmt.Errorf(usage)
+	}
+	root := "."
+	if len(args) == 3 {
+		root = args[2]
+	}
+	switch args[0] {
+	case "build":
+		if err := skillzip.Build(root, args[1]); err != nil {
+			return nil, err
+		}
+		fmt.Printf("wrote %s\n", args[1])
+		return nil, nil
+	case "check":
+		return skillzip.Check(root, args[1])
+	}
+	return nil, fmt.Errorf(usage)
+}

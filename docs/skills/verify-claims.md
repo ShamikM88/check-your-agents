@@ -34,6 +34,11 @@ The verdict is one of TRUE, TRUE WITH CAVEAT, STALE, FALSE, UNVERIFIABLE or OPIN
 
 The canonical copy lives in this repository at `skills/verify-claims/`. Copy the folder into the repository you work in.
 
+You can also take it from a release. Each release of this repository (its GitHub Releases page) attaches `check-your-agents-skills-<version>.zip`, built
+from the tagged commit and checked against `skills/`, with a `.sha256` checksum beside it. Check the download with
+`sha256sum -c check-your-agents-skills-<version>.zip.sha256`, then unzip it: it holds one folder per skill, so
+unzipping it into the folder below installs all three skills, `verify-claims` among them.
+
 **Claude Code** loads project skills from `.claude/skills/`:
 
 ```bash
