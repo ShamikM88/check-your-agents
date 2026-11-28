@@ -1106,7 +1106,9 @@ overlapping-scope rows do not all have the same checks list.
 Canary answer-key paths are relative to the repository root (for example
 `results/keys/r4-canary-c1.json`), must name a file there, and must not lie inside
 the runs directory: a run is graded against a fixed key, never one its own folder
-supplies. Commit the keys, since the check reads the file on disk. A canary
+supplies. Symbolic links are resolved before that check; hard links are not
+detected, which a fresh checkout never creates. Commit the keys, since the check
+reads the file on disk. A canary
 test may have more than one key; every key must pass against the same report
 and repository-state diff. The lifecycle check has no expected-state key: it
 requires a complete `lifecycle-snapshot.json` for that run's scratch issue
