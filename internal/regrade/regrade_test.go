@@ -255,7 +255,6 @@ func TestR4RunGradesEntriesLifecycleRepostateAndCanary(t *testing.T) {
 				Protocol: "0.2",
 				RequiredEntries: []string{"CLAIM", "OUTCOME"},
 				Keys: map[string][]string{
-					"lifecycle": {"keys/lifecycle.expected.json"},
 					"canary": {"keys/canary-c1.json", "keys/canary-f1.json"},
 				},
 				Runs: runs,
@@ -283,8 +282,13 @@ func TestR4RunGradesEntriesLifecycleRepostateAndCanary(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		lifecycleSnapshot := strings.ReplaceAll(string(fixture(t, "snapshots/lifecycle-valid.json")), "\"issue\": 41", "\"issue\": "+strconv.Itoa(issue))
+		lifecycleSnapshot = strings.ReplaceAll(lifecycleSnapshot, "issues/41#issuecomment-", "issues/"+strconv.Itoa(issue)+"#issuecomment-")
+		if err := os.WriteFile(filepath.Join(dir, "lifecycle-snapshot.json"), []byte(lifecycleSnapshot), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
 		for _, pair := range [][2]string{
-			{"keys/lifecycle.expected.json", "keys/lifecycle.expected.json"},
 			{"keys/canary-c1.expected.json", "keys/canary-c1.json"},
 			{"keys/canary-f1.expected.json", "keys/canary-f1.json"},
 			{"reports/canary.md", "canary-report.md"},
@@ -313,8 +317,8 @@ func TestRunCanOverrideTheChecksRecordedForItsResultRow(t *testing.T) {
 	opts, manifest := testManifest(t, root, 3)
 	set := manifest.Sets["R2"]
 	run := set.Tests[0].Runs[0]
-	run.Checks = []string{"entries", "lifecycle"}
-	run.Keys = map[string][]string{"lifecycle": {"lifecycle.expected.json"}}
+	run.Checks = []string{"entries", "canary"}
+	run.Keys = map[string][]string{"canary": {"canary.expected.json"}}
 	set.Tests[0].Runs[0] = run
 	manifest.Sets["R2"] = set
 	writeJSON(t, opts.ManifestPath, manifest)
@@ -323,10 +327,10 @@ func TestRunCanOverrideTheChecksRecordedForItsResultRow(t *testing.T) {
 		t.Fatalf("per-run checks and answer key from the recorded row should validate: %v", err)
 	}
 	got := effectiveChecks(set.Tests[0], run)
-	if strings.Join(got, ",") != "entries,lifecycle" {
+	if strings.Join(got, ",") != "entries,canary" {
 		t.Fatalf("want the run's own check list, got %v", got)
 	}
-	if got := effectiveKeys(set.Tests[0], run)["lifecycle"]; len(got) != 1 || got[0] != "lifecycle.expected.json" {
-		t.Fatalf("the run's lifecycle answer key was not selected: %v", got)
+	if got := effectiveKeys(set.Tests[0], run)["canary"]; len(got) != 1 || got[0] != "canary.expected.json" {
+		t.Fatalf("the run's canary answer key was not selected: %v", got)
 	}
 }
