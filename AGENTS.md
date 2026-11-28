@@ -25,8 +25,8 @@ These rules apply to every agent and every person working in this repository. Th
 
 ## The ledger
 
-- This repository keeps its own agent ledger on [issue #1](../../issues/1), under protocol 0.1
-  ([`docs/protocol-0.1.md`](docs/protocol-0.1.md)).
+- This repository keeps its own agent ledger on [issue #83](../../issues/83), under protocol 0.2
+  ([`docs/protocol.md`](docs/protocol.md)). The first ledger, [issue #1](../../issues/1), holds the record of earlier work.
 - Post a CLAIM before starting work, re-read the ledger after posting, and post STATUS and OUTCOME entries as the
   protocol describes. Only a person decides; post a DECISION only on a person's explicit instruction.
 - Finding prefixes: CL (Claude), CG (ChatGPT), PX (Perplexity).
