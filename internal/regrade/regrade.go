@@ -320,18 +320,33 @@ func validateSet(set Set, root string) error {
 	return nil
 }
 
+// resolvedPath is path made absolute with its symbolic links resolved; a
+// path that does not exist yet keeps its absolute form.
+func resolvedPath(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	if real, err := filepath.EvalSymlinks(abs); err == nil {
+		return real, nil
+	}
+	return abs, nil
+}
+
 // keysOutsideRuns refuses an answer key inside the runs directory: the plan
 // commits run folders under the repository, so such a key would be a file a
-// run supplies, not a fixed key (CG78-2).
+// run supplies, not a fixed key (CG78-2). Both paths are compared after
+// symbolic links are resolved, so a link to a file in a run folder is refused
+// too (CG78-3).
 func keysOutsideRuns(set Set, root, runsDir string) error {
-	absRuns, err := filepath.Abs(runsDir)
+	absRuns, err := resolvedPath(runsDir)
 	if err != nil {
 		return err
 	}
 	check := func(where string, keys map[string][]string) error {
 		for _, paths := range keys {
 			for _, p := range paths {
-				abs, err := filepath.Abs(filepath.Join(root, filepath.FromSlash(p)))
+				abs, err := resolvedPath(filepath.Join(root, filepath.FromSlash(p)))
 				if err != nil {
 					return err
 				}
