@@ -13,13 +13,13 @@ after #42 to #48 merge, because those pull requests change the entries and resul
 
 ## How to re-run a set with `cya-check regrade`
 
-The current `results/sets.json` defines the three R2 tests (cold run, mixed
+The current `results/regrade/sets.json` defines the three R2 tests (cold run, mixed
 evidence and overlapping scope) and the R4 scripted sequence. Its `runs`
 arrays are empty until a new batch has been collected; this build does not
 invent runs or reconstruct missing before/after repository snapshots.
 
 For each collected run, add one RunSpec to the matching test in
-`results/sets.json`. Copy the date, product, model, independence,
+`results/regrade/sets.json`. Copy the date, product, model, independence,
 levels tested, run number, checks and scratch-ledger URL from the source
 results row. Keep the complete scratch issue URL in that individual RunSpec.
 The `directory` is relative to the run root and follows

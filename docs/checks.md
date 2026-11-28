@@ -1086,13 +1086,13 @@ from the key fail, naming the scenario. Blank lines are ignored.
 
 ## Check 16: regrade collected runs (`regrade`)
 
-`go run ./cmd/cya-check regrade <set> <runs-dir> [--manifest <results/sets.json>] [--protocol 0.1|0.2] [--write]`
+`go run ./cmd/cya-check regrade <set> <runs-dir> [--manifest <results/regrade/sets.json>] [--protocol 0.1|0.2] [--write]`
 grades the runs registered for one set in the manifest. The 0.2 manifest
 contains R2 (the paste-in block) and R4 (the agent-ledger skill). The
 command does not send prompts, contact products or use credentials; collection
 is still manual. It is an offline grader for committed run inputs.
 
-**Manifest.** `results/sets.json` is format 1. Each set names its
+**Manifest.** `results/regrade/sets.json` is format 1. Each set names its
 `kind`, results `item` and `issue`, results JSON file and Markdown
 evidence file. Each test names its `checks`, optional protocol, required
 entry types and answer keys. The `runs` array holds the metadata for each

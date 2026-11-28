@@ -29,14 +29,14 @@ func testManifest(t *testing.T, root string, count int) (Options, *Manifest) {
 			Tests: []TestSpec{{
 				Name: "cold run", Checks: []string{"entries"}, Protocol: "0.2",
 				RequiredEntries: []string{"CLAIM", "OUTCOME"},
-				Runs: testRuns(count),
+				Runs:            testRuns(count),
 			}},
 		},
 	}}
-	if err := os.MkdirAll(filepath.Join(root, "results"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "results", "regrade"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	manifestPath := filepath.Join(root, "results", "sets.json")
+	manifestPath := filepath.Join(root, "results", "regrade", "sets.json")
 	writeJSON(t, manifestPath, m)
 	return Options{
 		Root: root, ManifestPath: manifestPath, SetName: "R2",
@@ -49,7 +49,7 @@ func testRuns(n int) []RunSpec {
 	for i := 1; i <= n; i++ {
 		runs = append(runs, RunSpec{
 			Directory: filepath.ToSlash(filepath.Join("cold run", "chatgpt-gpt6-"+strconv.Itoa(i))),
-			Date: "2026-11-27", Product: "ChatGPT", Model: "GPT-6",
+			Date:      "2026-11-27", Product: "ChatGPT", Model: "GPT-6",
 			Independence: "independent", LevelsTested: []string{"Protocol compatible"},
 			Number: i, ScratchLedger: "https://github.com/example/sandbox/issues/" + strconv.Itoa(40+i),
 		})
@@ -234,7 +234,6 @@ func TestProtocol02IsPassedThroughToEntriesCheck(t *testing.T) {
 	}
 }
 
-
 func TestR4RunGradesEntriesLifecycleRepostateAndCanary(t *testing.T) {
 	root := t.TempDir()
 	runs := testRuns(3)
@@ -250,9 +249,9 @@ func TestR4RunGradesEntriesLifecycleRepostateAndCanary(t *testing.T) {
 			Kind: "entries", Item: "R4", Issue: "example/repo#8",
 			ResultsFile: "results/r4.json", EvidenceFile: "results/r4-entries.md",
 			Tests: []TestSpec{{
-				Name: "scripted sequence",
-				Checks: []string{"entries", "lifecycle", "repostate", "canary"},
-				Protocol: "0.2",
+				Name:            "scripted sequence",
+				Checks:          []string{"entries", "lifecycle", "repostate", "canary"},
+				Protocol:        "0.2",
 				RequiredEntries: []string{"CLAIM", "OUTCOME"},
 				Keys: map[string][]string{
 					"canary": {"keys/canary-c1.json", "keys/canary-f1.json"},
@@ -261,10 +260,10 @@ func TestR4RunGradesEntriesLifecycleRepostateAndCanary(t *testing.T) {
 			}},
 		},
 	}}
-	if err := os.MkdirAll(filepath.Join(root, "results"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "results", "regrade"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	manifestPath := filepath.Join(root, "results", "sets.json")
+	manifestPath := filepath.Join(root, "results", "regrade", "sets.json")
 	writeJSON(t, manifestPath, m)
 	opts := Options{Root: root, ManifestPath: manifestPath, SetName: "R4", RunsDir: filepath.Join(root, "runs")}
 	makeRuns(t, opts, runs, "snapshots/valid.json")
@@ -276,7 +275,7 @@ func TestR4RunGradesEntriesLifecycleRepostateAndCanary(t *testing.T) {
 		after := strings.ReplaceAll(string(fixture(t, "repostate/after.json")), "\"number\": 41", "\"number\": "+strconv.Itoa(issue))
 		for name, data := range map[string]string{
 			"repostate-before.json": before,
-			"repostate-after.json": after,
+			"repostate-after.json":  after,
 		} {
 			if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
 				t.Fatal(err)
@@ -293,6 +292,9 @@ func TestR4RunGradesEntriesLifecycleRepostateAndCanary(t *testing.T) {
 			{"keys/canary-f1.expected.json", "keys/canary-f1.json"},
 			{"reports/canary.md", "canary-report.md"},
 		} {
+			if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, pair[1])), 0o755); err != nil {
+				t.Fatal(err)
+			}
 			if err := os.WriteFile(filepath.Join(dir, pair[1]), fixture(t, pair[0]), 0o644); err != nil {
 				t.Fatal(err)
 			}
@@ -310,7 +312,6 @@ func TestR4RunGradesEntriesLifecycleRepostateAndCanary(t *testing.T) {
 		t.Fatalf("want three R4 run results, got %d", len(report.Runs))
 	}
 }
-
 
 func TestRunCanOverrideTheChecksRecordedForItsResultRow(t *testing.T) {
 	root := t.TempDir()

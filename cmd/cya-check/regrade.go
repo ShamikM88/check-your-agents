@@ -9,7 +9,7 @@ import (
 
 // runRegrade grades all registered runs for a manifest-defined set.
 func runRegrade(args []string) ([]string, error) {
-	const usage = "usage: cya-check regrade <set> <runs-dir> [--manifest <results/sets.json>] [--protocol 0.1|0.2] [--write]"
+	const usage = "usage: cya-check regrade <set> <runs-dir> [--manifest <results/regrade/sets.json>] [--protocol 0.1|0.2] [--write]"
 	if len(args) < 2 {
 		return nil, fmt.Errorf(usage)
 	}

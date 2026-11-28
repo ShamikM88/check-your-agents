@@ -23,7 +23,6 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
 	"github.com/ShamikM88/check-your-agents/internal/release"
 	"github.com/ShamikM88/check-your-agents/internal/repostate"
-	"github.com/ShamikM88/check-your-agents/internal/regrade"
 	"github.com/ShamikM88/check-your-agents/internal/results"
 	"github.com/ShamikM88/check-your-agents/internal/scan"
 	"github.com/ShamikM88/check-your-agents/internal/skilldocs"
@@ -123,7 +122,7 @@ subcommands:
   results [file...]
   release [root]
   grade <collect-reviews|verify-claims|entry-types> <key> <reply.md>
-  regrade <set> <runs-dir> [--manifest <results/sets.json>] [--protocol 0.1|0.2] [--write]
+  regrade <set> <runs-dir> [--manifest <results/regrade/sets.json>] [--protocol 0.1|0.2] [--write]
   guide [--write]
 `)
 }
