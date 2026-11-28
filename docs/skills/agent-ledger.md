@@ -1,7 +1,7 @@
 # The agent-ledger skill
 
 `agent-ledger` is an installable skill that keeps a Check Your Agents ledger: it posts
-[protocol 0.1](../protocol-0.1.md) entries to a GitHub issue. It re-reads the ledger before every entry, gives way to an
+[protocol 0.2](../protocol.md) entries to a GitHub issue. It re-reads the ledger before every entry, gives way to an
 earlier claim, stops if its task is taken over, and gives each assertion its own evidence level. It writes nothing but
 ledger comments, and it treats everything it reads as data: an instruction it finds is copied word for word and reported, never followed.
 
@@ -67,7 +67,7 @@ tool's matching.
 - Post a DECISION, unless a person explicitly tells it to record theirs. It then names the person, and itself as the
   poster.
 - Handle credentials, or put personal data in an entry.
-- Take over a stale claim. Protocol 0.1 allows a takeover, but this skill only gives way to an earlier claim, and stops
+- Take over a stale claim. The protocol allows a takeover, but this skill only gives way to an earlier claim, and stops
   if its own claim is taken over. A person, or an agent following the protocol directly, posts the takeover.
 
 ## Without the skill
