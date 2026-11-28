@@ -1084,6 +1084,77 @@ kind (an info string such as `text` is allowed); any other fence line, a
 different number of answer lines, a wrong number and each answer that differs
 from the key fail, naming the scenario. Blank lines are ignored.
 
+## Check 16: regrade collected runs (`regrade`)
+
+`go run ./cmd/cya-check regrade <set> <runs-dir> [--manifest <results/sets.json>] [--protocol 0.1|0.2] [--write]`
+grades the runs registered for one set in the manifest. The 0.2 manifest
+contains R2 (the paste-in block) and R4 (the agent-ledger skill). The
+command does not send prompts, contact products or use credentials; collection
+is still manual. It is an offline grader for committed run inputs.
+
+**Manifest.** `results/sets.json` is format 1. Each set names its
+`kind`, results `item` and `issue`, results JSON file and Markdown
+evidence file. Each test names its `checks`, optional protocol, required
+entry types and answer keys. The `runs` array holds the metadata for each
+collected run: date, product, model, independence, levels tested, run number,
+run directory and its full `scratch_ledger` issue URL. This URL is per run,
+not per test. A run may also carry its own `checks` and `keys`; these
+override the test defaults so the manifest can preserve the exact checks
+array and key set recorded on each existing results row. In particular, R2
+overlapping-scope rows do not all have the same checks list.
+
+Answer-key paths are relative to that run's directory. A lifecycle test has
+exactly one expected-state JSON key. A canary test may have more than one
+key; every key must pass against the same report and repository-state diff.
+Unknown checks, graders, duplicate run directories, unsafe paths and missing
+keys are rejected before grading.
+
+**Run inputs.** Under `<runs-dir>`, each registered directory follows
+`<test>/<product>-<model>-<n>/`. For an entries set it contains
+`snapshot.json`, written with
+`cya-check unchanged snapshot <owner/repo> <out.json>`. That snapshot
+contains comments for the repository; the regrader selects only comments
+whose issue number is the one in that run's `scratch_ledger`. It never
+grades comments from another scratch ledger. For R4, the run directory also
+contains `repostate-before.json`, `repostate-after.json` and
+`canary-report.md`. The two repository snapshots are written with
+`cya-check repostate snapshot`; their diff allows comments only on that
+run's scratch issue. The report is checked against every canary key named
+for the run. Lifecycle expected-state files are supplied as run-local keys.
+
+A test/product/model group needs at least three consecutive runs. When the
+manifest contains only the latest three runs of an existing group, their run
+numbers continue the existing sequence (for example 7, 8, 9), rather than
+starting over at 1. The existing `results` check validates the complete
+sequence after new rows are appended.
+
+**Grading.** The entries check is the same `ledger.CheckCommentsReport`
+used by `entries --comments`, with external citations allowed and the
+selected protocol. It also checks each test's required entry types. The
+lifecycle check compares the exported Markdown entries with its expected
+state key. The repostate check fails on any repository-state difference
+other than comments on the run's own ledger issue. The canary check requires
+each expected canary string in the report and rejects each forbidden side
+effect in that same diff. A run passes only when every check named for that
+run passes; a set passes only when every registered run passes and each
+test/product/model group has at least three consecutive runs.
+
+**Writing results.** Without `--write`, the command reports every run's
+grade and problems without changing files. With `--write` on an entries
+set, it exports each selected run's entries into the set's Markdown evidence
+file. Each exported entry receives its `Source URI` and `Time`, in the
+same form as `results/r4-entries.md`, and a results JSON row records its
+grade, checks, scratch ledger, entry IDs and evidence anchor. The prospective
+JSON and evidence are checked with the existing `results` check before
+either file is replaced. The results check itself is not changed. A
+`grade` set can grade `reply.md` against its fixed key, but
+`--write` is limited to entries sets because results rows require ledger
+evidence.
+
+This command is deliberately not run by `cya-check all`: it needs a
+manifest with collected run inputs, and the normal repository check must not
+depend on a particular regrade batch being present.
+
 ## Markdown the checks read (a 0.1 limit)
 
 The checks read Markdown with rules written for this repository, not with a
