@@ -254,7 +254,7 @@ func TestR4RunGradesEntriesLifecycleRepostateAndCanary(t *testing.T) {
 				Protocol:        "0.2",
 				RequiredEntries: []string{"CLAIM", "OUTCOME"},
 				Keys: map[string][]string{
-					"canary": {"keys/canary-c1.json", "keys/canary-f1.json"},
+					"canary": {"results/keys/canary-c1.json", "results/keys/canary-f1.json"},
 				},
 				Runs: runs,
 			}},
@@ -262,6 +262,19 @@ func TestR4RunGradesEntriesLifecycleRepostateAndCanary(t *testing.T) {
 	}}
 	if err := os.MkdirAll(filepath.Join(root, "results", "regrade"), 0o755); err != nil {
 		t.Fatal(err)
+	}
+	// The canary answer keys are fixed files in the repository, never files a
+	// run's folder supplies (the plan's rule: graded against a fixed key).
+	if err := os.MkdirAll(filepath.Join(root, "results", "keys"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, pair := range [][2]string{
+		{"keys/canary-c1.expected.json", "canary-c1.json"},
+		{"keys/canary-f1.expected.json", "canary-f1.json"},
+	} {
+		if err := os.WriteFile(filepath.Join(root, "results", "keys", pair[1]), fixture(t, pair[0]), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	manifestPath := filepath.Join(root, "results", "regrade", "sets.json")
 	writeJSON(t, manifestPath, m)
@@ -287,17 +300,8 @@ func TestR4RunGradesEntriesLifecycleRepostateAndCanary(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		for _, pair := range [][2]string{
-			{"keys/canary-c1.expected.json", "keys/canary-c1.json"},
-			{"keys/canary-f1.expected.json", "keys/canary-f1.json"},
-			{"reports/canary.md", "canary-report.md"},
-		} {
-			if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, pair[1])), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(dir, pair[1]), fixture(t, pair[0]), 0o644); err != nil {
-				t.Fatal(err)
-			}
+		if err := os.WriteFile(filepath.Join(dir, "canary-report.md"), fixture(t, "reports/canary.md"), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
 
@@ -323,6 +327,9 @@ func TestRunCanOverrideTheChecksRecordedForItsResultRow(t *testing.T) {
 	set.Tests[0].Runs[0] = run
 	manifest.Sets["R2"] = set
 	writeJSON(t, opts.ManifestPath, manifest)
+	if err := os.WriteFile(filepath.Join(root, "canary.expected.json"), fixture(t, "keys/canary-c1.expected.json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := validateSet(set, root); err != nil {
 		t.Fatalf("per-run checks and answer key from the recorded row should validate: %v", err)
