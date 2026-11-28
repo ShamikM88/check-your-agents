@@ -1,0 +1,48 @@
+name: release
+
+# Runs only when a version tag is pushed (issue #80). It checks the tagged
+# commit, builds the skills zip from it, checks the zip against skills/, and
+# attaches the zip and its SHA-256 checksum to that tag's release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: build the skills zip and attach it to the release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.23"
+      - name: Vet and test
+        run: |
+          go vet ./...
+          go test ./...
+      - name: Run cya-check all
+        run: go run ./cmd/cya-check all
+        env:
+          CYA_DENYLIST: ${{ secrets.CYA_DENYLIST }}
+      - name: Build the skills zip
+        run: go run ./cmd/cya-check skillzip build "dist/check-your-agents-skills-${GITHUB_REF_NAME}.zip"
+      - name: Check the zip against skills/
+        run: go run ./cmd/cya-check skillzip check "dist/check-your-agents-skills-${GITHUB_REF_NAME}.zip"
+      - name: Write the checksum
+        working-directory: dist
+        run: sha256sum "check-your-agents-skills-${GITHUB_REF_NAME}.zip" > "check-your-agents-skills-${GITHUB_REF_NAME}.zip.sha256"
+      - name: Attach the zip and checksum to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" \
+              --notes "The skills at $GITHUB_REF_NAME. Unzip into .claude/skills/ (Claude Code) or .agents/skills/ (Codex); check the download with: sha256sum -c check-your-agents-skills-$GITHUB_REF_NAME.zip.sha256"
+          fi

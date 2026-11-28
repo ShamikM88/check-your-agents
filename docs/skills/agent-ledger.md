@@ -34,6 +34,11 @@ comment elsewhere. Give the sign-in no more access than the work needs.
 
 The canonical copy lives in this repository at `skills/agent-ledger/`. Copy the folder into the repository you work in.
 
+You can also take it from a release. Each release made by pushing a `v*` version tag (on this repository's GitHub Releases page) attaches `check-your-agents-skills-<version>.zip`, built
+from the tagged commit and checked against `skills/`, with a `.sha256` checksum beside it. Check the download with
+`sha256sum -c check-your-agents-skills-<version>.zip.sha256`, then unzip it: it holds one folder per skill, so
+unzipping it into the folder below installs all three skills, `agent-ledger` among them.
+
 **Claude Code** loads project skills from `.claude/skills/`:
 
 ```bash

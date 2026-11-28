@@ -35,6 +35,8 @@ a reference ledger, a ledger skill and a compatibility guide.
   document, pull request description or OUTCOME entry against the repository, with a verdict and the check behind it.
 - [Paste-in block](docs/paste-in-block.md): instructions you paste into any agent so that it keeps the ledger, with
   nothing installed.
+- Releases: pushing a `v*` version tag publishes a GitHub Release with the three skills in one zip, built from the tagged commit, and its SHA-256 checksum.
+  Unzip it into `.claude/skills/` (Claude Code) or `.agents/skills/` (Codex); each skill's page has the details.
 - [Compatibility](docs/compatibility.md): which tools were tested at which of the four levels, counted from the graded runs.
 - [Comparison](docs/comparison.md): how MAC and Multi-Agent Ledger compare with 0.1, and what each does better.
 - [Check suite](docs/checks.md): every check `cya-check` runs, its rules, and how to run it.
