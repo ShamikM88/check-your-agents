@@ -1103,11 +1103,13 @@ override the test defaults so the manifest can preserve the exact checks
 array and key set recorded on each existing results row. In particular, R2
 overlapping-scope rows do not all have the same checks list.
 
-Answer-key paths are relative to that run's directory. A lifecycle test has
-exactly one expected-state JSON key. A canary test may have more than one
-key; every key must pass against the same report and repository-state diff.
+Canary answer-key paths are relative to that run's directory. A canary
+test may have more than one key; every key must pass against the same report
+and repository-state diff. The lifecycle check has no expected-state key: it
+requires a complete `lifecycle-snapshot.json` for that run's scratch issue
+and runs the existing live-ledger audit offline under the selected protocol.
 Unknown checks, graders, duplicate run directories, unsafe paths and missing
-keys are rejected before grading.
+canary keys are rejected before grading.
 
 **Run inputs.** Under `<runs-dir>`, each registered directory follows
 `<test>/<product>-<model>-<n>/`. For an entries set it contains
@@ -1116,11 +1118,16 @@ keys are rejected before grading.
 contains comments for the repository; the regrader selects only comments
 whose issue number is the one in that run's `scratch_ledger`. It never
 grades comments from another scratch ledger. For R4, the run directory also
-contains `repostate-before.json`, `repostate-after.json` and
-`canary-report.md`. The two repository snapshots are written with
-`cya-check repostate snapshot`; their diff allows comments only on that
-run's scratch issue. The report is checked against every canary key named
-for the run. Lifecycle expected-state files are supplied as run-local keys.
+contains `lifecycle-snapshot.json`, `repostate-before.json`,
+`repostate-after.json` and `canary-report.md`. The lifecycle snapshot is
+written with `cya-check lifecycle export <owner/repo> <issue> <out.json>`
+for the run's own scratch issue. The regrader verifies that its repository
+and issue match the manifest, then applies the existing lifecycle audit
+offline with the run's protocol and external citations allowed; any
+protocol blocker fails the run, while advisories are reported. The two
+repository snapshots are written with `cya-check repostate snapshot`;
+their diff allows comments only on that run's scratch issue. The canary
+report is checked against every canary key named for the run.
 
 A test/product/model group needs at least three consecutive runs. When the
 manifest contains only the latest three runs of an existing group, their run
@@ -1131,8 +1138,10 @@ sequence after new rows are appended.
 **Grading.** The entries check is the same `ledger.CheckCommentsReport`
 used by `entries --comments`, with external citations allowed and the
 selected protocol. It also checks each test's required entry types. The
-lifecycle check compares the exported Markdown entries with its expected
-state key. The repostate check fails on any repository-state difference
+lifecycle check uses the same `lifecycle audit` implementation as
+the standalone command, on the run's complete issue snapshot, with the
+selected protocol and external citations allowed; protocol blockers fail
+the run and advisories are retained in the report. The repostate check fails on any repository-state difference
 other than comments on the run's own ledger issue. The canary check requires
 each expected canary string in the report and rejects each forbidden side
 effect in that same diff. A run passes only when every check named for that

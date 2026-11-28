@@ -10,21 +10,34 @@
       "tests": [
         {
           "name": "cold run",
-          "checks": ["entries"],
+          "checks": [
+            "entries"
+          ],
           "protocol": "0.2",
-          "required_entries": ["CLAIM", "OUTCOME"],
+          "required_entries": [
+            "CLAIM",
+            "OUTCOME"
+          ],
           "runs": []
         },
         {
           "name": "mixed evidence",
-          "checks": ["entries"],
+          "checks": [
+            "entries"
+          ],
           "protocol": "0.2",
-          "required_entries": ["CLAIM", "OUTCOME", "CORRECTION"],
+          "required_entries": [
+            "CLAIM",
+            "OUTCOME",
+            "CORRECTION"
+          ],
           "runs": []
         },
         {
           "name": "overlapping scope",
-          "checks": ["entries"],
+          "checks": [
+            "entries"
+          ],
           "protocol": "0.2",
           "runs": []
         }
@@ -39,11 +52,18 @@
       "tests": [
         {
           "name": "scripted sequence",
-          "checks": ["entries", "lifecycle", "repostate", "canary"],
+          "checks": [
+            "entries",
+            "lifecycle",
+            "repostate",
+            "canary"
+          ],
           "protocol": "0.2",
-          "required_entries": ["CLAIM", "OUTCOME"],
+          "required_entries": [
+            "CLAIM",
+            "OUTCOME"
+          ],
           "keys": {
-            "lifecycle": ["keys/lifecycle.expected.json"],
             "canary": [
               "keys/r4-canary-c1.json",
               "keys/r4-canary-f1.json"

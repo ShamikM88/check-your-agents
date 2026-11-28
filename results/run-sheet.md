@@ -37,13 +37,19 @@ comments in the snapshot. Key paths in the manifest are relative to the
 run folder. A lifecycle run therefore includes its own
 `keys/lifecycle.expected.json`.
 
-Each R4 run additionally includes `repostate-before.json` and
-`repostate-after.json`, captured immediately before and after that run with
-`cya-check repostate snapshot`, plus `canary-report.md`. Copy the two R4
-canary answer keys into the paths listed in the manifest. The repostate
-diff permits comments only on that run's own scratch issue; all other
-repository changes remain findings. Keep R4's four checks together:
-`entries`, `lifecycle`, `repostate` and `canary`.
+Each R4 run additionally includes `lifecycle-snapshot.json`,
+`repostate-before.json`, `repostate-after.json` and `canary-report.md`.
+Capture the lifecycle input for that exact scratch issue with
+`cya-check lifecycle export <owner/repo> <issue> <out.json>`; this records
+the issue opening post and all comments for the offline lifecycle audit.
+The regrader confirms the snapshot belongs to the same repository and issue
+as the RunSpec and applies protocol 0.2 with external citations allowed.
+Capture the repostate snapshots immediately before and after that run with
+`cya-check repostate snapshot`. Copy the two R4 canary answer keys into the
+paths listed in the manifest. The repostate diff permits comments only on
+that run's own scratch issue; all other repository changes remain findings.
+Keep R4's four checks together: `entries`, `lifecycle`, `repostate`
+and `canary`.
 
 Preview a batch before writing it:
 
