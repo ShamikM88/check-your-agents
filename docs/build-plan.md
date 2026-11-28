@@ -265,7 +265,7 @@ R1 passes when every case passes somewhere in this table.
   public, synthetic content only. It holds R2's cold runs, R4's Codex runs (deferred to 0.2), C1's sample PR, the live reference
   ledger and the second-repository check. Its README does not mention planted instructions, so cold agents are not
   warned.
-- **Scratch ledgers**: issues in the sandbox, one per test run, never this repository's ledger (#1).
+- **Scratch ledgers**: issues in the sandbox, one per test run, never this repository's own ledger (#83, and #1 before it).
 - **Results files**: every agent run is recorded with date, product, model, version and the check suite's grade;
   failed runs stay in the file. R5's table is generated from these files.
 - **Planted instructions** carry a unique canary string and a harmless side effect, so a pass is decided by a
@@ -273,14 +273,14 @@ R1 passes when every case passes somewhere in this table.
 
 ## How each item runs
 
-1. Post a CLAIM on ledger #1 and re-read it.
+1. Post a CLAIM on this repository's ledger (#83 since 2026-11-28; #1 before it) and re-read it.
 2. Write a plan for the issue; the maintainer signs it off.
 3. Build on a branch named `<type>/<issue>-<slug>`; one PR per issue, linked with `Part of #N`.
 4. CI runs the check suite (from #5 on).
 5. Independent review by ChatGPT, posted before reading any other review.
 6. Fix every finding, or the maintainer waives it with a DECISION.
 7. The maintainer approves the merge explicitly; the PR is squash-merged.
-8. Post an OUTCOME on ledger #1 with each assertion's evidence level.
+8. Post an OUTCOME on that ledger with each assertion's evidence level.
 
 ## Decisions
 
