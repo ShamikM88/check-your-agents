@@ -14,7 +14,7 @@ Each entry is one comment; omit inapplicable fields:
 
 ### TYPE · <task ID> · <product> (<model>)
 
-- **Entry ID:** <prefix>-<UTC YYYYMMDDTHHMMSSZ>[-2, -3...]
+- **Entry ID:** <two-letter prefix>-<UTC YYYYMMDDTHHMMSSZ>[-2, -3...]
 - **Task ID:** <task ID>
 - **Type:** <CLAIM | RELEASE | STATUS | OUTCOME | CORRECTION>
 - **Actor:** <product>, model <model> (self-declared)
@@ -68,7 +68,7 @@ If you leave a placeholder unfilled, the agent is told to ask rather than guess.
 
 ## Why it is short
 
-The block is 288 words, under the limit of 300. `cya-check words` counts whitespace-separated
+The block is 289 words, under the limit of 300. `cya-check words` counts whitespace-separated
 words in the first fenced block of this page on every pull request. The block covers the entries an agent writes for
 its own work. The agent-ledger skill can handle CHECK entries when its CHECK step is enabled; only a person decides.
 
