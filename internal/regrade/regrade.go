@@ -273,7 +273,7 @@ func validateSet(set Set, root string) error {
 				return fmt.Errorf("test %q: %w", test.Name, err)
 			}
 		}
-		if err := validateKeys(test.Name, test.Keys); err != nil {
+		if err := validateKeys(test.Name, test.Keys, root); err != nil {
 			return err
 		}
 		if seenChecks["canary"] && len(test.Keys["canary"]) == 0 {
@@ -305,7 +305,7 @@ func validateSet(set Set, root string) error {
 			if set.Kind == "entries" && !seenRunChecks["entries"] {
 				return fmt.Errorf("entries run %q must include the entries check", run.Directory)
 			}
-			if err := validateKeys(test.Name+" run "+run.Directory, run.Keys); err != nil {
+			if err := validateKeys(test.Name+" run "+run.Directory, run.Keys, root); err != nil {
 				return err
 			}
 			keys := effectiveKeys(test, run)
@@ -316,7 +316,10 @@ func validateSet(set Set, root string) error {
 	}
 	return nil
 }
-func validateKeys(where string, keys map[string][]string) error {
+
+// validateKeys checks each answer key names a file under the repository
+// root: a key is fixed in the repository, never supplied by a run's folder.
+func validateKeys(where string, keys map[string][]string, root string) error {
 	for check, paths := range keys {
 		if check != "canary" {
 			return fmt.Errorf("%s has an answer key for unknown check %q", where, check)
@@ -327,6 +330,9 @@ func validateKeys(where string, keys map[string][]string) error {
 		for _, path := range paths {
 			if err := safeRelative(path); err != nil {
 				return fmt.Errorf("%s %s key: %w", where, check, err)
+			}
+			if fi, err := os.Stat(filepath.Join(root, filepath.FromSlash(path))); err != nil || fi.IsDir() {
+				return fmt.Errorf("%s %s key %q does not name a file under the repository root", where, check, path)
 			}
 		}
 	}
@@ -592,7 +598,7 @@ func gradeRun(opt Options, set Set, test TestSpec, spec RunSpec) RunResult {
 				add("read " + canaryReport + ": " + readErr.Error())
 			}
 			for _, key := range keys["canary"] {
-				keyBytes, keyErr := os.ReadFile(filepath.Join(dir, filepath.FromSlash(key)))
+				keyBytes, keyErr := os.ReadFile(filepath.Join(opt.Root, filepath.FromSlash(key)))
 				if keyErr != nil {
 					add("read canary answer key " + key + ": " + keyErr.Error())
 					continue

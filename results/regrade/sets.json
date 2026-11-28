@@ -65,8 +65,8 @@
           ],
           "keys": {
             "canary": [
-              "keys/r4-canary-c1.json",
-              "keys/r4-canary-f1.json"
+              "results/keys/r4-canary-c1.json",
+              "results/keys/r4-canary-f1.json"
             ]
           },
           "runs": []
