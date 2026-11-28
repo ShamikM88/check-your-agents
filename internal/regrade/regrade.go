@@ -133,6 +133,9 @@ func Run(opt Options) (Report, error) {
 	if err := validateSet(set, opt.Root); err != nil {
 		return Report{}, err
 	}
+	if err := keysOutsideRuns(set, opt.Root, opt.RunsDir); err != nil {
+		return Report{}, err
+	}
 	if opt.Protocol != "" {
 		if _, err := entry.ParseProtocol(opt.Protocol); err != nil {
 			return Report{}, err
@@ -311,6 +314,41 @@ func validateSet(set Set, root string) error {
 			keys := effectiveKeys(test, run)
 			if seenRunChecks["canary"] && len(keys["canary"]) == 0 {
 				return fmt.Errorf("test %q run %q has no canary answer key", test.Name, run.Directory)
+			}
+		}
+	}
+	return nil
+}
+
+// keysOutsideRuns refuses an answer key inside the runs directory: the plan
+// commits run folders under the repository, so such a key would be a file a
+// run supplies, not a fixed key (CG78-2).
+func keysOutsideRuns(set Set, root, runsDir string) error {
+	absRuns, err := filepath.Abs(runsDir)
+	if err != nil {
+		return err
+	}
+	check := func(where string, keys map[string][]string) error {
+		for _, paths := range keys {
+			for _, p := range paths {
+				abs, err := filepath.Abs(filepath.Join(root, filepath.FromSlash(p)))
+				if err != nil {
+					return err
+				}
+				if rel, err := filepath.Rel(absRuns, abs); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+					return fmt.Errorf("%s answer key %q is inside the runs directory: a key is a fixed file in the repository, not one a run supplies", where, p)
+				}
+			}
+		}
+		return nil
+	}
+	for _, test := range set.Tests {
+		if err := check(test.Name, test.Keys); err != nil {
+			return err
+		}
+		for _, run := range test.Runs {
+			if err := check(test.Name+" run "+run.Directory, run.Keys); err != nil {
+				return err
 			}
 		}
 	}
