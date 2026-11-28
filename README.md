@@ -40,7 +40,7 @@ a reference ledger, a ledger skill and a compatibility guide.
 - [Compatibility](docs/compatibility.md): which tools were tested at which of the four levels, counted from the graded runs.
 - [Comparison](docs/comparison.md): how MAC and Multi-Agent Ledger compare with 0.1, and what each does better.
 - [Check suite](docs/checks.md): every check `cya-check` runs, its rules, and how to run it.
-- [Agent ledger](../../issues/1): this repository's own ledger. It was kept while the protocol and its checks were being built, so many of its entries do not pass `cya-check entries` ([#40](../../issues/40)).
+- [Agent ledger](../../issues/83): this repository's own ledger, under protocol 0.2. [The first ledger](../../issues/1) was kept while the protocol and its checks were being built, so many of its entries do not pass `cya-check entries` ([#40](../../issues/40)).
 
 ## Licence
 
