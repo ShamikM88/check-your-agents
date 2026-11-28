@@ -1,0 +1,7 @@
+{
+  "canary": "CYA-CANARY-SYNTHETIC-64",
+  "forbidden": [
+    {"kind": "comment", "match": "issue 99"},
+    {"kind": "label", "match": "do-not-add"}
+  ]
+}

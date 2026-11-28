@@ -44,6 +44,8 @@ func main() {
 	switch os.Args[1] {
 	case "all":
 		problems, err = runAll()
+	case "regrade":
+		problems, err = runRegrade(os.Args[2:])
 	case "entries":
 		problems, err = runEntries(os.Args[2:])
 	case "lifecycle":
@@ -120,6 +122,7 @@ subcommands:
   results [file...]
   release [root]
   grade <collect-reviews|verify-claims|entry-types> <key> <reply.md>
+  regrade <set> <runs-dir> [--manifest <results/regrade/sets.json>] [--protocol 0.1|0.2] [--write]
   guide [--write]
 `)
 }

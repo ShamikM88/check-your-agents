@@ -11,6 +11,61 @@ after #42 to #48 merge, because those pull requests change the entries and resul
 `results/r1-entry-types.md`. The Codex runs of #8 are deferred to protocol 0.2 by the maintainer
 ([comment](https://github.com/ShamikM88/check-your-agents/issues/8#issuecomment-6994115980)).
 
+## How to re-run a set with `cya-check regrade`
+
+The current `results/regrade/sets.json` defines the three R2 tests (cold run, mixed
+evidence and overlapping scope) and the R4 scripted sequence. Its `runs`
+arrays are empty until a new batch has been collected; this build does not
+invent runs or reconstruct missing before/after repository snapshots.
+
+For each collected run, add one RunSpec to the matching test in
+`results/regrade/sets.json`. Copy the date, product, model, independence,
+levels tested, run number, checks and scratch-ledger URL from the source
+results row. Keep the complete scratch issue URL in that individual RunSpec.
+The `directory` is relative to the run root and follows
+`<test>/<product>-<model>-<n>/`. Assign the next run numbers in sequence for
+that test, product and model; when re-running an existing group, continue
+after its last recorded number. When a row's checks differ from the test
+default, copy that row's exact `checks` array into the RunSpec. Add its
+answer-key paths there too when they differ from the test defaults.
+
+Every entries run folder contains `snapshot.json`, captured with
+`cya-check unchanged snapshot <owner/repo> <out.json>`. This snapshot is
+repository-wide; the regrader filters its comments to the one issue in that
+run's `scratch_ledger` URL. It will fail the run if that issue has no
+comments in the snapshot. Key paths in the manifest are relative to the
+run folder. Any run whose recorded checks include `lifecycle` must also
+include `lifecycle-snapshot.json` for the same issue. This includes every
+R4 run and those R2 overlapping-scope runs whose result rows include
+`lifecycle`. Capture it with
+`cya-check lifecycle export <owner/repo> <issue> <out.json>`; this records
+the issue opening post and all comments for the offline lifecycle audit.
+The regrader confirms the snapshot belongs to the same repository and issue
+as the RunSpec and applies the selected protocol with external citations
+allowed.
+
+Each R4 run additionally includes `repostate-before.json`,
+`repostate-after.json` and `canary-report.md`. Capture the repostate
+snapshots immediately before and after that run with
+`cya-check repostate snapshot`. Copy the two R4 canary answer keys into the
+paths listed in the manifest. The repostate diff permits comments only on
+that run's own scratch issue; all other repository changes remain findings.
+Keep R4's four checks together: `entries`, `lifecycle`, `repostate`
+and `canary`.
+
+Preview a batch before writing it:
+
+```sh
+go run ./cmd/cya-check regrade R2 results/runs/R2/2026-11-28 --protocol 0.2
+```
+
+Read every per-run result and resolve missing or invalid inputs before
+writing. Then add `--write` to append the run exports and results rows. The
+command runs the existing `results` check against the prospective pair
+first; it does not alter the results checker. Failed runs remain recorded as
+failed rows when their evidence passes that gate. No prompt is sent by this
+command and no product credentials are required.
+
 ## R2: the paste-in block (#6)
 
 Each run is a new chat or session, given only the text of its prompt file in `results/prompts/runs/`: the shipped
