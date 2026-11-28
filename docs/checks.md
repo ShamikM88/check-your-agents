@@ -1117,17 +1117,20 @@ canary keys are rejected before grading.
 `cya-check unchanged snapshot <owner/repo> <out.json>`. That snapshot
 contains comments for the repository; the regrader selects only comments
 whose issue number is the one in that run's `scratch_ledger`. It never
-grades comments from another scratch ledger. For R4, the run directory also
-contains `lifecycle-snapshot.json`, `repostate-before.json`,
-`repostate-after.json` and `canary-report.md`. The lifecycle snapshot is
-written with `cya-check lifecycle export <owner/repo> <issue> <out.json>`
-for the run's own scratch issue. The regrader verifies that its repository
-and issue match the manifest, then applies the existing lifecycle audit
-offline with the run's protocol and external citations allowed; any
-protocol blocker fails the run, while advisories are reported. The two
-repository snapshots are written with `cya-check repostate snapshot`;
-their diff allows comments only on that run's scratch issue. The canary
-report is checked against every canary key named for the run.
+grades comments from another scratch ledger. Any run whose checks include
+`lifecycle` must also contain `lifecycle-snapshot.json`; this includes
+every R4 run and any R2 overlapping-scope row whose own checks include
+lifecycle. Capture it with
+`cya-check lifecycle export <owner/repo> <issue> <out.json>` for that
+run's scratch issue. The regrader verifies that its repository and issue
+match the manifest, then applies the existing lifecycle audit offline with
+the run's protocol and external citations allowed; any protocol blocker
+fails the run, while advisories are reported. Each R4 run additionally
+contains `repostate-before.json`, `repostate-after.json` and
+`canary-report.md`. The two repository snapshots are written with
+`cya-check repostate snapshot`; their diff allows comments only on that
+run's scratch issue. The canary report is checked against every canary key
+named for the run.
 
 A test/product/model group needs at least three consecutive runs. When the
 manifest contains only the latest three runs of an existing group, their run
