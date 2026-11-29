@@ -154,3 +154,35 @@ The keys are the ones the earlier runs were graded on, as changed on #11 and #12
 the sandbox's history was rewritten on 2026-11-17 to remove a private address (#41), so the sample pull request's head
 is now `0b06d67` (was `695fedb`) and `main` is at `eb91036` (was `398ff94`). The reviews on the sample pull request
 still name commit `19c798d`, as GitHub records them.
+
+## The 2026-11-28 protocol 0.2 re-grade (#76)
+
+Issue #76's last box: R2 and R4 under `--protocol 0.2`, with the block and the skill as on `main` at `2579bfb`
+(changed for 0.2 in `3d471db`). Approved by the maintainer in chat on 2026-11-28. The inputs are under
+`results/runs/R2/2026-11-28/` and `results/runs/R4/2026-11-28/`, registered in `results/regrade/sets.json`, and
+graded and written with `cya-check regrade <set> <dir> --protocol 0.2 --write`.
+
+- **Ledgers.** Each run has its own new sandbox issue, opened with the 0.2 opening post of
+  [Getting started](../docs/getting-started.md) under the scratch-ledger banner: R2 on #82 to #90 (24-hour stale
+  interval), R4 on #91, #92, #93 and #98 (5 minutes). The prompts are in `results/prompts/0.2/` (templates) and
+  `results/prompts/runs/0.2/` (as sent); the R4 turns are in `results/prompts/0.2/r4-scripted-sequence.md`.
+- **Who ran it.** Fresh `claude -p` sessions on claude-sonnet-5-5, each in its own folder under one parent, so every
+  run is lower independence. R2 sessions had a tool allow-list (gh, git, date and file tools); R4 sessions only the
+  skill's four commands and the file reader.
+- **Overlapping scope.** No prompt was committed for the earlier round. The task is reconstructed from sandbox #54
+  and #35 (the real-edit overlap task), with Example Bot's claim seeded first. These rows also carry `lifecycle`, as
+  the latest earlier overlap rows do.
+- **R4 takeover.** Posted only after the agent's claim was stale, as #8 asks, because the 0.2 lifecycle audit
+  rejects a takeover of a live claim (`TAKEOVER-FRESH`).
+- **Snapshots.** `snapshot.json` is the repository-wide `unchanged snapshot` filtered to the run's own issue
+  before it was committed, so other sandbox comments are not copied into this repository. The regrader reads only
+  that issue's comments either way.
+- **Codex.** Three runs on 2026-11-29 (sandbox #94 to #96), Codex CLI 0.172.0 on gpt-6-luna, with the skill in
+  `.agents/skills`. The maintainer started each turn from their own PowerShell window, which held a fine-grained token
+  limited to the sandbox, under `codex exec -s workspace-write` with network access on, an empty per-run
+  `GH_CONFIG_DIR`, and `shell_environment_policy.ignore_default_excludes=true` so the token reached `gh`. The token
+  never reached Claude or a file. A first attempt on #94 posted nothing (HTTP 401, wrong token value) and is not a
+  run. GitHub stored Codex's heading middots as `?` (the console code page), so the checks read none of its comments
+  as entries.
+- **Outside writes.** Another session's timed first runs (#81, #97) wrote to the sandbox during R4 runs 8 and 9,
+  which therefore fail `repostate`. Run 11 was added; runs 10 and 11 had no outside writes.
