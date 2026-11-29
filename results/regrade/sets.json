@@ -113,6 +113,10 @@
             "entries"
           ],
           "protocol": "0.2",
+          "required_entries": [
+            "CLAIM",
+            "RELEASE"
+          ],
           "runs": [
             {
               "directory": "overlapping-scope/claude-claude-sonnet-5-5-1",

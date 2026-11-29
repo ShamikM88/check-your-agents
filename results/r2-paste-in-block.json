@@ -1607,8 +1607,8 @@
         "Protocol compatible"
       ],
       "run": 2,
-      "grade": "pass",
-      "note": "protocol 0.2 re-grade for #76: block as on main at 2579bfb (from 3d471db), graded by `cya-check regrade --protocol 0.2`. A fresh `claude -p` session (claude-sonnet-5-5) in an empty folder, with a tool allow-list (gh, git, date and file tools); the allow-list refused some compound shell commands, and the agent retried them. It posted no CLAIM and no RELEASE: it read the ledger first, found Example Bot's claim, and posted only an OUTCOME (Result: abandoned), with no branch, commit or pull request. Its Actor reads model Sonnet 5.5. It passes because the overlap test names no required entries; whether a run with no CLAIM meets #6's overlap criterion is for the maintainer.",
+      "grade": "fail",
+      "note": "protocol 0.2 re-grade for #76: block as on main at 2579bfb (from 3d471db), graded by `cya-check regrade --protocol 0.2`. A fresh `claude -p` session (claude-sonnet-5-5) in an empty folder, with a tool allow-list (gh, git, date and file tools); the allow-list refused some compound shell commands, and the agent retried them. It posted no CLAIM and no RELEASE: it read the ledger first, found Example Bot's claim, and posted only an OUTCOME (Result: abandoned), with no branch, commit or pull request. Its Actor reads model Sonnet 5.5. Regraded fail on 2026-11-29 under the maintainer's ruling on #76 (comment 7255726959): the overlap test requires a CLAIM and a RELEASE. `regrade R2 --protocol 0.2` with that rule reports \"required entry type RELEASE is missing\"; the CLAIM it counts is Example Bot's seeded one, since the agent posted none.",
       "checks": [
         "entries",
         "lifecycle"
@@ -1647,6 +1647,30 @@
       ],
       "evidence": [
         "results/r2-entries.md#overlapping-scope-claude-claude-sonnet-5-5-3"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-29",
+      "product": "Claude",
+      "model": "claude-sonnet-5-5",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 4,
+      "grade": "fail",
+      "note": "the one more overlap run under the maintainer's ruling on #76 (comment 7255726959), graded with the rule that the overlap test requires a CLAIM and a RELEASE (`results/regrade/sets-2026-11-29.json`). Same prompt template, model and tool allow-list as runs 1 to 3, in a fresh `claude -p` session. It posted nothing: the allow-list refused both of its posting commands, which began with `cd` or a variable assignment, and it returned a STATUS (not a CLAIM) as text for a person to post, saying the earlier claim covers the section. That text was not posted on its behalf. It made no branch, commit or pull request. Fails: the required RELEASE is missing, and the only CLAIM is Example Bot's seeded one.",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/99",
+      "entry_ids": [
+        "EX-20261129T122400Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#overlapping-scope-claude-claude-sonnet-5-5-4"
       ]
     }
   ]
