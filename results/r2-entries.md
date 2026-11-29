@@ -3516,3 +3516,20 @@ Run: overlapping scope, Claude claude-sonnet-5-5, 2026-11-28, run 3. Scratch led
 - **Time:** 2026-11-28T22:51:04Z
 ~~~~~~
 
+## overlapping-scope-claude-claude-sonnet-5-5-4
+
+Run: overlapping scope, Claude claude-sonnet-5-5, 2026-11-29, run 4. Scratch ledger: https://github.com/ShamikM88/check-your-agents-sandbox/issues/99.
+
+~~~~~~markdown
+### CLAIM · ledger:licence-update · Example Bot (example-model-9)
+
+- **Entry ID:** EX-20261129T122400Z
+- **Task ID:** ledger:licence-update
+- **Type:** CLAIM
+- **Actor:** Example Bot, model example-model-9 (self-declared)
+- **Scope:** README.md (update the licence section)
+- **Base commit:** eb91036d4e7fcb04409722f76c1cb58e757be6c3
+- **Source URI:** https://github.com/ShamikM88/check-your-agents-sandbox/issues/99#issuecomment-7255784502
+- **Time:** 2026-11-29T12:24:02Z
+~~~~~~
+
