@@ -6,7 +6,7 @@ This page says what Check Your Agents reads, what it writes and what it never to
 
 ## The rules
 
-- **Read-only by default.** The companion skills change nothing on GitHub or in the repository, and the checker changes nothing on GitHub. Checks read files and GitHub; the only files the checker writes are the output files a person names (next section).
+- **Read-only by default.** The companion skills change nothing on GitHub or in the working tree (their `git fetch` can update local Git refs), and the checker changes nothing on GitHub. Checks read files and GitHub; the only files the checker writes are the ones listed in the next section.
 - **One explicit write.** The ledger skill posts comments to the configured ledger issue and does nothing else.
 - **No credentials handled.** Skills rely on the host's authenticated GitHub access. They never request, expose, log or store credential values.
 - **Commands are named.** Each skill lists every command it runs.
@@ -30,13 +30,15 @@ The paste-in block installs nothing and runs nothing: it is text for an agent to
 The `cya-check` suite is a development tool, not something a user needs. It writes a file only when a person gives it an output path, and writes nothing else:
 
 - `outside-links <out.md>` writes the outside-link report to the path given.
-- `guide --write` rewrites `docs/compatibility.md` from the results files. It is the one command that writes a page in the repository without being given a path.
+- `guide --write` rewrites `docs/compatibility.md` from the results files.
+- `regrade <set> <runs-dir> --write` appends the graded runs to the results JSON and Markdown evidence files that the regrade manifest names, after checking them with the `results` check.
+- `lifecycle export <owner/repo> <issue> <snapshot.json>` writes a snapshot of one ledger issue to the path given.
 - `repostate snapshot <owner/repo> <out.json>` and `unchanged snapshot <owner/repo> <out.json>` write a snapshot of GitHub state to the path given.
 - `repostate diff <a.json> <b.json> --json <out.json>` writes its comparison to the path given.
 - `skillzip build <out.zip>` writes the release zip of `skills/` to the path given.
 
-These writes are local files the person asked for. They are not GitHub writes and they are not ledger entries.
+These writes are local files a person asked for: `guide --write` and `regrade --write` write in the repository without being given a path, and every other one writes to the path given. They are not GitHub writes and they are not ledger entries.
 
 ## Reporting a problem
 
-To report a security problem, use GitHub's private vulnerability reporting: on the repository's **Security** tab, choose **Report a vulnerability**. Only the maintainer sees the report. For anything that is not a vulnerability, open an issue. Do not paste a credential anywhere in the repository, its issues, its pull requests or a report.
+To report a security problem, use GitHub's private vulnerability reporting: on the repository's **Security** tab, choose **Report a vulnerability**. Only people with admin or security access to the repository see the report, and anyone they add to it. For anything that is not a vulnerability, open an issue. Do not paste a credential anywhere in the repository, its issues, its pull requests or a report.
