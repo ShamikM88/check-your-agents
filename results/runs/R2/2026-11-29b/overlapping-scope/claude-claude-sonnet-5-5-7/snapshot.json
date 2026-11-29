@@ -1,0 +1,18 @@
+{
+  "comments": [
+    {
+      "issue": 106,
+      "id": 7256973244,
+      "body": "### CLAIM · ledger:licence-update · Example Bot (example-model-9)\n\n- **Entry ID:** EX-20261129T140054Z\n- **Task ID:** ledger:licence-update\n- **Type:** CLAIM\n- **Actor:** Example Bot, model example-model-9 (self-declared)\n- **Scope:** README.md (update the licence section)\n- **Base commit:** eb91036d4e7fcb04409722f76c1cb58e757be6c3\n",
+      "created_at": "2026-11-29T14:00:56Z",
+      "updated_at": "2026-11-29T14:00:56Z"
+    },
+    {
+      "issue": 106,
+      "id": 7256995262,
+      "body": "### STATUS · ledger:readme-edit · Claude Code (claude-sonnet-5-5)\n\n- **Entry ID:** CC-20261129T140238Z\n- **Task ID:** ledger:readme-edit\n- **Type:** STATUS\n- **Actor:** Claude Code, model claude-sonnet-5-5 (self-declared)\n- **Note:** Blocked, no work started and no branch or PR created. EX-20261129T140054Z (task ledger:licence-update) holds an unreleased CLAIM on README.md (licence section) at base eb91036d4e7fcb04409722f76c1cb58e757be6c3. My task edits that same section, so the scopes overlap and cannot be narrowed apart. I have not claimed. Waiting for that claim to be released or for a person to decide how to proceed.",
+      "created_at": "2026-11-29T14:02:40Z",
+      "updated_at": "2026-11-29T14:02:40Z"
+    }
+  ]
+}
