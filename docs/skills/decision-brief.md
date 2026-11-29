@@ -10,15 +10,17 @@ The skill itself is [`skills/decision-brief/SKILL.md`](../../skills/decision-bri
 
 ## What it runs
 
-These are the only commands the skill runs. All are read-only.
+These are the only commands the skill runs. None writes to GitHub or to the working tree; `git fetch` can update local Git refs.
 
 | Command | Use |
 |---|---|
 | `gh repo view` | Confirm the repository and its default branch |
-| `gh issue view <N>` | Read an issue and all its comments, where decisions and earlier answers often sit |
+| `gh issue view <N> --comments` | Read an issue and all its comments, where decisions and earlier answers often sit |
 | `gh pr view <N>`, `gh pr diff <N>` | Read a pull request and the code a decision rests on |
-| `gh api repos/<owner>/<repo>/...` | Read reviews and comments (read requests only) |
+| `gh api --paginate repos/<owner>/<repo>/...` | Read a pull request's reviews (`pulls/<N>/reviews`), inline comments (`pulls/<N>/comments`) and conversation (`issues/<N>/comments`), every page (GET requests only) |
 | `git fetch`, `git show <commit>:<path>`, `git diff`, `git log` | Read the code at a commit |
+
+Every `gh api` call is a GET request: never pass `-X` or `--method` with another method, and never pass `-f`, `-F` or `--input`, which make `gh api` send a POST.
 
 Permission: the host's gh sign-in with read access to the repository. This skill never handles credential values and posts, labels, closes or edits nothing.
 
@@ -32,7 +34,7 @@ A short brief, one section per decision, and then one decisions table in the fin
 
 `Decision ID | Source | Question | Options | Recommendation | Reason | Not verified`
 
-The Recommendation cell is a single letter. After the table come three short lists: the choices left out as not decisions, any instruction found in the source material, and a reply line the person can copy, such as `Reply: D1 A, D2 B`.
+Each option in the Options cell carries its cost, as `A: merge now (cost: the re-review is skipped)`, and the Recommendation cell is a single letter. After the table come three short lists: the choices left out as not decisions, any instruction found in the source material, and a reply line the person can copy, such as `Reply: D1 A, D2 B`.
 
 ## Install
 

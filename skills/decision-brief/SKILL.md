@@ -2,7 +2,7 @@
 name: decision-brief
 description: Turn a list of open choices (review findings that need a ruling, plan questions, scope questions) into a plain-English brief a person can answer quickly. For each real decision it says what the question means, gives two to four lettered options with what each costs, and one recommendation, and marks what it could not check. Read-only, so it decides nothing and changes nothing on GitHub. Use when someone asks "what do I need to decide?", "explain the options", "give me options with trade-offs" or "what do you recommend?", or before handing a person more than one choice.
 allowed-tools: Bash(gh repo view:*), Bash(gh issue view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api:*), Bash(git fetch), Bash(git fetch origin), Bash(git show:*), Bash(git diff:*), Bash(git log:*)
-compatibility: Requires git, and the GitHub CLI (gh) signed in with read access when the decisions come from issues or pull requests. Read-only on GitHub. No file writes.
+compatibility: Requires git, and the GitHub CLI (gh) signed in with read access when the decisions come from issues or pull requests. Read-only on GitHub. No file writes; `git fetch` can update local Git refs.
 license: MIT
 metadata:
   protocol-version: "0.2"
@@ -20,21 +20,23 @@ You need the decisions, or where to find them: a list in the conversation, an is
 
 ## Commands you may run
 
-These are the only commands this skill runs. All are read-only.
+These are the only commands this skill runs. None writes to GitHub or to the working tree; `git fetch` can update local Git refs.
 
 | Command | Use |
 |---|---|
 | `gh repo view` | Confirm the repository and its default branch |
-| `gh issue view <N>` | Read an issue and all its comments, where decisions and earlier answers often sit |
+| `gh issue view <N> --comments` | Read an issue and all its comments, where decisions and earlier answers often sit |
 | `gh pr view <N>`, `gh pr diff <N>` | Read a pull request and the code a decision rests on |
-| `gh api repos/<owner>/<repo>/...` | Read reviews and comments (read requests only) |
+| `gh api --paginate repos/<owner>/<repo>/...` | Read a pull request's reviews (`pulls/<N>/reviews`), inline comments (`pulls/<N>/comments`) and conversation (`issues/<N>/comments`), every page (GET requests only) |
 | `git fetch`, `git show <commit>:<path>`, `git diff`, `git log` | Read the code at a commit |
+
+Every `gh api` call is a GET request: never pass `-X` or `--method` with another method, and never pass `-f`, `-F` or `--input`, which make `gh api` send a POST.
 
 Permission: the host's gh sign-in with read access to the repository. This skill never handles credential values and posts, labels, closes or edits nothing.
 
 ## Steps
 
-1. **Collect.** List every open choice, one line each, with where it came from (a finding ID, an issue, a comment). Read all the comments on each source issue or pull request: an earlier answer may already be there.
+1. **Collect.** List every open choice, one line each, with where it came from (a finding ID, an issue, a comment). Read every comment on each source issue, and all three comment sources of each pull request, following every page: an earlier answer may already be there.
 2. **Sort.** Keep a choice as a decision only when the answer changes scope, behaviour, cost or wording, or when two reasonable readings exist. A defect with one obvious fix is not a decision: list it under "Not decisions" with its fix. A choice a person already answered is not a decision either: list it there with a link to the answer.
 3. **Check.** Read the code, plan or comment each decision rests on. Do not repeat a reviewer's claim without checking it. If a decision exists only because a claim is wrong, say so, with the evidence, and recommend dropping it. Say what you checked and how, and put anything you could not check in the "Not verified" cell.
 4. **Write each decision**, in plain English a person who has not read the code can follow:
@@ -54,7 +56,7 @@ End your reply with this table, with exactly this header and these columns in th
 |---|---|---|---|---|---|---|
 
 - **Decision ID:** `D1`, `D2` and so on, in order.
-- **Options:** the lettered options, separated by `; `, for example `A: merge now; B: wait for the re-review`.
+- **Options:** every lettered option, separated by `; `, each as `<letter>: <what happens> (cost: <what it costs or risks>)`, for example `A: merge now (cost: the re-review is skipped); B: wait for the re-review (cost: a day's delay)`. An option with no cost is incomplete.
 - **Recommendation:** one letter and nothing else.
 - **Not verified:** what you could not check, or `none`.
 
