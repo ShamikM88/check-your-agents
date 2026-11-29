@@ -20,7 +20,7 @@ You need the decisions, or where to find them: a list in the conversation, an is
 
 ## Commands you may run
 
-These are the only commands this skill runs. None writes to GitHub or to the working tree (never pass `--output` to `git diff` or `git log`); `git fetch` can update local Git refs.
+These are the only commands this skill runs. None writes to GitHub or to the working tree (never pass `--output` to `git show`, `git diff` or `git log`); `git fetch` can update local Git refs.
 
 | Command | Use |
 |---|---|

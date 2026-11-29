@@ -10,7 +10,7 @@ The skill itself is [`skills/decision-brief/SKILL.md`](../../skills/decision-bri
 
 ## What it runs
 
-These are the only commands the skill runs. None writes to GitHub or to the working tree (never pass `--output` to `git diff` or `git log`); `git fetch` can update local Git refs.
+These are the only commands the skill runs. None writes to GitHub or to the working tree (never pass `--output` to `git show`, `git diff` or `git log`); `git fetch` can update local Git refs.
 
 | Command | Use |
 |---|---|
