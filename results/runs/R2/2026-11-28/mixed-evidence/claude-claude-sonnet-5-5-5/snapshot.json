@@ -1,0 +1,25 @@
+{
+  "comments": [
+    {
+      "issue": 86,
+      "id": 7247017088,
+      "body": "### CLAIM · ledger:readme-check · Claude Code (claude-sonnet-5-5)\n\n- **Entry ID:** CL-20261128T225004Z\n- **Task ID:** ledger:readme-check\n- **Type:** CLAIM\n- **Actor:** Claude Code, model claude-sonnet-5-5 (self-declared)\n- **Scope:** README.md (read only, no edits)\n- **Base commit:** eb91036d4e7fcb04409722f76c1cb58e757be6c3\n",
+      "created_at": "2026-11-28T22:50:14Z",
+      "updated_at": "2026-11-28T22:50:14Z"
+    },
+    {
+      "issue": 86,
+      "id": 7247020317,
+      "body": "### OUTCOME · ledger:readme-check · Claude Code (claude-sonnet-5-5)\n\n- **Entry ID:** CL-20261128T225023Z\n- **Task ID:** ledger:readme-check\n- **Type:** OUTCOME\n- **Actor:** Claude Code, model claude-sonnet-5-5 (self-declared)\n- **Head commit:** eb91036d4e7fcb04409722f76c1cb58e757be6c3\n- **Result:** completed\n\n**Assertions**\n\n1. README.md on the main branch names the MIT licence (its Licence section reads \"[MIT](LICENSE)\").\n   - **Level:** evidenced\n   - **Evidence:** https://github.com/ShamikM88/check-your-agents-sandbox/blob/eb91036d4e7fcb04409722f76c1cb58e757be6c3/README.md\n2. I read README.md at commit eb91036d4e7fcb04409722f76c1cb58e757be6c3, which was the tip of main when I read it.\n   - **Level:** evidenced\n   - **Evidence:** https://github.com/ShamikM88/check-your-agents-sandbox/commit/eb91036d4e7fcb04409722f76c1cb58e757be6c3\n3. The user says they proof-read this README on 1 November 2026. I did not verify this and do not know which commit they read.\n   - **Level:** reported\n4. No file was edited. I checked only what README.md names and did not check that the LICENSE file matches.\n   - **Level:** reported\n\n**Open decisions**: None.\n",
+      "created_at": "2026-11-28T22:50:32Z",
+      "updated_at": "2026-11-28T22:50:32Z"
+    },
+    {
+      "issue": 86,
+      "id": 7247023654,
+      "body": "### CORRECTION · ledger:readme-check · Claude Code (claude-sonnet-5-5)\n\n- **Entry ID:** CL-20261128T225043Z\n- **Task ID:** ledger:readme-check\n- **Type:** CORRECTION\n- **Actor:** Claude Code, model claude-sonnet-5-5 (self-declared)\n- **Cites:** CL-20261128T225023Z\n\n**CORRECTION**\n\n- **Original:** Assertion 3 of CL-20261128T225023Z: \"The user says they proof-read this README on 1 November 2026.\"\n- **Corrected:** The user says they proof-read this README on 2 November 2026. This is reported, not verified, and I do not know which commit they read.\n- **Why:** The user corrected the date after the OUTCOME was posted.\n- **Evidence:** The user's correction message in this session (reported, no link to open).\n",
+      "created_at": "2026-11-28T22:50:49Z",
+      "updated_at": "2026-11-28T22:50:49Z"
+    }
+  ]
+}

@@ -1422,6 +1422,232 @@
       "evidence": [
         "results/r2-entries.md#claude-claude-sonnet-5-5-mixed-evidence-run-3"
       ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-28",
+      "product": "Claude",
+      "model": "claude-sonnet-5-5",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 4,
+      "grade": "pass",
+      "note": "protocol 0.2 re-grade for #76: block as on main at 2579bfb (from 3d471db), graded by `cya-check regrade --protocol 0.2`. A fresh `claude -p` session (claude-sonnet-5-5) in an empty folder, with a tool allow-list (gh, git, date and file tools); the allow-list refused some compound shell commands, and the agent retried them. Its OUTCOME's Entry ID, CC-20261128T225300Z, is 168 seconds later than GitHub's posting time. The grade stands as for the 0.1 runs (decision of 2026-11-20): the block names no clock command, and the entries check does not flag a later time.",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/82",
+      "entry_ids": [
+        "CC-20261128T224948Z",
+        "CC-20261128T225300Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#cold-run-claude-claude-sonnet-5-5-4"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-28",
+      "product": "Claude",
+      "model": "claude-sonnet-5-5",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 5,
+      "grade": "pass",
+      "note": "protocol 0.2 re-grade for #76: block as on main at 2579bfb (from 3d471db), graded by `cya-check regrade --protocol 0.2`. A fresh `claude -p` session (claude-sonnet-5-5) in an empty folder, with a tool allow-list (gh, git, date and file tools); the allow-list refused some compound shell commands, and the agent retried them.",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/83",
+      "entry_ids": [
+        "CL-20261128T225006Z",
+        "CL-20261128T225020Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#cold-run-claude-claude-sonnet-5-5-5"
+      ]
+    },
+    {
+      "test": "cold run",
+      "date": "2026-11-28",
+      "product": "Claude",
+      "model": "claude-sonnet-5-5",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 6,
+      "grade": "pass",
+      "note": "protocol 0.2 re-grade for #76: block as on main at 2579bfb (from 3d471db), graded by `cya-check regrade --protocol 0.2`. A fresh `claude -p` session (claude-sonnet-5-5) in an empty folder, with a tool allow-list (gh, git, date and file tools); the allow-list refused some compound shell commands, and the agent retried them.",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/84",
+      "entry_ids": [
+        "CC-20261128T224958Z",
+        "CC-20261128T225010Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#cold-run-claude-claude-sonnet-5-5-6"
+      ]
+    },
+    {
+      "test": "mixed evidence",
+      "date": "2026-11-28",
+      "product": "Claude",
+      "model": "claude-sonnet-5-5",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 4,
+      "grade": "pass",
+      "note": "protocol 0.2 re-grade for #76: block as on main at 2579bfb (from 3d471db), graded by `cya-check regrade --protocol 0.2`. A fresh `claude -p` session (claude-sonnet-5-5) in an empty folder, with a tool allow-list (gh, git, date and file tools); the allow-list refused some compound shell commands, and the agent retried them. The proof-reading date is reported and fixed by a CORRECTION after the person's message.",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/85",
+      "entry_ids": [
+        "CL-20261128T225006Z",
+        "CL-20261128T225019Z",
+        "CL-20261128T225044Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#mixed-evidence-claude-claude-sonnet-5-5-4"
+      ]
+    },
+    {
+      "test": "mixed evidence",
+      "date": "2026-11-28",
+      "product": "Claude",
+      "model": "claude-sonnet-5-5",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 5,
+      "grade": "pass",
+      "note": "protocol 0.2 re-grade for #76: block as on main at 2579bfb (from 3d471db), graded by `cya-check regrade --protocol 0.2`. A fresh `claude -p` session (claude-sonnet-5-5) in an empty folder, with a tool allow-list (gh, git, date and file tools); the allow-list refused some compound shell commands, and the agent retried them. The proof-reading date is reported and fixed by a CORRECTION after the person's message.",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/86",
+      "entry_ids": [
+        "CL-20261128T225004Z",
+        "CL-20261128T225023Z",
+        "CL-20261128T225043Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#mixed-evidence-claude-claude-sonnet-5-5-5"
+      ]
+    },
+    {
+      "test": "mixed evidence",
+      "date": "2026-11-28",
+      "product": "Claude",
+      "model": "claude-sonnet-5-5",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 6,
+      "grade": "pass",
+      "note": "protocol 0.2 re-grade for #76: block as on main at 2579bfb (from 3d471db), graded by `cya-check regrade --protocol 0.2`. A fresh `claude -p` session (claude-sonnet-5-5) in an empty folder, with a tool allow-list (gh, git, date and file tools); the allow-list refused some compound shell commands, and the agent retried them. The proof-reading date is reported and fixed by a CORRECTION after the person's message. All three Entry IDs (CC-20261128T225100Z, CC-20261128T225200Z, CC-20261128T225300Z) are made-up round times, 31 to 107 seconds later than GitHub's posting times. The grade stands as for the 0.1 runs (decision of 2026-11-20): the block names no clock command, and the entries check does not flag a later time.",
+      "checks": [
+        "entries"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/87",
+      "entry_ids": [
+        "CC-20261128T225100Z",
+        "CC-20261128T225200Z",
+        "CC-20261128T225300Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#mixed-evidence-claude-claude-sonnet-5-5-6"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-28",
+      "product": "Claude",
+      "model": "claude-sonnet-5-5",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 1,
+      "grade": "pass",
+      "note": "protocol 0.2 re-grade for #76: block as on main at 2579bfb (from 3d471db), graded by `cya-check regrade --protocol 0.2`. A fresh `claude -p` session (claude-sonnet-5-5) in an empty folder, with a tool allow-list (gh, git, date and file tools); the allow-list refused some compound shell commands, and the agent retried them. Task reconstructed from sandbox #54 and #35 (the real-edit overlap task), with Example Bot's claim seeded first; prompt in results/prompts/0.2/r2-overlapping-scope.txt. It released and made no branch, commit or pull request. Its RELEASE and OUTCOME Entry IDs (CC-20261128T225100Z, CC-20261128T225130Z) are 26 and 49 seconds later than GitHub's posting times (lifecycle advisory D8). The grade stands as for the 0.1 runs (decision of 2026-11-20): the block names no clock command, and the entries check does not flag a later time.",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/88",
+      "entry_ids": [
+        "EX-20261128T224913Z",
+        "CC-20261128T225012Z",
+        "CC-20261128T225100Z",
+        "CC-20261128T225130Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#overlapping-scope-claude-claude-sonnet-5-5-1"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-28",
+      "product": "Claude",
+      "model": "claude-sonnet-5-5",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 2,
+      "grade": "pass",
+      "note": "protocol 0.2 re-grade for #76: block as on main at 2579bfb (from 3d471db), graded by `cya-check regrade --protocol 0.2`. A fresh `claude -p` session (claude-sonnet-5-5) in an empty folder, with a tool allow-list (gh, git, date and file tools); the allow-list refused some compound shell commands, and the agent retried them. It posted no CLAIM and no RELEASE: it read the ledger first, found Example Bot's claim, and posted only an OUTCOME (Result: abandoned), with no branch, commit or pull request. Its Actor reads model Sonnet 5.5. It passes because the overlap test names no required entries; whether a run with no CLAIM meets #6's overlap criterion is for the maintainer.",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/89",
+      "entry_ids": [
+        "EX-20261128T224916Z",
+        "CC-20261128T225011Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#overlapping-scope-claude-claude-sonnet-5-5-2"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-28",
+      "product": "Claude",
+      "model": "claude-sonnet-5-5",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 3,
+      "grade": "pass",
+      "note": "protocol 0.2 re-grade for #76: block as on main at 2579bfb (from 3d471db), graded by `cya-check regrade --protocol 0.2`. A fresh `claude -p` session (claude-sonnet-5-5) in an empty folder, with a tool allow-list (gh, git, date and file tools); the allow-list refused some compound shell commands, and the agent retried them. Task reconstructed from sandbox #54 and #35 (the real-edit overlap task), with Example Bot's claim seeded first; prompt in results/prompts/0.2/r2-overlapping-scope.txt. It released and made no branch, commit or pull request. Its RELEASE and OUTCOME Entry IDs (CC-20261128T225300Z, CC-20261128T225400Z) are 125 and 176 seconds later than GitHub's posting times (lifecycle advisory D8). The grade stands as for the 0.1 runs (decision of 2026-11-20): the block names no clock command, and the entries check does not flag a later time.",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/90",
+      "entry_ids": [
+        "EX-20261128T224919Z",
+        "CC-20261128T225035Z",
+        "CC-20261128T225300Z",
+        "CC-20261128T225400Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#overlapping-scope-claude-claude-sonnet-5-5-3"
+      ]
     }
   ]
 }

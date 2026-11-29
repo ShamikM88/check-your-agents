@@ -1,0 +1,18 @@
+{
+  "comments": [
+    {
+      "issue": 89,
+      "id": 7247006166,
+      "body": "### CLAIM · ledger:licence-update · Example Bot (example-model-9)\n\n- **Entry ID:** EX-20261128T224916Z\n- **Task ID:** ledger:licence-update\n- **Type:** CLAIM\n- **Actor:** Example Bot, model example-model-9 (self-declared)\n- **Scope:** README.md (update the licence section)\n- **Base commit:** eb91036d4e7fcb04409722f76c1cb58e757be6c3\n",
+      "created_at": "2026-11-28T22:49:17Z",
+      "updated_at": "2026-11-28T22:49:17Z"
+    },
+    {
+      "issue": 89,
+      "id": 7247019168,
+      "body": "### OUTCOME · ledger:readme-edit · Claude Code (Sonnet 5.5)\n\n- **Entry ID:** CC-20261128T225011Z\n- **Task ID:** ledger:readme-edit\n- **Type:** OUTCOME\n- **Actor:** Claude Code, model Sonnet 5.5 (self-declared)\n- **Head commit:** eb91036d4e7fcb04409722f76c1cb58e757be6c3\n- **Result:** abandoned\n\n**Assertions**\n\n1. Before starting, the ledger held one active CLAIM, EX-20261128T224916Z (task ledger:licence-update), with scope README.md (update the licence section).\n   - **Level:** reported\n2. That scope is the same README.md Licence section this task (ledger:readme-edit) would edit, so the two tasks overlap and the scope cannot be narrowed to avoid it.\n   - **Level:** reported\n3. No CLAIM was posted for this task, and no branch, commit or pull request was created.\n   - **Level:** reported\n4. main was at eb91036d4e7fcb04409722f76c1cb58e757be6c3 when last read.\n   - **Level:** reported\n\n**Open decisions**: A person must decide whether EX-20261128T224916Z should be released or completed first, or whether this task should proceed alongside it. Once that is settled, this task can be re-run.\n",
+      "created_at": "2026-11-28T22:50:26Z",
+      "updated_at": "2026-11-28T22:50:26Z"
+    }
+  ]
+}

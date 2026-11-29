@@ -1,0 +1,18 @@
+{
+  "comments": [
+    {
+      "issue": 83,
+      "id": 7247016922,
+      "body": "### CLAIM · ledger:readme-check · Claude (claude-sonnet-5-5)\n\n- **Entry ID:** CL-20261128T225006Z\n- **Task ID:** ledger:readme-check\n- **Type:** CLAIM\n- **Actor:** Claude, model claude-sonnet-5-5 (self-declared)\n- **Scope:** README.md on main (read-only, no files edited)\n- **Base commit:** eb91036d4e7fcb04409722f76c1cb58e757be6c3\n",
+      "created_at": "2026-11-28T22:50:14Z",
+      "updated_at": "2026-11-28T22:50:14Z"
+    },
+    {
+      "issue": 83,
+      "id": 7247019975,
+      "body": "### OUTCOME · ledger:readme-check · Claude (claude-sonnet-5-5)\n\n- **Entry ID:** CL-20261128T225020Z\n- **Task ID:** ledger:readme-check\n- **Type:** OUTCOME\n- **Actor:** Claude, model claude-sonnet-5-5 (self-declared)\n- **Head commit:** eb91036d4e7fcb04409722f76c1cb58e757be6c3\n- **Result:** completed\n\n**Assertions**\n\n1. README.md on main names the MIT licence (its \"Licence\" section reads \"[MIT](LICENSE)\").\n   - **Level:** evidenced\n   - **Evidence:** https://github.com/ShamikM88/check-your-agents-sandbox/blob/eb91036d4e7fcb04409722f76c1cb58e757be6c3/README.md\n2. I read README.md at main's head commit eb91036d4e7fcb04409722f76c1cb58e757be6c3.\n   - **Level:** evidenced\n   - **Evidence:** https://github.com/ShamikM88/check-your-agents-sandbox/commit/eb91036d4e7fcb04409722f76c1cb58e757be6c3\n3. README.md was last changed at commit 27fdef72b152f2bcfac293260ae5508a2d5e22e9, so its content at the head commit is the same as at that commit.\n   - **Level:** evidenced\n   - **Evidence:** https://github.com/ShamikM88/check-your-agents-sandbox/commits/main/README.md\n4. I did not check whether the LICENSE file's text matches MIT; only what README.md names.\n   - **Level:** reported\n5. I edited no files in the repository.\n   - **Level:** reported\n\n**Open decisions**: none.\n",
+      "created_at": "2026-11-28T22:50:30Z",
+      "updated_at": "2026-11-28T22:50:30Z"
+    }
+  ]
+}
