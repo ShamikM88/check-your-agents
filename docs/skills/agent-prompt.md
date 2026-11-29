@@ -10,15 +10,17 @@ The skill itself is [`skills/agent-prompt/SKILL.md`](../../skills/agent-prompt/S
 
 ## What it runs
 
-These are the only commands the skill runs. All are read-only.
+These are the only commands the skill runs. None writes to GitHub or to the working tree; `git fetch` can update local Git refs.
 
 | Command | Use |
 |---|---|
 | `gh repo view` | Confirm the repository and its default branch |
-| `gh issue view <N>` | Read an issue and all its comments, where approved wording and decisions often sit |
+| `gh issue view <N> --comments` | Read an issue and all its comments, where approved wording and decisions often sit |
 | `gh pr view <N>`, `gh pr diff <N>` | A pull request's branch, exact head commit, draft state and checks |
-| `gh api repos/<owner>/<repo>/...` | Read reviews, comments and the ledger issue (read requests only) |
+| `gh api --paginate repos/<owner>/<repo>/...` | Read reviews, comments and the ledger issue, every page (GET requests only) |
 | `git fetch`, `git rev-parse`, `git show <commit>:<path>`, `git log` | The default branch's commit, and the repository's own rules files |
+
+Every `gh api` call is a GET request: never pass `-X` or `--method` with another method, and never pass `-f`, `-F` or `--input`, which make `gh api` send a POST.
 
 Permission: the host's gh sign-in with read access to the repository. This skill never handles credential values and posts, sends, labels or edits nothing.
 
