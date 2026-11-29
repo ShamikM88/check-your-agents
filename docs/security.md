@@ -22,6 +22,7 @@ This page says what Check Your Agents reads, what it writes and what it never to
 | [`agent-ledger`](skills/agent-ledger.md) | `gh issue view`, `gh issue comment`, `git rev-parse HEAD`, `date -u` | The host's gh sign-in with read and comment access to the ledger issue. It never handles credential values. |
 | [`collect-reviews`](skills/collect-reviews.md) | `gh repo view`, `gh pr view`, `gh pr diff`, `gh api` (read requests only), `git fetch`, `git show`, `git diff`, `git log` | The host's gh sign-in with read access to the repository. It posts, replies, resolves, approves and edits nothing. |
 | [`verify-claims`](skills/verify-claims.md) | `gh repo view`, `gh pr list`, `gh pr view`, `gh issue list`, `gh issue view`, `gh run list`, `gh api` (read requests only), `git fetch`, `git log`, `git show`, `git rev-list`, `git rev-parse`, `git ls-files` | The host's gh sign-in with read access to the repository. It changes nothing on GitHub. |
+| [`decision-brief`](skills/decision-brief.md) (draft for 0.3) | `gh repo view`, `gh issue view --comments`, `gh pr view`, `gh pr diff`, `gh api` (GET requests only), `git fetch`, `git show`, `git diff`, `git log` | The host's gh sign-in with read access to the repository. It posts, labels, closes and edits nothing. |
 
 The paste-in block installs nothing and runs nothing: it is text for an agent to follow, and the agent's own tools decide what it can do.
 
