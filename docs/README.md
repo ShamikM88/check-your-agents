@@ -4,7 +4,7 @@ Every page in `docs/` and `docs/skills/`, in the order a new reader needs them.
 
 ## Start here
 
-- [Getting started](getting-started.md): a first valid claim with nothing to install. The aim is 15 minutes; the timed run that checks it has not passed yet ([#10](../../issues/10)).
+- [Getting started](getting-started.md): a first valid claim with nothing to install. A timed run by a fresh agent posted its first valid claim in under a minute ([#10](../../issues/10)).
 - [Paste-in block](paste-in-block.md): instructions you paste into any agent so that it keeps the ledger.
 - [Reference ledger](reference-ledger.md): a worked, synthetic ledger on real GitHub comments.
 - [Compatibility](compatibility.md): which tools were tested at which of the four levels, counted from the graded runs.

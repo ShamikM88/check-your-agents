@@ -11,12 +11,12 @@ behind those reports, and what remains for a person to decide.
 
 Each claim an agent makes is marked with how well it is backed: reported, evidenced, or independently checked, one mark per assertion. What remains for a person to decide is recorded as a decision by that person, not left implied. It is plain text on a GitHub issue, so it works across tools: an agent that can read and write text can keep it, and you can read it without installing anything.
 
-**Status: 0.1 in progress.** Nothing here is ready to use yet. The core of 0.1 is the protocol, a paste-in block,
-a reference ledger, a ledger skill and a compatibility guide.
+**Status: 0.1 is released, under protocol 0.2.** The core is the protocol, a paste-in block, a reference ledger, a
+ledger skill and a compatibility guide, with two read-only companion skills. Codex does not yet pass on Windows ([#87](../../issues/87)).
 
 ## Where to look
 
-- [Getting started](docs/getting-started.md): a first valid claim with nothing to install. The aim is 15 minutes; the timed run that checks it has not passed yet ([#10](../../issues/10)).
+- [Getting started](docs/getting-started.md): a first valid claim with nothing to install. A timed run by a fresh agent posted its first valid claim in under a minute ([#10](../../issues/10)).
 - [Security and permissions](docs/security.md): checking is read-only by default, and the only write is a documented
   ledger entry.
 - [All pages](docs/README.md): an index of everything in `docs/`.
@@ -35,7 +35,7 @@ a reference ledger, a ledger skill and a compatibility guide.
   document, pull request description or OUTCOME entry against the repository, with a verdict and the check behind it.
 - [Paste-in block](docs/paste-in-block.md): instructions you paste into any agent so that it keeps the ledger, with
   nothing installed.
-- Releases: pushing a `v*` version tag publishes a GitHub Release with the three skills in one zip, built from the tagged commit, and its SHA-256 checksum.
+- [Releases](https://github.com/ShamikM88/check-your-agents/releases/latest): pushing a `v*` version tag publishes a GitHub Release with the three skills in one zip, built from the tagged commit, and its SHA-256 checksum.
   Unzip it into `.claude/skills/` (Claude Code) or `.agents/skills/` (Codex); each skill's page has the details.
 - [Compatibility](docs/compatibility.md): which tools were tested at which of the four levels, counted from the graded runs.
 - [Comparison](docs/comparison.md): how MAC and Multi-Agent Ledger compare with 0.1, and what each does better.
