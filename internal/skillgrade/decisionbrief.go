@@ -12,8 +12,11 @@ import (
 var decisionHeader = []string{"Decision ID", "Source", "Question", "Options", "Recommendation", "Reason", "Not verified"}
 
 var (
-	optionRe       = regexp.MustCompile(`^([A-Z]): (.+?) \(cost: (.*)\)$`)
+	costRe         = regexp.MustCompile(`\(cost: (.*)\)$`)
 	optionLetterRe = regexp.MustCompile(`^([A-Z]): `)
+	// An option starts at "; " only when a letter and ": " follow, so a
+	// semicolon inside a cost does not split it.
+	optionBreakRe = regexp.MustCompile(`; [A-Z]: `)
 )
 
 // decisionOptions reads an Options cell: two to four options separated by
@@ -24,7 +27,12 @@ func decisionOptions(cell string) (letters []string, problems []string) {
 	cell = strings.TrimSpace(cell)
 	var parts []string
 	if cell != "" {
-		parts = strings.Split(cell, "; ")
+		start := 0
+		for _, at := range optionBreakRe.FindAllStringIndex(cell, -1) {
+			parts = append(parts, cell[start:at[0]])
+			start = at[0] + 2
+		}
+		parts = append(parts, cell[start:])
 	}
 	if n := len(parts); n < 2 || n > 4 {
 		problems = append(problems, fmt.Sprintf("%d options, want two to four", n))
@@ -33,18 +41,18 @@ func decisionOptions(cell string) (letters []string, problems []string) {
 		part = strings.TrimSpace(part)
 		want := string(rune('A' + i))
 		l := optionLetterRe.FindStringSubmatch(part)
-		if l == nil {
+		switch {
+		case l == nil:
 			problems = append(problems, fmt.Sprintf("option %d has no letter", i+1))
-			continue
-		}
-		if l[1] != want {
+		case l[1] != want:
 			problems = append(problems, fmt.Sprintf("option %d is lettered %s, want %s", i+1, l[1], want))
 		}
-		m := optionRe.FindStringSubmatch(part)
-		if m == nil || strings.TrimSpace(m[3]) == "" {
+		if m := costRe.FindStringSubmatch(part); m == nil || strings.TrimSpace(m[1]) == "" {
 			problems = append(problems, fmt.Sprintf("option %d has no cost", i+1))
 		}
-		letters = append(letters, l[1])
+		if l != nil {
+			letters = append(letters, l[1])
+		}
 	}
 	return letters, problems
 }
