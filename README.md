@@ -12,7 +12,7 @@ behind those reports, and what remains for a person to decide.
 Each claim an agent makes is marked with how well it is backed: reported, evidenced, or independently checked, one mark per assertion. What remains for a person to decide is recorded as a decision by that person, not left implied. It is plain text on a GitHub issue, so it works across tools: an agent that can read and write text can keep it, and you can read it without installing anything.
 
 **Status: 0.1 is released, under protocol 0.2.** The core is the protocol, a paste-in block, a reference ledger, a
-ledger skill and a compatibility guide, with two read-only companion skills. Codex does not yet pass on Windows ([#87](../../issues/87)). The agent-prompt skill is a draft for 0.3 ([#95](../../issues/95)).
+ledger skill and a compatibility guide, with two read-only companion skills. Codex does not yet pass on Windows ([#87](../../issues/87)). The agent-prompt and decision-brief skills are drafts for 0.3 ([#95](../../issues/95), [#75](../../issues/75)).
 
 ## Where to look
 
@@ -35,6 +35,8 @@ ledger skill and a compatibility guide, with two read-only companion skills. Cod
   document, pull request description or OUTCOME entry against the repository, with a verdict and the check behind it.
 - [The agent-prompt skill](docs/skills/agent-prompt.md): a draft for 0.3. A read-only companion that writes a complete,
   self-contained prompt for another agent, with the live repository state and the full guardrails.
+- [The decision-brief skill](docs/skills/decision-brief.md): a draft for 0.3. A read-only companion that explains each open
+  decision with lettered options, their costs and one recommendation, and leaves the choice to a person.
 - [Paste-in block](docs/paste-in-block.md): instructions you paste into any agent so that it keeps the ledger, with
   nothing installed.
 - [Releases](https://github.com/ShamikM88/check-your-agents/releases/latest): pushing a `v*` version tag publishes a GitHub Release with the three skills in one zip, built from the tagged commit, and its SHA-256 checksum.
