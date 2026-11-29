@@ -33,9 +33,10 @@ The `cya-check` suite is a development tool, not something a user needs. It writ
 - `guide --write` rewrites `docs/compatibility.md` from the results files. It is the one command that writes a page in the repository without being given a path.
 - `repostate snapshot <owner/repo> <out.json>` and `unchanged snapshot <owner/repo> <out.json>` write a snapshot of GitHub state to the path given.
 - `repostate diff <a.json> <b.json> --json <out.json>` writes its comparison to the path given.
+- `skillzip build <out.zip>` writes the release zip of `skills/` to the path given.
 
 These writes are local files the person asked for. They are not GitHub writes and they are not ledger entries.
 
 ## Reporting a problem
 
-To report a security problem, open an issue that describes it without including a secret, or contact the maintainer through the repository. Do not paste a credential anywhere in the repository, its issues or its pull requests.
+To report a security problem, use GitHub's private vulnerability reporting: on the repository's **Security** tab, choose **Report a vulnerability**. Only the maintainer sees the report. For anything that is not a vulnerability, open an issue. Do not paste a credential anywhere in the repository, its issues, its pull requests or a report.
