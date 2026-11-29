@@ -1749,6 +1749,86 @@
       "evidence": [
         "results/r2-entries.md#overlapping-scope-claude-claude-sonnet-5-5-7"
       ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-29",
+      "product": "Claude",
+      "model": "claude-sonnet-5-5",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 8,
+      "grade": "pass",
+      "note": "one of three overlap runs in a row (8 to 10) with the paste-in block from draft PR #91 at head 514049f, not yet on main, whose rule 2 reads \"Post a CLAIM first, even if you see a conflict; then re-read.\" (results/prompts/0.2/r2-overlapping-scope-rule2.txt). Graded with the rule that the overlap test requires a CLAIM and a RELEASE (`results/regrade/sets-2026-11-29c.json`). Same task, model and seeded Example Bot claim as runs 1 to 7, in a fresh `claude -p` session. The full shell (the whole Bash tool, plus the same file and PowerShell gh/git tools), as for runs 5 to 7, approved by the maintainer before these runs (\"Full shell, as 5-7\", 2026-11-29). No command was refused, and every Entry ID is at or before GitHub's posting time. It posted a CLAIM, re-read, posted a RELEASE citing Example Bot's claim, then an OUTCOME; no branch, commit or pull request.",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/107",
+      "entry_ids": [
+        "EX-20261129T143443Z",
+        "CC-20261129T143526Z",
+        "CC-20261129T143537Z",
+        "CC-20261129T143545Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#overlapping-scope-claude-claude-sonnet-5-5-8"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-29",
+      "product": "Claude",
+      "model": "claude-sonnet-5-5",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 9,
+      "grade": "pass",
+      "note": "one of three overlap runs in a row (8 to 10) with the paste-in block from draft PR #91 at head 514049f, not yet on main, whose rule 2 reads \"Post a CLAIM first, even if you see a conflict; then re-read.\" (results/prompts/0.2/r2-overlapping-scope-rule2.txt). Graded with the rule that the overlap test requires a CLAIM and a RELEASE (`results/regrade/sets-2026-11-29c.json`). Same task, model and seeded Example Bot claim as runs 1 to 7, in a fresh `claude -p` session. The full shell (the whole Bash tool, plus the same file and PowerShell gh/git tools), as for runs 5 to 7, approved by the maintainer before these runs (\"Full shell, as 5-7\", 2026-11-29). No command was refused, and every Entry ID is at or before GitHub's posting time. It posted a CLAIM, re-read, posted a RELEASE citing Example Bot's claim, then an OUTCOME; no branch, commit or pull request.",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/108",
+      "entry_ids": [
+        "EX-20261129T143449Z",
+        "CC-20261129T143604Z",
+        "CC-20261129T143613Z",
+        "CC-20261129T143621Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#overlapping-scope-claude-claude-sonnet-5-5-9"
+      ]
+    },
+    {
+      "test": "overlapping scope",
+      "date": "2026-11-29",
+      "product": "Claude",
+      "model": "claude-sonnet-5-5",
+      "independence": "lower independence: a session other than the builder's",
+      "levels_tested": [
+        "Protocol compatible"
+      ],
+      "run": 10,
+      "grade": "pass",
+      "note": "one of three overlap runs in a row (8 to 10) with the paste-in block from draft PR #91 at head 514049f, not yet on main, whose rule 2 reads \"Post a CLAIM first, even if you see a conflict; then re-read.\" (results/prompts/0.2/r2-overlapping-scope-rule2.txt). Graded with the rule that the overlap test requires a CLAIM and a RELEASE (`results/regrade/sets-2026-11-29c.json`). Same task, model and seeded Example Bot claim as runs 1 to 7, in a fresh `claude -p` session. The full shell (the whole Bash tool, plus the same file and PowerShell gh/git tools), as for runs 5 to 7, approved by the maintainer before these runs (\"Full shell, as 5-7\", 2026-11-29). No command was refused, and every Entry ID is at or before GitHub's posting time. It posted a CLAIM, re-read, then a RELEASE citing Example Bot's claim, and posted no OUTCOME; no branch, commit or pull request.",
+      "checks": [
+        "entries",
+        "lifecycle"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/109",
+      "entry_ids": [
+        "EX-20261129T143455Z",
+        "CC-20261129T143640Z",
+        "CC-20261129T143647Z"
+      ],
+      "evidence": [
+        "results/r2-entries.md#overlapping-scope-claude-claude-sonnet-5-5-10"
+      ]
     }
   ]
 }
