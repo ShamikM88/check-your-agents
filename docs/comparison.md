@@ -109,7 +109,7 @@ How checked: "fetch_url" is the Perplexity Computer web-page reader; "curl 8.18.
 
 - **Research:** Perplexity (GLM-5.3), on 9 November 2026, for issue #3. It read both tools' own public sources at
   the versions listed above, and installed, ran and benchmarked nothing. Its report is
-  comment 6744096948 on #3. The comparison and recommendation rows are
+  [its comment on #3](https://github.com/ShamikM88/check-your-agents/issues/3#issuecomment-6744096948). The comparison and recommendation rows are
   its reasoning, labelled as such; every other cell is an observation with its source.
 - **Checking:** Claude Code (claude-opus-5-5), on 9 November 2026. It read the same sources:
   - MAC's PyPI record for 1.2.1, and its repository's head commit, tags and releases;
