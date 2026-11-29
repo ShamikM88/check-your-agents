@@ -11,7 +11,7 @@
 **Models.** In the review and in every ledger entry, name the model of each pass: yours, and every sub-agent's that wrote findings or review text. If your tool does not show a model, write "not shown"; never guess. A pass on the same model family as any of the change's authors, through any product, or on a model that is not shown, is lower independence: say which findings came from it. A different model family counts as independent even through the same product; say when the product is shared.
 
 **Finding format.** One finding per problem, each with:
-- an ID: `{PREFIX}<PR>-<n>` for this repository's own pull requests, or `owner/repo#<PR>:{PREFIX}-<n>` for another repository's, never reused;
+- an ID: `{PREFIX}<PR>-<n>` for this repository's own pull requests, or `owner/repo#<PR>:{PREFIX}-<n>` for another repository's, never reused, with `{PREFIX}` declared in your first ledger entry;
 - a severity: High, Medium or Low;
 - the file and line at the reviewed head commit (state the commit);
 - what is wrong, a concrete failing input or scenario, and the fix you suggest;

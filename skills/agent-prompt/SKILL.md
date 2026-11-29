@@ -22,13 +22,13 @@ You need the repository as `owner/repo`, the task type (build, review, design or
 
 ## Commands you may run
 
-These are the only commands this skill runs. None writes to GitHub or to the working tree (never pass `--output` to `git log`); `git fetch` can update local Git refs.
+These are the only commands this skill runs. None writes to GitHub or to the working tree (never pass `--output` to `git show` or `git log`); `git fetch` can update local Git refs.
 
 | Command | Use |
 |---|---|
 | `gh repo view` | Confirm the repository and its default branch |
 | `gh issue view <N> --comments` | Read an issue and all its comments, where approved wording and decisions often sit |
-| `gh pr view <N>`, `gh pr diff <N>` | A pull request's branch, exact head commit, draft state and checks |
+| `gh pr view <N> --json headRefName,headRefOid,isDraft,statusCheckRollup`, `gh pr diff <N>` | A pull request's branch, exact head commit, draft state and checks |
 | `gh api --paginate repos/<owner>/<repo>/...` | Read reviews, comments and the ledger issue, every page (GET requests only) |
 | `git fetch`, `git rev-parse`, `git show <commit>:<path>`, `git log` | The default branch's commit, and the repository's own rules files |
 
