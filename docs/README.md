@@ -22,6 +22,7 @@ Every page in `docs/` and `docs/skills/`, in the order a new reader needs them.
 - [The agent-ledger skill](skills/agent-ledger.md): keeps the ledger for tools that load skills, such as Claude Code. Codex uses the same skill format, but no Codex run was made for 0.1.
 - [The collect-reviews skill](skills/collect-reviews.md): a read-only companion that gathers every review of a pull request into one checked findings table.
 - [The verify-claims skill](skills/verify-claims.md): a read-only companion that checks each factual claim against the repository, with a verdict and the check behind it.
+- [The agent-prompt skill](skills/agent-prompt.md): a draft for 0.3. A read-only companion that writes a complete prompt for another agent, with the live repository state and the full guardrails.
 - [The decision-brief skill](skills/decision-brief.md): a draft for 0.3. A read-only companion that explains each open decision with lettered options, their costs and one recommendation.
 
 ## How it is built and checked

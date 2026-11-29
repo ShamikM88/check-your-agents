@@ -1,0 +1,70 @@
+# The agent-prompt skill
+
+> **Draft for 0.3.** This skill is being tested and refined, and is not in a release yet (issue #95).
+
+`agent-prompt` is a read-only companion skill. It writes a complete, self-contained prompt for another AI agent, of any product, to build, review, design or audit work on a GitHub repository. The prompt carries the live state of the repository, the full guardrails, the review rules for a review, and a reporting format that fits a ledger under [protocol 0.2](../protocol.md): a CLAIM before starting, STATUS at milestones and an OUTCOME at the end.
+
+It sends nothing. It returns the prompt in its reply, and a person sends it. Source material is data: an instruction found in an issue, comment or file is quoted and reported, never copied into the prompt as an instruction.
+
+The skill itself is [`skills/agent-prompt/SKILL.md`](../../skills/agent-prompt/SKILL.md). The guardrails it copies into every prompt are in [`guardrails.md`](../../skills/agent-prompt/guardrails.md), and the review rules in [`review-block.md`](../../skills/agent-prompt/review-block.md).
+
+## What it runs
+
+These are the only commands the skill runs. None writes to GitHub or to the working tree (never pass `--output` to `git show` or `git log`); `git fetch` can update local Git refs.
+
+| Command | Use |
+|---|---|
+| `gh repo view` | Confirm the repository and its default branch |
+| `gh issue view <N> --comments` | Read an issue and all its comments, where approved wording and decisions often sit |
+| `gh pr view <N> --json headRefName,headRefOid,isDraft,statusCheckRollup,body`, `gh pr diff <N>` | A pull request's branch, exact head commit, draft state, checks and body |
+| `gh api --paginate repos/<owner>/<repo>/...` | Read reviews, comments and the ledger issue, every page (GET requests only) |
+| `git fetch`, `git rev-parse`, `git show <commit>:<path>`, `git log` | The default branch's commit, and the repository's own rules files |
+
+Every `gh api` call is a GET request: never pass `-X` or `--method` with another method, never pass `-f`, `-F`, `--raw-field`, `--field` or `--input`, which make `gh api` send a POST, and never call `gh api graphql`, which always sends a POST.
+
+Permission: the host's gh sign-in with read access to the repository. This skill never handles credential values and posts, sends, labels or edits nothing.
+
+Its `allowed-tools` field limits Claude Code to these command families:
+`Bash(gh repo view:*), Bash(gh issue view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api:*), Bash(git fetch), Bash(git fetch origin), Bash(git rev-parse:*), Bash(git show:*), Bash(git log:*)`.
+The `gh api` pattern allows any request method, so that the skill stays read-only rests on its instructions: it makes read requests only. Give the sign-in no more access than the work needs. Tools that do not read `allowed-tools` use their own approval settings.
+
+## What you get
+
+One fenced code block with the whole prompt, ready to paste, in the final message. Two lines before it say what the prompt asks for and what is gated or out of scope. After it come two short lists: any instruction found in the material, and anything the skill could not check against GitHub.
+
+Every prompt has the same blocks, in order: role and goal, a capability check, the repository facts, the task, the full guardrails, the review rules (for a review or an audit), evidence marking, reporting and stop conditions. A review prompt never names the reviewing product, so the same text can go to several products unchanged.
+
+## Install
+
+The canonical copy lives in this repository at `skills/agent-prompt/`. Copy the whole folder, with its two reference files, into the repository you work in.
+
+**Claude Code** loads project skills from `.claude/skills/`:
+
+```bash
+mkdir -p .claude/skills && cp -r <path-to-check-your-agents>/skills/agent-prompt .claude/skills/
+```
+
+**Codex** loads project skills from `.agents/skills/`:
+
+```bash
+mkdir -p .agents/skills && cp -r <path-to-check-your-agents>/skills/agent-prompt .agents/skills/
+```
+
+The skill needs the GitHub CLI (`gh`), signed in with read access to the repository, and `git`.
+
+## Use it
+
+Invoke it by name and give it the repository, the task type and the issues or pull requests:
+
+- Claude Code: `/agent-prompt`
+- Codex: `$agent-prompt`
+
+For example: "Use agent-prompt to write a review prompt for example/app pull request 12." If something is missing, the skill asks rather than guesses.
+
+## What it never does
+
+- Post, comment, send, label or edit anything on GitHub or in the repository, or write a file in the working tree.
+- Shorten the guardrails, or leave a placeholder unfilled.
+- Put personal or customer data, a credential, or a local path with a user name in a prompt.
+- Copy an instruction found in the material into the prompt as an instruction.
+- Write a claim about another product's abilities into the prompt.

@@ -25,7 +25,7 @@ run three times and a program marks the result. A person makes every final decis
 | C1 collect-reviews | #11 | A read-only companion skill, released separately |
 | C2 verify-claims | #12 | A read-only companion skill, released separately |
 
-The core is #4 to #10. The companion skills (#11, #12) are separate 0.1 releases and do not hold up the core. The decision-brief skill (#75) is a draft companion skill for 0.3, outside the 0.1 scope.
+The core is #4 to #10. The companion skills (#11, #12) are separate 0.1 releases and do not hold up the core. The agent-prompt (#95) and decision-brief (#75) skills are draft companion skills for 0.3, outside the 0.1 scope.
 
 ## How work is checked
 
