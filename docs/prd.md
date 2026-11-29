@@ -2,6 +2,8 @@
 
 2026-11-07 · Shamik Mukherjee
 
+> **A snapshot.** This PRD records the plan as it was agreed. Apart from Appendix A, the protocol, it is not updated as the product changes. For the current scope, see the [README](../README.md) and the open issues.
+
 This copy is the repository record of the PRD. Appendix A is the protocol, now 0.2; changes to it are versioned protocol changes. The 0.1 text is kept in [`protocol-0.1.md`](protocol-0.1.md).
 
 **Check Your Agents is an open-source accountability protocol for multi-agent work.** It is a lightweight, tool-independent record of what AI agents were asked to do, what they report doing, the evidence behind those reports, and what remains for a person to decide. There's no hosted platform, no agent orchestration, and no need to take an agent's report on trust, because the record shows the evidence behind it.
