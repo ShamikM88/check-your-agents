@@ -10,7 +10,7 @@ The skill itself is [`skills/decision-brief/SKILL.md`](../../skills/decision-bri
 
 ## What it runs
 
-These are the only commands the skill runs. None writes to GitHub or to the working tree; `git fetch` can update local Git refs.
+These are the only commands the skill runs. None writes to GitHub or to the working tree (never pass `--output` to `git diff` or `git log`); `git fetch` can update local Git refs.
 
 | Command | Use |
 |---|---|
@@ -20,7 +20,7 @@ These are the only commands the skill runs. None writes to GitHub or to the work
 | `gh api --paginate repos/<owner>/<repo>/...` | Read a pull request's reviews (`pulls/<N>/reviews`), inline comments (`pulls/<N>/comments`) and conversation (`issues/<N>/comments`), every page (GET requests only) |
 | `git fetch`, `git show <commit>:<path>`, `git diff`, `git log` | Read the code at a commit |
 
-Every `gh api` call is a GET request: never pass `-X` or `--method` with another method, and never pass `-f`, `-F` or `--input`, which make `gh api` send a POST.
+Every `gh api` call is a GET request: never pass `-X` or `--method` with another method, never pass `-f`, `-F`, `--raw-field`, `--field` or `--input`, which make `gh api` send a POST, and never call `gh api graphql`, which always sends a POST.
 
 Permission: the host's gh sign-in with read access to the repository. This skill never handles credential values and posts, labels, closes or edits nothing.
 
