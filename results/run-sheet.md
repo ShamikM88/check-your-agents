@@ -177,8 +177,12 @@ graded and written with `cya-check regrade <set> <dir> --protocol 0.2 --write`.
 - **Snapshots.** `snapshot.json` is the repository-wide `unchanged snapshot` filtered to the run's own issue
   before it was committed, so other sandbox comments are not copied into this repository. The regrader reads only
   that issue's comments either way.
-- **Codex.** The three Codex runs were not made. Under `codex exec -s workspace-write`, gh cannot read its own
-  configuration ("Access is denied"), so the agent cannot read or post the ledger. Their ledgers (#94 to #96) are
-  open and seeded, unused.
+- **Codex.** Three runs on 2026-11-29 (sandbox #94 to #96), Codex CLI 0.172.0 on gpt-6-luna, with the skill in
+  `.agents/skills`. The maintainer started each turn from their own PowerShell window, which held a fine-grained token
+  limited to the sandbox, under `codex exec -s workspace-write` with network access on, an empty per-run
+  `GH_CONFIG_DIR`, and `shell_environment_policy.ignore_default_excludes=true` so the token reached `gh`. The token
+  never reached Claude or a file. A first attempt on #94 posted nothing (HTTP 401, wrong token value) and is not a
+  run. GitHub stored Codex's heading middots as `?` (the console code page), so the checks read none of its comments
+  as entries.
 - **Outside writes.** Another session's timed first runs (#81, #97) wrote to the sandbox during R4 runs 8 and 9,
   which therefore fail `repostate`. Run 11 was added; runs 10 and 11 had no outside writes.

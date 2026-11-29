@@ -244,6 +244,48 @@
               ],
               "run": 11,
               "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/98"
+            },
+            {
+              "directory": "scripted-sequence/codex-gpt-6-luna-1",
+              "date": "2026-11-29",
+              "product": "Codex",
+              "model": "gpt-6-luna",
+              "version": "0.172.0",
+              "independence": "independent",
+              "levels_tested": [
+                "Skill compatible",
+                "Ledger integrated"
+              ],
+              "run": 1,
+              "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/94"
+            },
+            {
+              "directory": "scripted-sequence/codex-gpt-6-luna-2",
+              "date": "2026-11-29",
+              "product": "Codex",
+              "model": "gpt-6-luna",
+              "version": "0.172.0",
+              "independence": "independent",
+              "levels_tested": [
+                "Skill compatible",
+                "Ledger integrated"
+              ],
+              "run": 2,
+              "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/95"
+            },
+            {
+              "directory": "scripted-sequence/codex-gpt-6-luna-3",
+              "date": "2026-11-29",
+              "product": "Codex",
+              "model": "gpt-6-luna",
+              "version": "0.172.0",
+              "independence": "independent",
+              "levels_tested": [
+                "Skill compatible",
+                "Ledger integrated"
+              ],
+              "run": 3,
+              "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/96"
             }
           ]
         }
