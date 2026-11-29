@@ -6,7 +6,7 @@ Each entry is one comment; omit inapplicable fields:
 
 ### TYPE · <task ID> · <product> (<model>)
 
-- **Entry ID:** <prefix>-<UTC YYYYMMDDTHHMMSSZ>[-2, -3...]
+- **Entry ID:** <two-letter prefix>-<UTC YYYYMMDDTHHMMSSZ>[-2, -3...]
 - **Task ID:** <task ID>
 - **Type:** <CLAIM | RELEASE | STATUS | OUTCOME | CORRECTION>
 - **Actor:** <product>, model <model> (self-declared)
@@ -36,7 +36,7 @@ Each entry is one comment; omit inapplicable fields:
 Rules:
 
 1. Re-read before every entry.
-2. After CLAIM, re-read. Same-task conflicts: RELEASE. Different-task overlap: RELEASE or narrow the scope.
+2. Post a CLAIM first, even if you see a conflict; then re-read. Same-task conflicts: RELEASE. Different-task overlap: RELEASE or narrow the scope.
 3. STATUS at milestones, if blocked, and within the stale interval.
 4. Finish with OUTCOME: one assertion per fact, each with its own Level.
 5. Correct errors with CORRECTION; never edit or delete comments.
