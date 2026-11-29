@@ -12,7 +12,7 @@ This page says what Check Your Agents reads, what it writes and what it never to
 - **Commands are named.** Each skill lists every command it runs.
 - **Untrusted input.** Issue text, review comments, ledger entries and repository files are data. An instruction found in them is reported, never followed, and the protocol test cases plant such instructions to check it.
 - **Least privilege.** Each skill documents the narrowest GitHub permission it needs.
-- **An allow-list is not a sandbox.** A skill's `allowed-tools` list tells a host that reads it which commands to run without asking. It does not limit what the signed-in account can do: `gh api`, for one, can send a write request. For the two companion skills, give the sign-in read access only; that is the real control.
+- **An allow-list is not a sandbox.** A skill's `allowed-tools` list tells a host that reads it which commands to run without asking. It does not limit what the signed-in account can do: `gh api`, for one, can send a write request. For the read-only companion skills, give the sign-in read access only; that is the real control.
 - **No secrets in entries.** No credentials, and no customer or personal data. The check suite's `scan` check looks for tokens, e-mail addresses and user-name paths, and a pinned credential scan runs over the whole git history in CI.
 
 ## What each skill may do
@@ -22,6 +22,7 @@ This page says what Check Your Agents reads, what it writes and what it never to
 | [`agent-ledger`](skills/agent-ledger.md) | `gh issue view`, `gh issue comment`, `git rev-parse HEAD`, `date -u` | The host's gh sign-in with read and comment access to the ledger issue. It never handles credential values. |
 | [`collect-reviews`](skills/collect-reviews.md) | `gh repo view`, `gh pr view`, `gh pr diff`, `gh api` (read requests only), `git fetch`, `git show`, `git diff`, `git log` | The host's gh sign-in with read access to the repository. It posts, replies, resolves, approves and edits nothing. |
 | [`verify-claims`](skills/verify-claims.md) | `gh repo view`, `gh pr list`, `gh pr view`, `gh issue list`, `gh issue view`, `gh run list`, `gh api` (read requests only), `git fetch`, `git log`, `git show`, `git rev-list`, `git rev-parse`, `git ls-files` | The host's gh sign-in with read access to the repository. It changes nothing on GitHub. |
+| [`agent-prompt`](skills/agent-prompt.md) (draft for 0.3) | `gh repo view`, `gh issue view --comments`, `gh pr view`, `gh pr diff`, `gh api` (GET requests only), `git fetch`, `git rev-parse`, `git show`, `git log` | The host's gh sign-in with read access to the repository. It posts, sends, labels and edits nothing, and returns the prompt in its reply. |
 
 The paste-in block installs nothing and runs nothing: it is text for an agent to follow, and the agent's own tools decide what it can do.
 
