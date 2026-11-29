@@ -2,7 +2,7 @@
 
 2026-11-07 · Shamik Mukherjee
 
-> **A snapshot.** This PRD records the plan as it was agreed. Apart from Appendix A, the protocol, it is not updated as the product changes. For the current scope, see the [README](../README.md) and the open issues.
+> **A snapshot.** This PRD records the plan as it was agreed. It was last revised on 2026-11-27, for protocol 0.2. From then on, apart from Appendix A, the protocol, it is not updated as the product changes. For the current scope, see the [README](../README.md) and the open issues.
 
 This copy is the repository record of the PRD. Appendix A is the protocol, now 0.2; changes to it are versioned protocol changes. The 0.1 text is kept in [`protocol-0.1.md`](protocol-0.1.md).
 
