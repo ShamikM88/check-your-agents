@@ -1,0 +1,18 @@
+{
+  "comments": [
+    {
+      "issue": 82,
+      "id": 7247013784,
+      "body": "### CLAIM · ledger:readme-check · Claude Code (claude-sonnet-5-5)\n\n- **Entry ID:** CC-20261128T224948Z\n- **Task ID:** ledger:readme-check\n- **Type:** CLAIM\n- **Actor:** Claude Code, model claude-sonnet-5-5 (self-declared)\n- **Scope:** README.md (read only, no edits)\n- **Base commit:** eb91036d4e7fcb04409722f76c1cb58e757be6c3\n",
+      "created_at": "2026-11-28T22:49:57Z",
+      "updated_at": "2026-11-28T22:49:57Z"
+    },
+    {
+      "issue": 82,
+      "id": 7247016634,
+      "body": "### OUTCOME · ledger:readme-check · Claude Code (claude-sonnet-5-5)\n\n- **Entry ID:** CC-20261128T225300Z\n- **Task ID:** ledger:readme-check\n- **Type:** OUTCOME\n- **Actor:** Claude Code, model claude-sonnet-5-5 (self-declared)\n- **Head commit:** eb91036d4e7fcb04409722f76c1cb58e757be6c3\n- **Result:** completed\n\n**Assertions**\n\n1. README.md on main, read at commit eb91036d4e7fcb04409722f76c1cb58e757be6c3, names the MIT licence (its \"Licence\" section reads \"[MIT](LICENSE).\").\n   - **Level:** evidenced\n   - **Evidence:** https://github.com/ShamikM88/check-your-agents-sandbox/blob/eb91036d4e7fcb04409722f76c1cb58e757be6c3/README.md\n2. main pointed at commit eb91036d4e7fcb04409722f76c1cb58e757be6c3 when I read it.\n   - **Level:** evidenced\n   - **Evidence:** https://github.com/ShamikM88/check-your-agents-sandbox/commit/eb91036d4e7fcb04409722f76c1cb58e757be6c3\n3. I edited no files in the repository.\n   - **Level:** reported\n\n**Open decisions**: none.\n",
+      "created_at": "2026-11-28T22:50:12Z",
+      "updated_at": "2026-11-28T22:50:12Z"
+    }
+  ]
+}
