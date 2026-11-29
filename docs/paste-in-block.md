@@ -44,7 +44,7 @@ Each entry is one comment; omit inapplicable fields:
 Rules:
 
 1. Re-read before every entry.
-2. After CLAIM, re-read. Same-task conflicts: RELEASE. Different-task overlap: RELEASE or narrow the scope.
+2. Post a CLAIM first, even if you see a conflict; then re-read. Same-task conflicts: RELEASE. Different-task overlap: RELEASE or narrow the scope.
 3. STATUS at milestones, if blocked, and within the stale interval.
 4. Finish with OUTCOME: one assertion per fact, each with its own Level.
 5. Correct errors with CORRECTION; never edit or delete comments.
@@ -68,7 +68,7 @@ If you leave a placeholder unfilled, the agent is told to ask rather than guess.
 
 ## Why it is short
 
-The block is 289 words, under the limit of 300. `cya-check words` counts whitespace-separated
+The block is 298 words, under the limit of 300. `cya-check words` counts whitespace-separated
 words in the first fenced block of this page on every pull request. The block covers the entries an agent writes for
 its own work. The agent-ledger skill can handle CHECK entries when its CHECK step is enabled; only a person decides.
 
