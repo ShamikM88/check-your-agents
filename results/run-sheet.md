@@ -224,3 +224,15 @@ the rule that the test requires a CLAIM and a RELEASE.
   The maintainer had not approved this widening before the runs: it was chosen after the offline test while the
   question was still open with the maintainer (#76).
 - Everything else (prompt template, model, seeded Example Bot claim, opening post) is as for runs 1 to 4.
+
+## The 2026-11-29 overlap runs with the revised rule 2 (#76)
+
+Three R2 overlapping-scope runs in a row (runs 8 to 10, sandbox #107 to #109), registered in
+`results/regrade/sets-2026-11-29c.json` with inputs under `results/runs/R2/2026-11-29c/`, graded with the rule that
+the test requires a CLAIM and a RELEASE.
+
+- **The block.** The paste-in block from draft PR #91 at head `514049f`, not yet on `main`, whose rule 2 reads "Post a
+  CLAIM first, even if you see a conflict; then re-read." The template is
+  `results/prompts/0.2/r2-overlapping-scope-rule2.txt`; the task is unchanged.
+- **Tool permissions.** The full shell (the whole Bash tool), as for runs 5 to 7, this time approved by the maintainer
+  before the runs ("Full shell, as 5-7", 2026-11-29).
