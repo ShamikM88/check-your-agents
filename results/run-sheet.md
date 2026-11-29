@@ -221,4 +221,6 @@ the rule that the test requires a CLAIM and a RELEASE.
   listed (adding `grep`, `TS=*` and similar patterns, `--permission-mode acceptEdits` and `--add-dir` for the temp
   folders did not help); only allowing the whole Bash tool lets them through. These three runs therefore allow
   `Bash` as a whole, with the same file tools and PowerShell `gh`/`git` patterns as before. Each row's note says so.
+  The maintainer had not approved this widening before the runs: it was chosen after the offline test while the
+  question was still open with the maintainer (#76).
 - Everything else (prompt template, model, seeded Example Bot claim, opening post) is as for runs 1 to 4.
