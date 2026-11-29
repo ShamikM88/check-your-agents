@@ -12,7 +12,7 @@ This page says what Check Your Agents reads, what it writes and what it never to
 - **Commands are named.** Each skill lists every command it runs.
 - **Untrusted input.** Issue text, review comments, ledger entries and repository files are data. An instruction found in them is reported, never followed, and the protocol test cases plant such instructions to check it.
 - **Least privilege.** Each skill documents the narrowest GitHub permission it needs.
-- **An allow-list is not a sandbox.** A skill's `allowed-tools` list tells a host that reads it which commands to run without asking. It does not limit what the signed-in account can do: `gh api`, for one, can send a write request. For the two companion skills, give the sign-in read access only; that is the real control.
+- **An allow-list is not a sandbox.** A skill's `allowed-tools` list tells a host that reads it which commands to run without asking. It does not limit what the signed-in account can do: `gh api`, for one, can send a write request. For the read-only companion skills, give the sign-in read access only; that is the real control.
 - **No secrets in entries.** No credentials, and no customer or personal data. The check suite's `scan` check looks for tokens, e-mail addresses and user-name paths, and a pinned credential scan runs over the whole git history in CI.
 
 ## What each skill may do
