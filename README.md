@@ -11,12 +11,12 @@ behind those reports, and what remains for a person to decide.
 
 Each claim an agent makes is marked with how well it is backed: reported, evidenced, or independently checked, one mark per assertion. What remains for a person to decide is recorded as a decision by that person, not left implied. It is plain text on a GitHub issue, so it works across tools: an agent that can read and write text can keep it, and you can read it without installing anything.
 
-**Status: 0.1 in progress.** Nothing here is ready to use yet. The core of 0.1 is the protocol, a paste-in block,
-a reference ledger, a ledger skill and a compatibility guide.
+**Status: 0.1 is released, under protocol 0.2.** The core is the protocol, a paste-in block, a reference ledger, a
+ledger skill and a compatibility guide, with two read-only companion skills. Codex does not yet pass on Windows ([#87](../../issues/87)).
 
 ## Where to look
 
-- [Getting started](docs/getting-started.md): a first valid claim with nothing to install. The aim is 15 minutes; the timed run that checks it has not passed yet ([#10](../../issues/10)).
+- [Getting started](docs/getting-started.md): a first valid claim with nothing to install. A timed run by a fresh agent posted its first valid claim in under a minute ([#10](../../issues/10)).
 - [Security and permissions](docs/security.md): checking is read-only by default, and the only write is a documented
   ledger entry.
 - [All pages](docs/README.md): an index of everything in `docs/`.
