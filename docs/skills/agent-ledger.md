@@ -24,7 +24,13 @@ Its `allowed-tools` field limits Claude Code to the same four commands:
 `Bash(gh issue view:*), Bash(gh issue comment:*), Bash(git rev-parse HEAD), Bash(date:*)`. Codex does not read that
 field, so in Codex you allow the four commands through its own approval settings.
 
-The Codex steps on this page are untested: no Codex run was made for 0.1 ([Compatibility](../compatibility.md)).
+Codex does not pass yet on Windows. In the protocol 0.2 runs (#86), Codex followed the skill's steps, but every entry
+it posted failed the checks. It piped each entry from Windows PowerShell 5.1 to `gh`, and PowerShell 5.1 turns characters
+outside ASCII into `?` on that pipe, so the `·` in each heading reached GitHub as `?`. When Codex used `cmd.exe`,
+`date -u` did not give the UTC time. Until the skill is fixed ([#87](../../../../issues/87)), a Windows host can try
+setting `$OutputEncoding = [System.Text.Encoding]::UTF8` in the shell Codex uses, or running it where a POSIX shell and
+UTF-8 are the default. These workarounds are untested. Codex has not been run on macOS or Linux
+([Compatibility](../compatibility.md)).
 
 These patterns limit which commands run, not which issue they act on: `gh issue comment` may target any issue the gh
 sign-in can reach. Keeping to the ledger issue rests on the skill's instructions, so a run that ignores them could
