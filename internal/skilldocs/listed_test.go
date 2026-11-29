@@ -14,9 +14,9 @@ import (
 func TestEverySkillIsListed(t *testing.T) {
 	root := filepath.Join("..", "..")
 	pages := map[string]string{ // page -> the link it uses for skill <name>
-		"README.md":        "(docs/skills/%s.md)",
-		"docs/README.md":   "(skills/%s.md)",
-		"docs/security.md": "(skills/%s.md)",
+		"README.md":        "](docs/skills/%s.md)",
+		"docs/README.md":   "](skills/%s.md)",
+		"docs/security.md": "](skills/%s.md)",
 	}
 	entries, err := os.ReadDir(filepath.Join(root, "skills"))
 	if err != nil {

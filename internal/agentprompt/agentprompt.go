@@ -30,25 +30,33 @@ func Used(text string) []string {
 // under the "## Placeholders" heading of skill, sorted. It is an error when
 // the section is missing.
 func Defined(skill string) ([]string, error) {
-	lines := strings.Split(strings.ReplaceAll(skill, "\r\n", "\n"), "\n")
-	start := -1
-	for i, l := range lines {
-		if strings.TrimSpace(l) == "## Placeholders" {
-			start = i + 1
-			break
-		}
-	}
-	if start < 0 {
-		return nil, errors.New(`SKILL.md has no "## Placeholders" section`)
-	}
+	in, fenced := false, false
+	found := false
 	seen := map[string]bool{}
-	for _, l := range lines[start:] {
+	for _, l := range strings.Split(strings.ReplaceAll(skill, "\r\n", "\n"), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "```") {
+			fenced = !fenced
+			continue
+		}
+		if fenced {
+			continue // an example in a code fence is not the table
+		}
 		if strings.HasPrefix(l, "## ") {
-			break
+			if in {
+				break
+			}
+			in = strings.TrimSpace(l) == "## Placeholders"
+			found = found || in
+			continue
 		}
-		if m := rowRe.FindStringSubmatch(l); m != nil {
-			seen[m[1]] = true
+		if in {
+			if m := rowRe.FindStringSubmatch(l); m != nil {
+				seen[m[1]] = true
+			}
 		}
+	}
+	if !found {
+		return nil, errors.New(`SKILL.md has no "## Placeholders" section`)
 	}
 	return sorted(seen), nil
 }

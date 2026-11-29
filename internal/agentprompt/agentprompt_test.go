@@ -28,6 +28,17 @@ func TestDefinedReadsOnlyThePlaceholderTable(t *testing.T) {
 	}
 }
 
+func TestDefinedIgnoresFencedExamples(t *testing.T) {
+	skill := "## Placeholders\n\n```\n| {FENCED} | an example |\n## Not a heading\n```\n\n| Placeholder | Value |\n|---|---|\n| {PRODUCT} | the product |\n"
+	got, err := Defined(skill)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"PRODUCT"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("Defined = %v, want %v", got, want)
+	}
+}
+
 func TestDefinedFailsWithoutAPlaceholderTable(t *testing.T) {
 	if _, err := Defined("# A skill\n\nNo table here.\n"); err == nil {
 		t.Fatal("Defined: want an error when there is no Placeholders section")
