@@ -9,7 +9,7 @@ The skill itself is [`skills/agent-ledger/SKILL.md`](../../skills/agent-ledger/S
 
 ## What it runs
 
-These four commands are the only ones the skill runs. It may still read the repository files the task names, with the tool's own file reader; it never writes them.
+These commands are the only ones the skill runs: the four POSIX commands, and on Windows the two PowerShell forms that stand in for them when Git Bash isn't available. It may still read the repository files the task names, with the tool's own file reader; it never writes them.
 
 | Command | Use |
 |---|---|
@@ -24,7 +24,8 @@ Permission: the host's gh sign-in with read and comment access to the ledger iss
 
 Its `allowed-tools` field limits Claude Code to the four POSIX commands:
 `Bash(gh issue view:*), Bash(gh issue comment:*), Bash(git rev-parse HEAD), Bash(date:*)`. Codex does not read that
-field, so in Codex you allow the commands through its own approval settings.
+field, so in Codex you allow the commands through its own approval settings. The PowerShell forms are not in
+`allowed-tools`, so Claude Code on Windows runs the skill in Git Bash, or asks you to approve those commands.
 
 Codex does not pass yet on Windows. In the protocol 0.2 runs (#86), Codex followed the skill's steps, but every entry
 it posted failed the checks. It piped each entry from Windows PowerShell 5.1 to `gh`, and PowerShell 5.1 turns characters
@@ -78,7 +79,7 @@ tool's matching.
 
 ## What it never does
 
-- Edit, commit or push files, or run any command beyond the four above.
+- Edit, commit or push files, or run any command beyond those above.
 - Close, label or merge anything, or edit or delete a comment.
 - Post a DECISION, unless a person explicitly tells it to record theirs. It then names the person, and itself as the
   poster.

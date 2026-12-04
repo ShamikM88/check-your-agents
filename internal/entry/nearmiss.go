@@ -48,10 +48,11 @@ func isTemplateLine(line string) bool {
 }
 
 // qmarkRestRe matches the rest of a near heading whose two separators are
-// question marks, each followed by more text: the middle dots were replaced
-// on the way to GitHub (#87). A heading that merely ends in a question is not
-// matched.
-var qmarkRestRe = regexp.MustCompile(`^\s*\?\s*\S.*\?\s*\S`)
+// question marks with a task ID between them (one word, no spaces, as
+// owner/repo#N or ledger:name are) and more text after: the middle dots
+// were replaced on the way to GitHub (#87). A prose question such as
+// "CLAIM? What is a claim? Please explain" is not matched (CU102-3).
+var qmarkRestRe = regexp.MustCompile(`^\s*\?\s*[^\s?]+\s*\?\s*\S`)
 
 var (
 	// A placeholder names something: an empty or blank pair is not one
