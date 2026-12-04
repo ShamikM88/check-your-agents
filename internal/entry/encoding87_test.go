@@ -48,6 +48,8 @@ func TestEntry_E1_QuestionMarkInsideAValidHeadingIsFine(t *testing.T) {
 		"## CLAIM? What is a claim?\n\ntext\n",
 		"## CLAIM? What is a claim? Please explain\n\ntext\n",
 		"### STATUS? Is it done? Not yet\n",
+		"## CLAIM? What? Explain\n",
+		"### OUTCOME? Done? Yes\n",
 	} {
 		if p := NearMisses(prose); len(p) != 0 {
 			t.Errorf("prose question %q: NearMisses = %q, want none", prose, p)
