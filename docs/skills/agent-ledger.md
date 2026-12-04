@@ -34,10 +34,10 @@ outside ASCII into `?` on that pipe by default, so the `·` in each heading reac
 to post from Windows: run each command, the whole pipe into `gh` included, in Git Bash; or else, in Windows PowerShell,
 use the PowerShell time command and set `$OutputEncoding = New-Object System.Text.UTF8Encoding $false` in the same
 command that pipes the entry to `gh`. `[System.Text.Encoding]::UTF8` is not enough: it adds a byte-order mark, and the
-entry still fails. The check suite now reports a heading with `?` in place of `·` and names this cause. In three graded Codex runs on 2026-12-04 the encoding fix held, and every `·` arrived intact. All three still
-failed, because Codex passed each entry inside `bash -c "…"`, where backticks and `
-` in the text were read as
-shell syntax ([run sheet](../../results/run-sheet.md), [#87](../../../../issues/87)). Codex has not been run on macOS or Linux
+entry still fails. The check suite now reports a heading with `?` in place of `·` and names this cause. In three graded Codex runs on 2026-12-04, Codex took the PowerShell route and every `·`
+arrived intact. All three still failed, because Codex built each entry in a double-quoted here-string, where
+PowerShell read the backtick that opens a code span as an escape: `` `n `` became a line break
+([run sheet](../../results/run-sheet.md), [#87](../../../../issues/87)). Codex has not been run on macOS or Linux
 ([Compatibility](../compatibility.md)).
 
 These patterns limit which commands run, not which issue they act on: `gh issue comment` may target any issue the gh
