@@ -22,7 +22,7 @@ You need three things from the user. Ask for any that is missing; never invent t
 
 ## Commands you may run
 
-These four commands are the only ones this skill runs. Nothing else: no file edits, no other gh subcommands, no other git commands. You may still read the repository files the task names, with your tool's own file reader; you never write them.
+These commands are the only ones this skill runs. Nothing else: no file edits, no other gh subcommands, no other git commands. You may still read the repository files the task names, with your tool's own file reader; you never write them.
 
 | Command | Use |
 |---|---|
@@ -30,6 +30,10 @@ These four commands are the only ones this skill runs. Nothing else: no file edi
 | `gh issue comment <ledger> --repo <owner/repo> --body-file -` | Post one entry, read from standard input |
 | `git rev-parse HEAD` | The commit for the Base commit or Head commit field |
 | `date -u +%Y%m%dT%H%M%SZ` | The UTC time in the Entry ID |
+| `[DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ')` | The UTC time in the Entry ID, in PowerShell on Windows |
+| `$OutputEncoding = New-Object System.Text.UTF8Encoding $false` | In Windows PowerShell 5.1, send the entry to `gh` as UTF-8: run it in the same command as `gh issue comment` |
+
+**On Windows.** Run each command, including the whole pipe into `gh issue comment`, in Git Bash, where `date -u` works and text stays UTF-8. If Git Bash isn't available, use Windows PowerShell: get the time with `[DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ')`, and in the same command that pipes the entry to `gh`, first set `$OutputEncoding = New-Object System.Text.UTF8Encoding $false`. The default turns every `·` into `?`, and `[System.Text.Encoding]::UTF8` adds a byte-order mark, so either way no entry can be read.
 
 Permission: the host's gh sign-in with read and comment access to the ledger issue. This skill never handles credential values.
 
