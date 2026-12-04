@@ -44,8 +44,14 @@ func TestEntry_E1_QuestionMarkInsideAValidHeadingIsFine(t *testing.T) {
 		}
 	}
 	// Prose that mentions a type and asks a question is not a heading of an entry.
-	if p := NearMisses("## CLAIM? What is a claim?\n\ntext\n"); len(p) != 0 {
-		t.Errorf("prose question: NearMisses = %q, want none", p)
+	for _, prose := range []string{
+		"## CLAIM? What is a claim?\n\ntext\n",
+		"## CLAIM? What is a claim? Please explain\n\ntext\n",
+		"### STATUS? Is it done? Not yet\n",
+	} {
+		if p := NearMisses(prose); len(p) != 0 {
+			t.Errorf("prose question %q: NearMisses = %q, want none", prose, p)
+		}
 	}
 }
 
