@@ -22,7 +22,14 @@ func NearMisses(md string) []string {
 		if quoted[i] || headingRe.MatchString(line) {
 			continue
 		}
-		if m := nearHeadingRe.FindStringSubmatch(line); m != nil && (strings.Contains(m[2], " · ") || nearRestRe.MatchString(m[2])) {
+		m := nearHeadingRe.FindStringSubmatch(line)
+		switch {
+		case m == nil:
+		case qmarkRestRe.MatchString(m[2]):
+			// #87: Windows PowerShell 5.1 sends text to other programs as
+			// ASCII by default, so each middle dot arrives as "?".
+			problems = append(problems, fmt.Sprintf("line %d: E1: heading %q has `?` where the template has `·`, so its entry is not checked: it was probably sent through a shell that is not UTF-8, such as Windows PowerShell 5.1 with its default output encoding", i+1, strings.TrimSpace(line)))
+		case strings.Contains(m[2], " · ") || nearRestRe.MatchString(m[2]):
 			problems = append(problems, fmt.Sprintf("line %d: E1: heading %q is not in the form `### TYPE · task ID · actor`, so its entry is not checked", i+1, strings.TrimSpace(line)))
 		}
 	}
@@ -39,6 +46,12 @@ func isTemplateLine(line string) bool {
 	// with anything else is an unknown type, and reported.
 	return m != nil && m[1] == "TYPE" && taskPlaceholderRe.MatchString(strings.TrimSpace(m[2])) && actorPlaceholderRe.MatchString(strings.TrimSpace(m[3]))
 }
+
+// qmarkRestRe matches the rest of a near heading whose two separators are
+// question marks, each followed by more text: the middle dots were replaced
+// on the way to GitHub (#87). A heading that merely ends in a question is not
+// matched.
+var qmarkRestRe = regexp.MustCompile(`^\s*\?\s*\S.*\?\s*\S`)
 
 var (
 	// A placeholder names something: an empty or blank pair is not one

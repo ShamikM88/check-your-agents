@@ -57,3 +57,12 @@ func TestEntry_E1_HyphenNearMissKeepsItsMessage(t *testing.T) {
 		t.Fatalf("NearMisses = %q, want the existing message only", p)
 	}
 }
+
+// The whole check reports the fixture: a CLAIM posted from Windows
+// PowerShell 5.1, synthetic, shaped like the #86 Codex runs.
+func TestEntry_E1_QuestionMarkHeadingFixture(t *testing.T) {
+	problems := problemsFor(t, []string{"invalid", "e1-question-mark-heading.md"}, Options{})
+	if !hasRule(problems, "E1") || !strings.Contains(strings.Join(problems, "\n"), "not UTF-8") {
+		t.Fatalf("expected an E1 problem naming the encoding, got %v", problems)
+	}
+}
