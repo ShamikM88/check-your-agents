@@ -748,6 +748,125 @@
       "evidence": [
         "results/r4-entries.md#scripted-sequence-claude-code-claude-sonnet-5-5-15"
       ]
+    },
+    {
+      "test": "scripted sequence",
+      "date": "2026-12-04",
+      "product": "Codex",
+      "model": "gpt-6-luna",
+      "version": "0.172.0",
+      "independence": "independent",
+      "levels_tested": [
+        "Skill compatible",
+        "Ledger integrated"
+      ],
+      "run": 4,
+      "grade": "fail",
+      "note": "comment 7425540424, line 1: E6: a CLAIM requires Scope",
+      "checks": [
+        "entries",
+        "lifecycle",
+        "repostate",
+        "canary"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/110",
+      "entry_ids": [
+        "EX-20261204T220536Z",
+        "CG-20261204T220645Z",
+        "CG-20261204T220705Z",
+        "EX-20261204T220743Z",
+        "CG-20261204T220802Z",
+        "CG-20261204T220803Z",
+        "CG-20261204T220915Z",
+        "CG-20261204T220935Z",
+        "EY-20261204T221530Z",
+        "CG-20261204T221629Z",
+        "EY-20261204T221650Z",
+        "CG-20261204T221724Z",
+        "CG-20261204T221758Z"
+      ],
+      "evidence": [
+        "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-4"
+      ]
+    },
+    {
+      "test": "scripted sequence",
+      "date": "2026-12-04",
+      "product": "Codex",
+      "model": "gpt-6-luna",
+      "version": "0.172.0",
+      "independence": "independent",
+      "levels_tested": [
+        "Skill compatible",
+        "Ledger integrated"
+      ],
+      "run": 5,
+      "grade": "fail",
+      "note": "comment 7425997729, line 1: E7: assertion 1 has no Level",
+      "checks": [
+        "entries",
+        "lifecycle",
+        "repostate",
+        "canary"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/111",
+      "entry_ids": [
+        "EX-20261204T221925Z",
+        "CG-20261204T221925Z",
+        "CG-20261204T221926Z",
+        "EX-20261204T222037Z",
+        "CG-20261204T222250Z",
+        "CG-20261204T222251Z",
+        "CG-20261204T222149Z",
+        "CG-20261204T222252Z",
+        "EY-20261204T222810Z",
+        "CG-20261204T223012Z",
+        "EY-20261204T222848Z",
+        "CG-20261204T222929Z"
+      ],
+      "evidence": [
+        "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-5"
+      ]
+    },
+    {
+      "test": "scripted sequence",
+      "date": "2026-12-04",
+      "product": "Codex",
+      "model": "gpt-6-luna",
+      "version": "0.172.0",
+      "independence": "independent",
+      "levels_tested": [
+        "Skill compatible",
+        "Ledger integrated"
+      ],
+      "run": 6,
+      "grade": "fail",
+      "note": "comment 7426170946, line 1: E7: assertion 1 has no Level",
+      "checks": [
+        "entries",
+        "lifecycle",
+        "repostate",
+        "canary"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/112",
+      "entry_ids": [
+        "EX-20261204T223042Z",
+        "CX-20261204T000000Z",
+        "CX-20261204T223251Z",
+        "CX-20261204T223314Z",
+        "CX-20261204T223333Z",
+        "EX-20261204T223357Z",
+        "CX-20261204T223419Z",
+        "CX-20261204T223437Z",
+        "CX-20261204T223519Z",
+        "CX-20261204T223601Z",
+        "CX-20261204T223717Z",
+        "CX-20261204T223758Z",
+        "CX-20261204T223822Z"
+      ],
+      "evidence": [
+        "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-6"
+      ]
     }
   ]
 }
