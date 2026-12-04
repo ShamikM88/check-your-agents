@@ -11,7 +11,7 @@ behind those reports, and what remains for a person to decide.
 
 Each claim an agent makes is marked with how well it is backed: reported, evidenced, or independently checked, one mark per assertion. What remains for a person to decide is recorded as a decision by that person, not left implied. It is plain text on a GitHub issue, so it works across tools: an agent that can read and write text can keep it, and you can read it without installing anything.
 
-**Status: 0.1 is released, under protocol 0.2.** The core is the protocol, a paste-in block, a reference ledger, a
+**Status: v0.2.0 is released, under protocol 0.2.** The core is the protocol, a paste-in block, a reference ledger, a
 ledger skill and a compatibility guide, with two read-only companion skills. Codex does not yet pass on Windows ([#87](../../issues/87)). The agent-prompt and decision-brief skills are drafts for 0.3 ([#95](../../issues/95), [#75](../../issues/75)).
 
 ## Where to look
