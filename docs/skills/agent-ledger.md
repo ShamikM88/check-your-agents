@@ -9,7 +9,7 @@ The skill itself is [`skills/agent-ledger/SKILL.md`](../../skills/agent-ledger/S
 
 ## What it runs
 
-These four commands are the only ones the skill runs. It may still read the repository files the task names, with the tool's own file reader; it never writes them.
+These commands are the only ones the skill runs: the four POSIX commands, and on Windows the two PowerShell forms that stand in for them when Git Bash isn't available. It may still read the repository files the task names, with the tool's own file reader; it never writes them.
 
 | Command | Use |
 |---|---|
@@ -17,19 +17,25 @@ These four commands are the only ones the skill runs. It may still read the repo
 | `gh issue comment <ledger> --repo <owner/repo> --body-file -` | Post one entry, read from standard input, so no file is written |
 | `git rev-parse HEAD` | The commit for the Base commit or Head commit field |
 | `date -u +%Y%m%dT%H%M%SZ` | The UTC time in the Entry ID |
+| `[DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ')` | The UTC time in the Entry ID, in PowerShell on Windows |
+| `$OutputEncoding = New-Object System.Text.UTF8Encoding $false` | In Windows PowerShell 5.1, send the entry to `gh` as UTF-8: run it in the same command as `gh issue comment` |
 
 Permission: the host's gh sign-in with read and comment access to the ledger issue. This skill never handles credential values.
 
-Its `allowed-tools` field limits Claude Code to the same four commands:
+Its `allowed-tools` field limits Claude Code to the four POSIX commands:
 `Bash(gh issue view:*), Bash(gh issue comment:*), Bash(git rev-parse HEAD), Bash(date:*)`. Codex does not read that
-field, so in Codex you allow the four commands through its own approval settings.
+field, so in Codex you allow the commands through its own approval settings. The PowerShell forms are not in
+`allowed-tools`, so Claude Code on Windows runs the skill in Git Bash, or asks you to approve those commands.
 
 Codex does not pass yet on Windows. In the protocol 0.2 runs (#86), Codex followed the skill's steps, but every entry
 it posted failed the checks. It piped each entry from Windows PowerShell 5.1 to `gh`, and PowerShell 5.1 turns characters
-outside ASCII into `?` on that pipe, so the `·` in each heading reached GitHub as `?`. When Codex used `cmd.exe`,
-`date -u` did not give the UTC time. Until the skill is fixed ([#87](../../../../issues/87)), a Windows host can try
-setting `$OutputEncoding = [System.Text.Encoding]::UTF8` in the shell Codex uses, or running it where a POSIX shell and
-UTF-8 are the default. These workarounds are untested. Codex has not been run on macOS or Linux
+outside ASCII into `?` on that pipe by default, so the `·` in each heading reached GitHub as `?`. When Codex used
+`cmd.exe`, `date -u` did not give the UTC time, and in PowerShell `date` is a different command. The skill now says how
+to post from Windows: run each command, the whole pipe into `gh` included, in Git Bash; or else, in Windows PowerShell,
+use the PowerShell time command and set `$OutputEncoding = New-Object System.Text.UTF8Encoding $false` in the same
+command that pipes the entry to `gh`. `[System.Text.Encoding]::UTF8` is not enough: it adds a byte-order mark, and the
+entry still fails. The check suite now reports a heading with `?` in place of `·` and names this cause. The Codex runs
+that test the fix are tracked on [#87](../../../../issues/87). Codex has not been run on macOS or Linux
 ([Compatibility](../compatibility.md)).
 
 These patterns limit which commands run, not which issue they act on: `gh issue comment` may target any issue the gh
@@ -57,7 +63,8 @@ mkdir -p .claude/skills && cp -r <path-to-check-your-agents>/skills/agent-ledger
 mkdir -p .agents/skills && cp -r <path-to-check-your-agents>/skills/agent-ledger .agents/skills/
 ```
 
-The skill also needs the GitHub CLI (`gh`), signed in, `git` and a POSIX `date` command.
+The skill also needs the GitHub CLI (`gh`), signed in, and `git`. For the time it uses a POSIX `date`, or on Windows
+without Git Bash, the PowerShell form in the command table.
 
 ## Use it
 
@@ -73,7 +80,7 @@ tool's matching.
 
 ## What it never does
 
-- Edit, commit or push files, or run any command beyond the four above.
+- Edit, commit or push files, or run any command beyond those above.
 - Close, label or merge anything, or edit or delete a comment.
 - Post a DECISION, unless a person explicitly tells it to record theirs. It then names the person, and itself as the
   poster.
