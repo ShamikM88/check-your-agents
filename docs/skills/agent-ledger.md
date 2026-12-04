@@ -63,7 +63,8 @@ mkdir -p .claude/skills && cp -r <path-to-check-your-agents>/skills/agent-ledger
 mkdir -p .agents/skills && cp -r <path-to-check-your-agents>/skills/agent-ledger .agents/skills/
 ```
 
-The skill also needs the GitHub CLI (`gh`), signed in, `git` and a POSIX `date` command.
+The skill also needs the GitHub CLI (`gh`), signed in, and `git`. For the time it uses a POSIX `date`, or on Windows
+without Git Bash, the PowerShell form in the command table.
 
 ## Use it
 
