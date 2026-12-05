@@ -31,8 +31,8 @@ Codex does not pass yet on Windows. In the protocol 0.2 runs (#86), Codex follow
 it posted failed the checks. It piped each entry from Windows PowerShell 5.1 to `gh`, and PowerShell 5.1 turns characters
 outside ASCII into `?` on that pipe by default, so the `·` in each heading reached GitHub as `?`. When Codex used
 `cmd.exe`, `date -u` did not give the UTC time, and in PowerShell `date` is a different command. The skill now says how to post from Windows. In Git Bash, run the commands as they are. In Windows PowerShell,
-use the PowerShell time command, write the entry in a single-quoted here-string (`@'` … `'@`), which PowerShell
-does not expand, and set `$OutputEncoding = New-Object System.Text.UTF8Encoding $false` in the same command that
+use the PowerShell time command, write the entry in a single-quoted here-string, which PowerShell does not expand, with
+`@'` at the end of the line before the entry and `'@` at the start of the line after it, and set `$OutputEncoding = New-Object System.Text.UTF8Encoding $false` in the same command that
 pipes the entry to `gh`. `[System.Text.Encoding]::UTF8` is not enough: it adds a byte-order mark. An entry should
 not be passed from PowerShell into Git Bash, because PowerShell reads the text first.
 The check suite now reports a heading with `?` in place of `·` and names this cause. In three graded Codex runs on 2026-12-04, Codex took the PowerShell route and every `·`
