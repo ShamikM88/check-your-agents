@@ -1211,11 +1211,11 @@ marketplace has no name or `owner.name`, or other than one plugin entry; the
 entry's `source` is not `.`; the entry and manifest names differ or are not
 kebab-case; the manifest has no `X.Y.Z` version; a listed path is not of the
 form `./skills/<name>`, is listed twice, is a draft, or has no folder or no
-`SKILL.md`; a folder under `skills/` is neither listed nor a draft; or a
-draft has no folder. `all` runs it.
+`SKILL.md` that is a regular file; a folder under `skills/` is neither listed
+nor a draft, or is a symbolic link; or a draft has no folder. `all` runs it.
 
-`plugin --tag <vX.Y.Z>` fails when the tag is not `v` followed by the
-manifest's version. The release workflow runs it on the tagged commit before
+`plugin --tag <vX.Y.Z>` fails when the manifest's version is not of the form
+`X.Y.Z`, or the tag is not `v` followed by it. The release workflow runs it on the tagged commit before
 it builds anything, so each release bumps the plugin version and installs
 update when a release is tagged.
 

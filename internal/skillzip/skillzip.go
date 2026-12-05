@@ -1,5 +1,5 @@
-// Package skillzip builds the release zip of the skills/ folder and checks a
-// zip against that folder (issue #80). The release workflow builds the zip
+// Package skillzip builds the release zip of the published skills and checks
+// a zip against them (issues #80 and #81). The release workflow builds the zip
 // from the tagged commit and checks it before attaching it, so the download
 // holds exactly what the tag holds.
 package skillzip
@@ -110,9 +110,11 @@ func Build(root, out string) error {
 	return os.WriteFile(out, buf.Bytes(), 0o644)
 }
 
-// Check compares the zip at zipPath with <root>/skills and returns one problem
-// per difference: an entry with no file, a file with no entry, or an entry
-// whose content differs. Folder entries in the zip are ignored.
+// Check compares the zip at zipPath with the published skills under
+// <root>/skills (the folders the plugin marketplace lists) and returns one
+// problem per difference: an entry with no published file, a published file
+// with no entry, or an entry whose content differs. Folder entries in the zip
+// are ignored.
 func Check(root, zipPath string) ([]string, error) {
 	want, err := files(root)
 	if err != nil {
@@ -148,7 +150,7 @@ func Check(root, zipPath string) ([]string, error) {
 		body, ok := want[name]
 		switch {
 		case !ok:
-			problems = append(problems, fmt.Sprintf("%s: in the zip but not under skills/", name))
+			problems = append(problems, fmt.Sprintf("%s: in the zip but not in a published skill", name))
 		case !bytes.Equal(body, got[name]):
 			problems = append(problems, fmt.Sprintf("%s: differs from skills/%s", name, name))
 		}

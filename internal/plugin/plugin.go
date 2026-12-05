@@ -196,6 +196,10 @@ func Check(root string, drafts []string) ([]string, error) {
 	}
 	present := map[string]bool{}
 	for _, d := range dirs {
+		if d.Type()&fs.ModeSymlink != 0 {
+			add("skills/%s: a symbolic link; a skill must be a real folder", d.Name())
+			continue
+		}
 		if !d.IsDir() {
 			continue
 		}
@@ -223,6 +227,9 @@ func CheckVersion(root, tag string) ([]string, error) {
 	}
 	if p != "" {
 		return []string{p}, nil
+	}
+	if !versionRe.MatchString(man.Version) {
+		return []string{fmt.Sprintf("%s: version %q is not of the form X.Y.Z", ManifestPath, man.Version)}, nil
 	}
 	if strings.TrimPrefix(tag, "v") != man.Version || !strings.HasPrefix(tag, "v") {
 		return []string{fmt.Sprintf("%s: tag %q does not match the plugin version %q", ManifestPath, tag, man.Version)}, nil
