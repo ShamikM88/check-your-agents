@@ -1,0 +1,20 @@
+{
+  "name": "check-your-agents",
+  "owner": {
+    "name": "ShamikM88"
+  },
+  "description": "Skills for keeping a Check Your Agents ledger: claim work, record outcomes, and check reviews and claims across AI agents.",
+  "plugins": [
+    {
+      "name": "check-your-agents",
+      "source": ".",
+      "description": "Skills for keeping a Check Your Agents ledger: claim work, record outcomes, and check reviews and claims across AI agents.",
+      "strict": true,
+      "skills": [
+        "./skills/agent-ledger",
+        "./skills/collect-reviews",
+        "./skills/verify-claims"
+      ]
+    }
+  ]
+}

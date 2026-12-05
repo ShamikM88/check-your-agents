@@ -14,20 +14,38 @@ import (
 	"path/filepath"
 	"sort"
 	"time"
+
+	"github.com/ShamikM88/check-your-agents/internal/plugin"
 )
 
 // modified is the fixed time stamped on every entry, so that one tree always
 // gives the same bytes.
 var modified = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
-// files reads every regular file under <root>/skills, keyed by its path
-// relative to skills/ with forward slashes (so "agent-ledger/SKILL.md").
-// Anything that is neither a folder nor a regular file, such as a symbolic
-// link, is an error: the zip must not depend on what a link points at.
+// files reads every regular file in the published skill folders, keyed by its
+// path relative to skills/ with forward slashes (so "agent-ledger/SKILL.md").
+// The published skills are the ones the plugin marketplace lists (#81); a
+// draft folder under skills/ is left out. Anything that is neither a folder
+// nor a regular file, such as a symbolic link, is an error: the zip must not
+// depend on what a link points at.
 func files(root string) (map[string][]byte, error) {
+	published, err := plugin.Published(root)
+	if err != nil {
+		return nil, fmt.Errorf("the published skills: %w", err)
+	}
 	dir := filepath.Join(root, "skills")
 	out := map[string][]byte{}
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	for _, name := range published {
+		if err := walk(dir, filepath.Join(dir, name), out); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// walk adds every regular file under sub to out, keyed relative to dir.
+func walk(dir, sub string, out map[string][]byte) error {
+	return filepath.WalkDir(sub, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -48,7 +66,6 @@ func files(root string) (map[string][]byte, error) {
 		out[filepath.ToSlash(rel)] = body
 		return nil
 	})
-	return out, err
 }
 
 func sortedKeys(m map[string][]byte) []string {
@@ -60,7 +77,7 @@ func sortedKeys(m map[string][]byte) []string {
 	return keys
 }
 
-// Build writes a zip of every file under <root>/skills to out. Each entry is
+// Build writes a zip of every file in the published skill folders to out. Each entry is
 // named <skill>/<path>, so unzipping it into a tool's skills folder gives one
 // folder per skill. Entries are sorted and carry a fixed time.
 func Build(root, out string) error {

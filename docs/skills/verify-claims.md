@@ -32,6 +32,12 @@ The verdict is one of TRUE, TRUE WITH CAVEAT, STALE, FALSE, UNVERIFIABLE or OPIN
 
 ## Install
 
+**Claude Code, in one step.** This repository is also a Claude Code plugin marketplace. In a Claude Code session, run
+`/plugin marketplace add ShamikM88/check-your-agents`, then
+`/plugin install check-your-agents@check-your-agents`. That installs the `check-your-agents` plugin, which holds
+the three published skills, `verify-claims` among them, as `/check-your-agents:verify-claims`. Draft skills are not in it.
+The routes below work for Claude Code and for other tools.
+
 The canonical copy lives in this repository at `skills/verify-claims/`. Copy the folder into the repository you work in.
 
 You can also take it from a release. Each release made by pushing a `v*` version tag (on this repository's [Releases page](https://github.com/ShamikM88/check-your-agents/releases/latest)) attaches `check-your-agents-skills-<version>.zip`, built

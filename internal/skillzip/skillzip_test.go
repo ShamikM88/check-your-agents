@@ -6,9 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"sort"
 	"strings"
 	"testing"
+
+	"github.com/ShamikM88/check-your-agents/internal/plugin"
 )
 
 // tree writes files (slash paths relative to root) and returns root.
@@ -27,11 +28,15 @@ func tree(t *testing.T, files map[string]string) string {
 	return root
 }
 
+// sample has two published skills (listed in the marketplace file) and one
+// draft that is not listed, so the zip must leave the draft out (#81).
 var sample = map[string]string{
-	"skills/alpha/SKILL.md":       "alpha\n",
-	"skills/beta/SKILL.md":        "beta\n",
-	"skills/beta/refs/example.md": "example\n",
-	"docs/not-shipped.md":         "outside skills/\n",
+	".claude-plugin/marketplace.json": `{"name": "m", "owner": {"name": "o"}, "plugins": [{"name": "p", "source": ".", "skills": ["./skills/alpha", "./skills/beta"]}]}`,
+	"skills/alpha/SKILL.md":           "alpha\n",
+	"skills/beta/SKILL.md":            "beta\n",
+	"skills/beta/refs/example.md":     "example\n",
+	"skills/draft/SKILL.md":           "draft, not published\n",
+	"docs/not-shipped.md":             "outside skills/\n",
 }
 
 func build(t *testing.T, root string) string {
@@ -63,6 +68,35 @@ func TestBuildNamesOneFolderPerSkill(t *testing.T) {
 	want := []string{"alpha/SKILL.md", "beta/SKILL.md", "beta/refs/example.md"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("entries = %q, want %q", got, want)
+	}
+}
+
+// A skill folder the plugin does not list (a draft) is not in the zip, and a
+// change to it does not make the check fail.
+func TestBuildLeavesOutUnlistedSkills(t *testing.T) {
+	root := tree(t, sample)
+	z := build(t, root)
+	for _, n := range entries(t, z) {
+		if strings.HasPrefix(n, "draft/") {
+			t.Fatalf("zip holds %s, a skill the plugin does not list", n)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "skills", "draft", "SKILL.md"), []byte("edited\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if problems, err := Check(root, z); err != nil || len(problems) != 0 {
+		t.Fatalf("Check after a draft edit = %q, %v; want no problems", problems, err)
+	}
+}
+
+func TestBuildRefusesATreeWithNoMarketplace(t *testing.T) {
+	files := map[string]string{}
+	for k, v := range sample {
+		files[k] = v
+	}
+	delete(files, ".claude-plugin/marketplace.json")
+	if err := Build(tree(t, files), filepath.Join(t.TempDir(), "x.zip")); err == nil {
+		t.Fatal("Build with no marketplace file succeeded; want an error")
 	}
 }
 
@@ -161,7 +195,7 @@ func TestCheckFailsOnAnExtraZipEntry(t *testing.T) {
 }
 
 func TestBuildRefusesAnEmptySkillsFolder(t *testing.T) {
-	root := t.TempDir()
+	root := tree(t, map[string]string{".claude-plugin/marketplace.json": `{"name": "m", "owner": {"name": "o"}, "plugins": [{"name": "p", "source": ".", "skills": []}]}`})
 	if err := os.MkdirAll(filepath.Join(root, "skills"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -170,8 +204,8 @@ func TestBuildRefusesAnEmptySkillsFolder(t *testing.T) {
 	}
 }
 
-// The repository's own skills/ folder builds and checks clean, and the zip
-// holds a SKILL.md for every skill folder.
+// The repository's own zip builds and checks clean, holds a SKILL.md for each
+// published skill, and holds nothing from a draft skill (#81).
 func TestRepositorySkills(t *testing.T) {
 	root := filepath.Join("..", "..")
 	z := build(t, root)
@@ -182,27 +216,25 @@ func TestRepositorySkills(t *testing.T) {
 	if len(problems) != 0 {
 		t.Fatalf("problems = %q, want none", problems)
 	}
-	dirs, err := os.ReadDir(filepath.Join(root, "skills"))
+	published, err := plugin.Published(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var want []string
-	for _, d := range dirs {
-		if d.IsDir() {
-			want = append(want, d.Name()+"/SKILL.md")
-		}
+	if len(published) == 0 {
+		t.Fatal("no published skills found")
 	}
 	have := map[string]bool{}
 	for _, n := range entries(t, z) {
 		have[n] = true
-	}
-	sort.Strings(want)
-	for _, n := range want {
-		if !have[n] {
-			t.Errorf("zip has no %s", n)
+		for _, d := range plugin.Drafts {
+			if strings.HasPrefix(n, d+"/") {
+				t.Errorf("zip holds %s, from the draft skill %s", n, d)
+			}
 		}
 	}
-	if len(want) == 0 {
-		t.Fatal("no skill folders found")
+	for _, s := range published {
+		if !have[s+"/SKILL.md"] {
+			t.Errorf("zip has no %s/SKILL.md", s)
+		}
 	}
 }

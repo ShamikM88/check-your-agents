@@ -22,6 +22,7 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/links"
 	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
 	"github.com/ShamikM88/check-your-agents/internal/release"
+	"github.com/ShamikM88/check-your-agents/internal/plugin"
 	"github.com/ShamikM88/check-your-agents/internal/skillzip"
 	"github.com/ShamikM88/check-your-agents/internal/repostate"
 	"github.com/ShamikM88/check-your-agents/internal/results"
@@ -75,6 +76,8 @@ func main() {
 		problems, err = runRelease(os.Args[2:])
 	case "skillzip":
 		problems, err = runSkillzip(os.Args[2:])
+	case "plugin":
+		problems, err = runPlugin(os.Args[2:])
 	case "grade":
 		problems, err = runGrade(os.Args[2:])
 	case "guide":
@@ -125,6 +128,7 @@ subcommands:
   results [file...]
   release [root]
   skillzip build <out.zip> [root] | skillzip check <zip> [root]
+  plugin [root] | plugin --tag <vX.Y.Z> [root]
   grade <collect-reviews|verify-claims|entry-types> <key> <reply.md>
   regrade <set> <runs-dir> [--manifest <results/regrade/sets.json>] [--protocol 0.1|0.2] [--write]
   guide [--write]
@@ -192,6 +196,19 @@ func runAll() ([]string, error) {
 		problems = append(problems, p...)
 	} else {
 		fmt.Println("== skilldocs: OK")
+	}
+
+	// 4c. The plugin marketplace files agree with skills/ (#81).
+	if p, err := plugin.Check(".", plugin.Drafts); err != nil {
+		return nil, err
+	} else if len(p) > 0 {
+		fmt.Println("== plugin ==")
+		for _, x := range p {
+			fmt.Println(x)
+		}
+		problems = append(problems, p...)
+	} else {
+		fmt.Println("== plugin: OK")
 	}
 
 	// 5b. Results files for the agent-run items, if any.
@@ -1080,4 +1097,30 @@ func runSkillzip(args []string) ([]string, error) {
 		return skillzip.Check(root, args[1])
 	}
 	return nil, fmt.Errorf(usage)
+}
+
+// runPlugin checks the Claude Code plugin marketplace files against skills/
+// (#81) for the repository at root (default: the current directory). With
+// --tag, it checks instead that a release tag matches the plugin's version;
+// the release workflow runs that on the tagged commit.
+func runPlugin(args []string) ([]string, error) {
+	const usage = "usage: cya-check plugin [root] | plugin --tag <vX.Y.Z> [root]"
+	if len(args) >= 1 && args[0] == "--tag" {
+		if len(args) < 2 || len(args) > 3 {
+			return nil, fmt.Errorf(usage)
+		}
+		root := "."
+		if len(args) == 3 {
+			root = args[2]
+		}
+		return plugin.CheckVersion(root, args[1])
+	}
+	if len(args) > 1 {
+		return nil, fmt.Errorf(usage)
+	}
+	root := "."
+	if len(args) == 1 {
+		root = args[0]
+	}
+	return plugin.Check(root, plugin.Drafts)
 }

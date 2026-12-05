@@ -1,0 +1,10 @@
+{
+  "name": "check-your-agents",
+  "description": "Skills for keeping a Check Your Agents ledger: claim work, record outcomes, and check reviews and claims across AI agents.",
+  "version": "0.2.0",
+  "author": {
+    "name": "ShamikM88"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/ShamikM88/check-your-agents"
+}

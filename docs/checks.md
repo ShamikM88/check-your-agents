@@ -16,7 +16,7 @@ I/O error.
 From the repository root:
 
 ```bash
-go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + words + results + guide + release + links + scan
+go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + plugin + words + results + guide + release + links + scan
 go run ./cmd/cya-check entries <ledger.md>                   # E2-E9 (E10, E11 under 0.2), entry shapes
 go run ./cmd/cya-check entries <ledger.md> --protocol 0.1     # the ledger's protocol version (default 0.1)
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
@@ -41,7 +41,9 @@ go run ./cmd/cya-check results [file...]                       # agent-run resul
 go run ./cmd/cya-check skilldocs                              # docs/skills/<name>.md matches skills/<name>/SKILL.md
 go run ./cmd/cya-check release [root]                          # README opening, LICENSE, committed outside-link report
 go run ./cmd/cya-check skillzip build <out.zip> [root]          # the release zip of skills/
-go run ./cmd/cya-check skillzip check <zip> [root]              # a zip holds exactly the files under skills/
+go run ./cmd/cya-check skillzip check <zip> [root]              # a zip holds exactly the files of the published skills
+go run ./cmd/cya-check plugin [root]                           # the plugin marketplace files agree with skills/
+go run ./cmd/cya-check plugin --tag <vX.Y.Z> [root]            # a release tag matches the plugin version
 go run ./cmd/cya-check grade <kind> <key> <reply.md>           # grade a companion-skill or cold-reader run against its key
 go run ./cmd/cya-check guide [--write]                         # docs/compatibility.md matches what results/*.json generate
 ```
@@ -50,7 +52,7 @@ go run ./cmd/cya-check guide [--write]                         # docs/compatibil
 examples in the protocol double as a conformance ledger), on
 `docs/reference-ledger.md` with `--exported`, and on each `skills/*/SKILL.md`
 that shows worked examples with `--allow-external-cites`; frozen, skills
-(skipped with a pass when `skills/` is absent), skilldocs (skipped likewise),
+(skipped with a pass when `skills/` is absent), skilldocs (skipped likewise), plugin,
 words, results (skipped with a pass when there is no `results/*.json`), guide (skipped likewise), release, links and scan. The scan
 reads `git ls-files` (excluding only `testdata/scan/`, the scan's own fixtures,
 which deliberately carry fake tokens) and allows attribution addresses.
@@ -1176,19 +1178,46 @@ depend on a particular regrade batch being present.
 
 ## Check 17: release zip (`skillzip`)
 
-`skillzip build <out.zip>` writes every file under `skills/` into one zip,
+`skillzip build <out.zip>` writes every file of the published skills into one zip:
+the folders the plugin marketplace lists (Check 18), so a draft skill under
+`skills/` is left out. Entries are
 named `<skill>/<path>` so that unzipping it into a tool's skills folder gives
 one folder per skill. Entries are sorted and carry a fixed time, so the same
 tree always gives the same bytes. A symbolic link or other non-regular file
-under `skills/` is an error, and so is an empty `skills/` folder.
+in a published skill is an error, and so is a tree with no published files or
+no marketplace file.
 
-`skillzip check <zip>` compares a zip with `skills/` and fails with one
+`skillzip check <zip>` compares a zip with the published skills and fails with one
 problem per difference: an entry with no file, a file with no entry, an
 entry whose bytes differ, or an entry that appears twice. Folder entries are
 ignored.
 
 The release workflow runs both on the tagged commit (see CI). `all` does not
-run this check; its tests build and check the repository's own `skills/`.
+run this check; its tests build and check the repository's own `skills/`, and
+fail if the zip holds any file of a draft skill.
+
+## Check 18: plugin marketplace (`plugin`)
+
+The repository is a Claude Code plugin marketplace with one plugin at its
+root (#81). `.claude-plugin/marketplace.json` lists the plugin, and its
+`skills` list names the published skills; `.claude-plugin/plugin.json` is the
+plugin's manifest. The format follows Claude Code's plugin documentation, read
+on 2026-12-05. That list is the one place a skill is published: the release
+zip (Check 17) reads it too. The skills not yet published are named in the
+check's drafts list (`agent-prompt` and `decision-brief`, for 0.3).
+
+`plugin` fails when either file is missing or is not valid JSON; the
+marketplace has no name or `owner.name`, or other than one plugin entry; the
+entry's `source` is not `.`; the entry and manifest names differ or are not
+kebab-case; the manifest has no `X.Y.Z` version; a listed path is not of the
+form `./skills/<name>`, is listed twice, is a draft, or has no folder or no
+`SKILL.md`; a folder under `skills/` is neither listed nor a draft; or a
+draft has no folder. `all` runs it.
+
+`plugin --tag <vX.Y.Z>` fails when the tag is not `v` followed by the
+manifest's version. The release workflow runs it on the tagged commit before
+it builds anything, so each release bumps the plugin version and installs
+update when a release is tagged.
 
 ## Markdown the checks read (a 0.1 limit)
 
@@ -1248,11 +1277,11 @@ Check 4. A `secrets` job checks out the full history, runs gitleaks 8.30.1 over 
 
 `.github/workflows/release.yml` runs only when a `v*` tag is pushed. On the
 tagged commit it runs `go vet ./...`, `go test ./...` and `cya-check all`,
-builds `check-your-agents-skills-<tag>.zip` with `skillzip build`, checks it
+checks the tag matches the plugin version with `plugin --tag`, builds `check-your-agents-skills-<tag>.zip` with `skillzip build`, checks it
 with `skillzip check`, writes its SHA-256 checksum, and attaches both to the
 tag's GitHub Release, creating the release if it does not exist. A test
-fails if the workflow's trigger is anything but a `v*` tag push, or if it
-attaches before it checks.
+fails if the workflow's trigger is anything but a `v*` tag push, if it
+attaches before it checks, or if it builds before the plugin version check.
 
 ## Fixtures
 
