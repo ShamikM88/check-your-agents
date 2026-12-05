@@ -31,7 +31,7 @@ author can put a wrong fact right (CORRECTION). Only a person makes the final ca
 
 ## Protocol 0.1 (normative)
 
-The text between the two markers below is Appendix A of [`docs/prd.md`](prd.md), copied exactly. It is the
+The text between the two markers below is Appendix A of the PRD as frozen on 7 November 2026, copied exactly. That PRD is now [`docs/prd-0.2.md`](prd-0.2.md), whose Appendix A holds protocol 0.2. It is the
 protocol. Everything else on this page explains it and adds nothing to it; if anything else here ever disagrees with
 it, this text wins.
 

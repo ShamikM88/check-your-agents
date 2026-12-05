@@ -52,6 +52,8 @@ func TestApprovedPRDFreezeLines(t *testing.T) {
 	cases := []struct{ path, prefix, line string }{
 		{"docs/protocol.md", "The text between the two markers below is",
 			"The text between the two markers below is Appendix A of [`docs/prd-0.2.md`](prd-0.2.md), the frozen PRD for 0.1 and 0.2, copied exactly. It is the"},
+		{"docs/protocol-0.1.md", "The text between the two markers below is",
+			"The text between the two markers below is Appendix A of the PRD as frozen on 7 November 2026, copied exactly. That PRD is now [`docs/prd-0.2.md`](prd-0.2.md), whose Appendix A holds protocol 0.2. It is the"},
 		{"AGENTS.md", "- `LICENSE` and the protocol text",
 			"- `LICENSE` and the protocol text (Appendix A of `docs/prd-0.2.md`, `docs/protocol.md`, and the 0.1 text in"},
 	}
