@@ -27,7 +27,7 @@ Its `allowed-tools` field limits Claude Code to the four POSIX commands:
 field, so in Codex you allow the commands through its own approval settings. The PowerShell forms are not in
 `allowed-tools`, so Claude Code on Windows runs the skill in Git Bash, or asks you to approve those commands.
 
-Codex does not pass yet on Windows. In the protocol 0.2 runs (#86), Codex followed the skill's steps, but every entry
+In the first protocol 0.2 runs (#86), Codex on Windows followed the skill's steps, but every entry
 it posted failed the checks. It piped each entry from Windows PowerShell 5.1 to `gh`, and PowerShell 5.1 turns characters
 outside ASCII into `?` on that pipe by default, so the `·` in each heading reached GitHub as `?`. When Codex used
 `cmd.exe`, `date -u` did not give the UTC time, and in PowerShell `date` is a different command. The skill now says how to post from Windows. In Git Bash, run the commands as they are. In Windows PowerShell,
@@ -39,7 +39,7 @@ The check suite now reports a heading with `?` in place of `·` and names this c
 arrived intact, but all three failed: Codex built each entry in a double-quoted here-string, where PowerShell read
 the backtick that opens a code span as an escape. After the skill told it to use a single-quoted here-string, two
 of three runs on 2026-12-05 passed, with every entry well formed. The third posted a RELEASE without its own CLAIM
-first ([run sheet](../../results/run-sheet.md), [#87](../../../../issues/87)). Codex has not been run on macOS or Linux
+first. Three more runs that day (runs 10 to 12) all passed as graded. In run 12, though, an evidence link leads to a comment that does not exist, so the runs do not yet settle #87 ([run sheet](../../results/run-sheet.md), [#87](../../../../issues/87), [#109](../../../../issues/109)). Codex has not been run on macOS or Linux
 ([Compatibility](../compatibility.md)).
 
 These patterns limit which commands run, not which issue they act on: `gh issue comment` may target any issue the gh
