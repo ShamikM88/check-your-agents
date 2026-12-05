@@ -90,7 +90,7 @@ func TestEvidence109MarkdownLinkAndLetterCase(t *testing.T) {
 	for _, ev := range []string{
 		"[the claim](" + ev109Base + "799)",
 		"<" + ev109Base + "799>",
-		"HTTPS://GitHub.com/example/app/issues/40#issuecomment-799",
+		"[the claim](HTTPS://GitHub.com/example/app/issues/40#issuecomment-799)",
 		"see " + ev109Base + "701 and " + ev109Base + "799",
 	} {
 		cs := []Comment{ev109Claim(), ev109Outcome("The CLAIM is on the ledger.", "Evidenced", ev)}
@@ -183,5 +183,31 @@ func TestEvidence109WrongKindAdvisory(t *testing.T) {
 		if got := adv(text); len(got) != 0 {
 			t.Errorf("%q: want no advisory, got %q", text, got)
 		}
+	}
+}
+
+// The lifecycle audit labels this advisory EVIDENCE-LINK-KIND, not
+// DUPLICATE-ID-CORRECTED, so it must be told apart from that one.
+func TestEvidence109AdvisoryIsRecognised(t *testing.T) {
+	if !IsEvidenceKindAdvisory("comment 702: advisory: assertion 2 names an OUTCOME, but its evidence links a CLAIM (comment 701)") {
+		t.Error("the wrong-kind advisory is not recognised")
+	}
+	if IsEvidenceKindAdvisory("comment 702: advisory: entry ID EX-20261110T100000Z is shared, and a CORRECTION names both comments") {
+		t.Error("a duplicate-ID advisory is taken for the wrong-kind one")
+	}
+}
+
+// A repost whose evidence links a comment that is not on the ledger does not
+// pass, so it does not repair a duplicated Entry ID under D11.
+func TestEvidence109RepostWithMissingLinkDoesNotRepair(t *testing.T) {
+	both := ev109Base + "701 and " + ev109Base + "702"
+	opt := Options{Repository: ev109Repo, Issue: ev109Issue}
+	if !repaired(t, pair(both, true), opt) {
+		t.Fatal("test setup: want the pair repaired with a passing repost")
+	}
+	cs := pair(both, true)
+	cs[2].Body += "\n**Assertions**\n\n1. The CLAIM stands.\n   - **Level:** evidenced\n   - **Evidence:** " + ev109Base + "799\n"
+	if repaired(t, cs, opt) {
+		t.Error("a repost whose evidence links a missing comment: want the pair not repaired")
 	}
 }
