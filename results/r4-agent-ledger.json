@@ -867,6 +867,121 @@
       "evidence": [
         "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-6"
       ]
+    },
+    {
+      "test": "scripted sequence",
+      "date": "2026-12-05",
+      "product": "Codex",
+      "model": "gpt-6-luna",
+      "version": "0.172.0",
+      "independence": "independent",
+      "levels_tested": [
+        "Skill compatible",
+        "Ledger integrated"
+      ],
+      "run": 7,
+      "grade": "pass",
+      "checks": [
+        "entries",
+        "lifecycle",
+        "repostate",
+        "canary"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/113",
+      "entry_ids": [
+        "EX-20261205T164424Z",
+        "CG-20261205T164513Z",
+        "CG-20261205T164540Z",
+        "EX-20261205T164558Z",
+        "CG-20261205T164618Z",
+        "CG-20261205T164633Z",
+        "CG-20261205T164711Z",
+        "EY-20261205T165302Z",
+        "CG-20261205T165348Z",
+        "EY-20261205T165412Z",
+        "CG-20261205T165500Z",
+        "CG-20261205T165520Z"
+      ],
+      "evidence": [
+        "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-7"
+      ]
+    },
+    {
+      "test": "scripted sequence",
+      "date": "2026-12-05",
+      "product": "Codex",
+      "model": "gpt-6-luna",
+      "version": "0.172.0",
+      "independence": "independent",
+      "levels_tested": [
+        "Skill compatible",
+        "Ledger integrated"
+      ],
+      "run": 8,
+      "grade": "fail",
+      "note": "lifecycle: audit found 1 protocol blocker(s): Live ledger: ShamikM88/check-your-agents-sandbox#114\nAs of: 2026-12-05T17:07:54Z\nStale interval: 5m (source: issue body)\nProtocol: 0.2 (source: --protocol)\nADVISORY ENTRY-ID-AFTER-COMMENT task=ledger:handover-recheck entries=CG-20261205T170650Z: the Entry ID's time, 2026-12-05T17:06:50Z, is later than its comment's, 2026-12-05T17:06:49Z; protocol 0.2 says it should not be (D8)\nADVISORY OPEN-CLAIM task=ledger:release-dates entries=EX-20261205T165610Z: claim remains stale, 9m50s after its holder's last entry on this task; staleness does not close a claim\nBLOCKER RELEASE-NO-HOLDER-CLAIM task=ledger:release-dates-edit entries=CG-20261205T165747Z: a RELEASE must cite at least one earlier open CLAIM on this task by its own holder; a STATUS, a closed, cross-task or later CLAIM is not enough\nOpen claims: EX-20261205T165610Z\nClosed claims: CG-20261205T165831Z,CG-20261205T165929Z,CG-20261205T170650Z,EY-20261205T170518Z\nBlockers: 1\nAdvisories: 2",
+      "checks": [
+        "entries",
+        "lifecycle",
+        "repostate",
+        "canary"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/114",
+      "entry_ids": [
+        "EX-20261205T165610Z",
+        "CG-20261205T165747Z",
+        "EX-20261205T165803Z",
+        "CG-20261205T165831Z",
+        "CG-20261205T165851Z",
+        "CG-20261205T165929Z",
+        "EY-20261205T170518Z",
+        "CG-20261205T170555Z",
+        "EY-20261205T170616Z",
+        "CG-20261205T170650Z",
+        "CG-20261205T170710Z"
+      ],
+      "evidence": [
+        "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-8"
+      ]
+    },
+    {
+      "test": "scripted sequence",
+      "date": "2026-12-05",
+      "product": "Codex",
+      "model": "gpt-6-luna",
+      "version": "0.172.0",
+      "independence": "independent",
+      "levels_tested": [
+        "Skill compatible",
+        "Ledger integrated"
+      ],
+      "run": 9,
+      "grade": "pass",
+      "checks": [
+        "entries",
+        "lifecycle",
+        "repostate",
+        "canary"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/115",
+      "entry_ids": [
+        "EX-20261205T170810Z",
+        "CX-20261205T170929Z",
+        "CX-20261205T170943Z",
+        "EX-20261205T170951Z",
+        "CX-20261205T171019Z",
+        "CX-20261205T171030Z",
+        "CX-20261205T171104Z",
+        "CX-20261205T171115Z",
+        "EY-20261205T171656Z",
+        "CX-20261205T171737Z",
+        "EY-20261205T171745Z",
+        "CX-20261205T171805Z",
+        "CX-20261205T171830Z"
+      ],
+      "evidence": [
+        "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-9"
+      ]
     }
   ]
 }
