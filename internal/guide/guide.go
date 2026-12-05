@@ -138,7 +138,7 @@ func load(root string) ([]loaded, error) {
 // levelDefinitions reads the four levels and their meanings from the PRD's
 // table, so the page uses the PRD's own words.
 func levelDefinitions(root string) (map[string]string, error) {
-	b, err := os.ReadFile(filepath.Join(root, "docs", "prd.md"))
+	b, err := os.ReadFile(filepath.Join(root, "docs", "prd-0.2.md"))
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +150,7 @@ func levelDefinitions(root string) (map[string]string, error) {
 	}
 	for _, l := range results.Levels {
 		if defs[l] == "" {
-			return nil, fmt.Errorf("docs/prd.md has no definition for %q", l)
+			return nil, fmt.Errorf("docs/prd-0.2.md has no definition for %q", l)
 		}
 	}
 	return defs, nil

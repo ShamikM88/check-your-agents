@@ -17,7 +17,7 @@ func repoFiles(t *testing.T) (proto, prd string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := os.ReadFile(filepath.Join("..", "..", "docs", "prd.md"))
+	d, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(PRDPath)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestFrozen_Pinned_DecoyAppendixFirst(t *testing.T) {
 	proto, prd := repoFiles(t)
 	block, ok := ExtractSection(prd, "## Appendix A", "## Appendix B")
 	if !ok {
-		t.Fatal("docs/prd.md has no Appendix A")
+		t.Fatal("docs/prd-0.2.md has no Appendix A")
 	}
 	i := strings.Index(prd, "## Appendix A")
 	// An unchanged decoy before the real appendices, then the real

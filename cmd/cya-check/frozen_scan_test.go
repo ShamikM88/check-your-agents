@@ -42,7 +42,7 @@ func TestFrozenCommand_DefaultPairIsPinned(t *testing.T) {
 	src, _ := filepath.Abs(filepath.Join("..", "..", "testdata", "frozen"))
 	dir := t.TempDir()
 	copyFile(t, filepath.Join(src, "protocol-ok.md"), filepath.Join(dir, "docs", "protocol.md"))
-	copyFile(t, filepath.Join(src, "prd-ok.md"), filepath.Join(dir, "docs", "prd.md"))
+	copyFile(t, filepath.Join(src, "prd-ok.md"), filepath.Join(dir, "docs", "prd-0.2.md"))
 	kept, _ := filepath.Abs(filepath.Join("..", "..", "docs", "protocol-0.1.md"))
 	copyFile(t, kept, filepath.Join(dir, "docs", "protocol-0.1.md"))
 	chdir(t, dir)
@@ -54,7 +54,7 @@ func TestFrozenCommand_DefaultPairIsPinned(t *testing.T) {
 		t.Fatalf("expected the pinned-hash problem, got %v", problems)
 	}
 	// The named-pair form compares the two files with each other only.
-	if problems, err := runFrozen([]string{filepath.Join("docs", "protocol.md"), filepath.Join("docs", "prd.md")}); err != nil || len(problems) != 0 {
+	if problems, err := runFrozen([]string{filepath.Join("docs", "protocol.md"), filepath.Join("docs", "prd-0.2.md")}); err != nil || len(problems) != 0 {
 		t.Fatalf("a named pair that matches must pass: %v %v", problems, err)
 	}
 }

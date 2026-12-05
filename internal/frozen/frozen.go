@@ -1,5 +1,5 @@
 // Package frozen checks that the normative block of docs/protocol.md still
-// matches Appendix A of docs/prd.md byte for byte after normalisation: line
+// matches Appendix A of docs/prd-0.2.md byte for byte after normalisation: line
 // endings converted to LF, trailing whitespace stripped from each line, and
 // leading and trailing blank lines removed. Nothing else may differ. Both
 // carry the current protocol, 0.2, pinned by its hash; the 0.1 text, kept in
@@ -15,20 +15,25 @@ import (
 	"strings"
 )
 
+// PRDPath is the frozen PRD that holds the protocol's Appendix A: the PRD
+// for 0.1 and 0.2, frozen at 0.3 planning (2026-12-05). docs/prd.md is the
+// current PRD, which points to docs/protocol.md and holds no copy.
+const PRDPath = "docs/prd-0.2.md"
+
 // Protocol01SHA256 is the SHA-256 of protocol 0.1: Appendix A of
-// docs/prd.md as frozen on 7 November 2026, after Normalise. Comparing the
+// docs/prd.md (now docs/prd-0.2.md) as frozen on 7 November 2026, after Normalise. Comparing the
 // two copies with each other cannot see a change made to both, so the text
 // is pinned here. A change to the protocol is a versioned protocol change
 // that needs the maintainer's approval; only then does this value change.
 const Protocol01SHA256 = "b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42f1ffe5bf42"
 
 // Protocol02SHA256 is the SHA-256 of protocol 0.2: Appendix A of
-// docs/prd.md after Normalise, as proposed on #65. It changes only with a
+// docs/prd-0.2.md after Normalise, as proposed on #65. It changes only with a
 // versioned protocol change that the maintainer approves.
 const Protocol02SHA256 = "93c61d57d872ebf99a0fc484bcda6dfd9c8e071c0d671651d633a424b68abb40"
 
 // CurrentSHA256 is the pin of the protocol that docs/protocol.md and
-// Appendix A of docs/prd.md hold.
+// Appendix A of docs/prd-0.2.md hold.
 const CurrentSHA256 = Protocol02SHA256
 
 // Protocol01Heading is the heading line of Appendix A, pinned with the text.
