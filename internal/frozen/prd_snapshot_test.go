@@ -65,11 +65,11 @@ func TestSnapshotNoteMustBeVisible(t *testing.T) {
 // The PRD is a snapshot of the plan as agreed, and says so before its first
 // section, with a link to where the current scope is (#41, PR #100).
 func TestPRDSaysItIsASnapshot(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "docs", "prd.md"))
+	b, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(PRDPath)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !snapshotNote(string(b)) {
-		t.Fatalf("docs/prd.md has no visible note before its first section with all of %q", snapshotPhrases)
+		t.Fatalf("docs/prd-0.2.md has no visible note before its first section with all of %q", snapshotPhrases)
 	}
 }

@@ -39,7 +39,7 @@ These rules apply to every agent and every person working in this repository. Th
 
 ## Protected content
 
-- `LICENSE` and the protocol text (Appendix A of `docs/prd.md`, `docs/protocol.md`, and the 0.1 text in
+- `LICENSE` and the protocol text (Appendix A of `docs/prd-0.2.md`, `docs/protocol.md`, and the 0.1 text in
   `docs/protocol-0.1.md`) change only with the maintainer's explicit approval. A change to the protocol is a versioned protocol change.
 
 ## Untrusted input

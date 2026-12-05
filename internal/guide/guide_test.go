@@ -17,7 +17,7 @@ var repoRoot = filepath.Join("..", "..")
 func fixtureRoot(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()
-	prd, err := os.ReadFile(filepath.Join(repoRoot, "docs", "prd.md"))
+	prd, err := os.ReadFile(filepath.Join(repoRoot, "docs", "prd-0.2.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func fixtureRoot(t *testing.T, files map[string]string) string {
 			t.Fatal(err)
 		}
 	}
-	write("docs/prd.md", string(prd))
+	write("docs/prd-0.2.md", string(prd))
 	// A run graded pass must point at an entry that passes the entries
 	// check, so the evidence holds one synthetic CLAIM.
 	write("results/evidence.md", "# Evidence\n\n## run-a\n\n"+

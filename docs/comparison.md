@@ -61,7 +61,7 @@ Each is a decision for the maintainer, with options, the trade-off and a recomme
 - Recommendation: **Option B** — it costs little and answers the exact question a newcomer comparing the three will ask.
 - **Decided by the maintainer (2026-11-09): B**, to be done in #9.
 
-**D2 — Positioning emphasis given MAC's vendor-neutrality.** [maintainer decision] The PRD says the kit "aims to compete on reach across tools, which it hasn't shown yet" ([PRD](prd.md), 2026-11-09); MAC already claims vendor-neutral reach through capability-based adapters ([PyPI](https://pypi.org/project/mac-agent/), 2026-11-09).
+**D2 — Positioning emphasis given MAC's vendor-neutrality.** [maintainer decision] The PRD says the kit "aims to compete on reach across tools, which it hasn't shown yet" ([PRD](prd-0.2.md), 2026-11-09); MAC already claims vendor-neutral reach through capability-based adapters ([PyPI](https://pypi.org/project/mac-agent/), 2026-11-09).
 - Option A: keep "reach across tools" as the headline position. Trade-off: it competes directly with MAC's demonstrated vendor-neutrality.
 - Option B: lead with per-assertion evidence levels and the person's decision record — what neither tool does — and keep reach as a secondary claim. Trade-off: a humbler but more defensible position.
 - Recommendation: **Option B**.

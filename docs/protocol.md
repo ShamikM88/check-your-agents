@@ -29,7 +29,7 @@ author can put a wrong fact right (CORRECTION). Only a person makes the final ca
 
 ## Protocol 0.2 (normative)
 
-The text between the two markers below is Appendix A of [`docs/prd.md`](prd.md), copied exactly. It is the
+The text between the two markers below is Appendix A of [`docs/prd-0.2.md`](prd-0.2.md), the frozen PRD for 0.1 and 0.2, copied exactly. It is the
 protocol. Everything else on this page explains it and adds nothing to it; if anything else here ever disagrees with
 it, this text wins.
 

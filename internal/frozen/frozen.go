@@ -15,6 +15,11 @@ import (
 	"strings"
 )
 
+// PRDPath is the frozen PRD that holds the protocol's Appendix A: the PRD
+// for 0.1 and 0.2, frozen at 0.3 planning (2026-12-05). docs/prd.md is the
+// current PRD, which points to docs/protocol.md and holds no copy.
+const PRDPath = "docs/prd-0.2.md"
+
 // Protocol01SHA256 is the SHA-256 of protocol 0.1: Appendix A of
 // docs/prd.md as frozen on 7 November 2026, after Normalise. Comparing the
 // two copies with each other cannot see a change made to both, so the text

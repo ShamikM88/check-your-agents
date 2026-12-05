@@ -11,7 +11,7 @@ func TestFrozen_Pinned_DecoyHeadingForms(t *testing.T) {
 	proto, prd := repoFiles(t)
 	block, ok := ExtractSection(prd, "## Appendix A", "## Appendix B")
 	if !ok {
-		t.Fatal("docs/prd.md has no Appendix A")
+		t.Fatal("docs/prd-0.2.md has no Appendix A")
 	}
 	edited := strings.Replace(block, "CLAIM", "CLAIMED", 1)
 	for _, heading := range []string{

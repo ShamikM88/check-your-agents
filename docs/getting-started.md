@@ -1,6 +1,6 @@
 # Getting started
 
-**The aim is a first valid claim within 15 minutes, with nothing to install.** A timed run met it: a fresh agent session, given only the paste-in block and a small task, posted a claim that passes the entry checks 27 seconds after the prompt ([#10](../../issues/10)). See the release plan in the [product requirements](prd.md).
+**The aim is a first valid claim within 15 minutes, with nothing to install.** A timed run met it: a fresh agent session, given only the paste-in block and a small task, posted a claim that passes the entry checks 27 seconds after the prompt ([#10](../../issues/10)). See the release plan in the [product requirements for 0.1 and 0.2](prd-0.2.md).
 
 1. **Read the README and the reference ledger.** The [README](../README.md) says what this is. The [reference ledger](reference-ledger.md) shows a worked, synthetic ledger on real GitHub comments.
 2. **Open a GitHub issue as the ledger.** Title it `Agent ledger` and use the opening post below, filling in the finding prefixes you use. One issue holds the whole ledger for a repository.

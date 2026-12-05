@@ -45,7 +45,7 @@ func changeOneCharacter(t *testing.T, text, after string) string {
 }
 
 func TestProtocol02OneCharacterChangeFails(t *testing.T) {
-	proto, prd := readDoc(t, "protocol.md"), readDoc(t, "prd.md")
+	proto, prd := readDoc(t, "protocol.md"), readDoc(t, "prd-0.2.md")
 	for _, tc := range []struct{ name, proto, prd string }{
 		{"protocol.md", changeOneCharacter(t, proto, "<!-- normative:begin -->"), prd},
 		{"prd.md", proto, changeOneCharacter(t, prd, "## Appendix A: protocol")},
@@ -75,7 +75,7 @@ func TestPinnedBlockHiddenInACommentFails(t *testing.T) {
 		t.Errorf("kept page: want a problem, got %v %v", err, problems)
 	}
 	proto := hide(strings.ReplaceAll(readDoc(t, "protocol.md"), "\r\n", "\n"))
-	if problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", readDoc(t, "prd.md")), CurrentSHA256); err != nil || len(problems) == 0 {
+	if problems, err := CheckPinned(writeTemp(t, "protocol.md", proto), writeTemp(t, "prd.md", readDoc(t, "prd-0.2.md")), CurrentSHA256); err != nil || len(problems) == 0 {
 		t.Errorf("pair: want a problem, got %v %v", err, problems)
 	}
 	// The kept page needs its end marker exactly once too.

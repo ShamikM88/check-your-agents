@@ -484,14 +484,14 @@ more blockers; 2 means usage, I/O, invalid input or an incomplete snapshot.
 
 The normative block of `docs/protocol.md` — the text between the
 `<!-- normative:begin -->` and `<!-- normative:end -->` markers — must match
-Appendix A of `docs/prd.md` (the text between the `## Appendix A` and
+Appendix A of `docs/prd-0.2.md`, the frozen PRD for 0.1 and 0.2 (the text between the `## Appendix A` and
 `## Appendix B` headings) byte for byte after normalisation: line endings
 converted to LF, trailing whitespace stripped from each line, and leading
 and trailing blank lines removed. Nothing else may differ, so a reflowed
 paragraph or an edited line fails. The first differences are reported line
 by line (up to six, then suppressed). Each marker must appear exactly once in
 `docs/protocol.md`, and each heading must start exactly one line of
-`docs/prd.md`: with two copies, the check would read the first, and an
+`docs/prd-0.2.md`: with two copies, the check would read the first, and an
 unchanged copy placed first would hide an edit to the second. The PRD must
 also hold exactly one Markdown heading whose text starts `Appendix A`, and one
 starting `Appendix B`, in any form GitHub renders (indented up to three spaces,
@@ -519,6 +519,10 @@ own pin only: `b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42f1ffe5bf42`
 
 `frozen` with no arguments and the frozen step of `all` run both checks. `frozen <protocol.md> <prd.md>`, with a pair named on the
 command line, compares the pair with each other only.
+
+The current PRD, `docs/prd.md`, holds no copy of the protocol: it points to
+`docs/protocol.md`. A test fails if it mentions Appendix A, and pins the two
+protected lines that name the frozen PRD (`docs/protocol.md` and `AGENTS.md`).
 
 ## Check 4: skill folders (`skills`)
 
@@ -955,7 +959,7 @@ fails when:
   The link text is the recorded evidence string and the target is the same,
   with its `#fragment`, so the `links` check fails a link whose section does
   not exist. The check reads the files and never fetches a link;
-- the four level definitions are not the PRD's own words (`docs/prd.md`).
+- the four level definitions are not the PRD's own words (`docs/prd-0.2.md`).
 
 The page also has fixed sections: what each level needs from the tool, a
 section for results from the earlier protocol (empty, and never counted in the
