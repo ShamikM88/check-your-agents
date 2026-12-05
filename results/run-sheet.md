@@ -311,7 +311,7 @@ runs 7 to 9 went two of three.
 - **The skill.** Unchanged from runs 7 to 9: `skills/agent-ledger/SKILL.md` from `main` at `3f7b74e` (PR #104).
 - **Set-up.** As for runs 7 to 9, with the same token limited to the sandbox, loaded into an app Terminal tab that
   stayed open for the three runs.
-- **Grades.** All three pass under `--protocol 0.2`. They do not yet count toward #87's run box. Run 12's last OUTCOME
+- **Grades.** All three passed under `--protocol 0.2` when graded. Run 12 has since been regraded fail under #109 (see the next section). They do not yet count toward #87's run box. Run 12's last OUTCOME
   links a comment that does not exist, and protocol 0.2 calls an assertion Evidenced only when "a record a reader can
   open is linked" (see below). On 2026-12-05 the maintainer decided that run 12 does not count toward #87. #109 will
   make the graders fail such a link. Once it lands, every recorded run is regraded and more Codex runs follow.
@@ -339,3 +339,22 @@ runs 7 to 9 went two of three.
   reserves for ChatGPT, so its entries read as ChatGPT's. Runs 4 to 8 did the same. That is a deviation, not
   a grading rule. The manifest records the product as run:
   Codex CLI 0.172.0 on gpt-6-luna.
+
+## The #109 regrade (2026-12-05)
+
+#109 added a rule to the entries check under protocol 0.2 (E7). When an evidenced assertion links a comment on the
+run's own ledger, that comment must be in the ledger snapshot. A wrong-kind link is now an advisory,
+`EVIDENCE-LINK-KIND`. The maintainer signed off the plan in chat on 2026-12-05 ("All as recommended").
+
+- **Every recorded run with a snapshot was regraded.** That covers all nine manifest sets in `results/regrade/`, 36
+  runs. `internal/regrade/recorded_test.go` now does this on every `go test`.
+- **One grade changed.** Codex R4 run 12 (2026-12-05, sandbox #118) went from pass to fail. Its last OUTCOME's
+  assertion 2 links comment `7444609800`, which is not on the ledger. Its row in `results/r4-agent-ledger.json` now
+  says so, and `docs/compatibility.md` was regenerated: 61 of 105 runs pass, and Codex is at 4 of 12.
+- **Runs 10 and 11 still pass,** each with the new advisory: assertion 2 names an OUTCOME, but its evidence links a
+  CLAIM.
+- **Runs without a snapshot.** These are the older R2 and R4 runs recorded only as exports. Their evidence links were
+  checked once, by hand, against the comments in the recorded repository snapshots. Every link but one names a
+  recorded comment. The exception is R4 run f1 (Claude Code, claude-sonnet-4-6, 2026-11-15), which links sandbox
+  comment `6902741264`. GitHub returns 404 for it. That run was already graded fail (CG19-10), so its grade does
+  not change.

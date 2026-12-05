@@ -1072,7 +1072,8 @@
         "Ledger integrated"
       ],
       "run": 12,
-      "grade": "pass",
+      "grade": "fail",
+      "note": "Regraded fail on 2026-12-05 under #109: the last OUTCOME's assertion 2 is evidenced by comment 7444609800, which is not on the ledger (GitHub returns 404 for it), so under protocol 0.2 it is not evidenced (E7). Example Bot Two's OUTCOME is comment 7444607723. The maintainer decided on 2026-12-05 that this run does not count toward #87.",
       "checks": [
         "entries",
         "lifecycle",
