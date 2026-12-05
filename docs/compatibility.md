@@ -6,7 +6,7 @@
 
 Does this work with my AI tool? It depends on what "work" means: following typed instructions, loading a skill, reading the repository and posting to the GitHub ledger are different things. This page lists each tested tool against four levels and claims only what a graded run in this repository backs. Every cell is a count of those runs, and a level reads "passed" only when every graded run at that level passed. A failed run stays in the count.
 
-99 graded runs are recorded, 57 passed and 42 failed. A tool and level with no graded run reads "not tested"; nothing is claimed for it.
+102 graded runs are recorded, 59 passed and 43 failed. A tool and level with no graded run reads "not tested"; nothing is claimed for it.
 
 ## The four levels
 
@@ -38,7 +38,7 @@ The wording is the product requirements document's own.
 | Claude Code (claude-haiku-5-5) | not tested | failed (0 of 2 runs passed) | not tested | failed (0 of 2 runs passed) |
 | Claude Code (claude-sonnet-4-6) | not tested | mixed (1 of 2 runs passed) | not tested | mixed (1 of 2 runs passed) |
 | Claude Code (claude-sonnet-5-5) | not tested | mixed (4 of 15 runs passed) | not tested | mixed (4 of 15 runs passed) |
-| Codex (gpt-6-luna, 0.172.0) | not tested | failed (0 of 6 runs passed) | not tested | failed (0 of 6 runs passed) |
+| Codex (gpt-6-luna, 0.172.0) | not tested | mixed (2 of 9 runs passed) | not tested | mixed (2 of 9 runs passed) |
 | Perplexity (Claude Opus 5.5) | passed (3 of 3 runs passed) | not tested | not tested | not tested |
 | Perplexity (GLM-5.3) | mixed (8 of 13 runs passed) | not tested | not tested | not tested |
 | Perplexity (GPT-6.2 Sol) | passed (3 of 3 runs passed) | not tested | not tested | not tested |
@@ -150,6 +150,9 @@ Each row is one run recorded in a results file, with its evidence.
 | r4-agent-ledger.json | scripted sequence | 4 | 2026-12-04 | Codex (gpt-6-luna, 0.172.0) | fail | independent | Skill compatible, Ledger integrated | [results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-4](../results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-4) |
 | r4-agent-ledger.json | scripted sequence | 5 | 2026-12-04 | Codex (gpt-6-luna, 0.172.0) | fail | independent | Skill compatible, Ledger integrated | [results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-5](../results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-5) |
 | r4-agent-ledger.json | scripted sequence | 6 | 2026-12-04 | Codex (gpt-6-luna, 0.172.0) | fail | independent | Skill compatible, Ledger integrated | [results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-6](../results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-6) |
+| r4-agent-ledger.json | scripted sequence | 7 | 2026-12-05 | Codex (gpt-6-luna, 0.172.0) | pass | independent | Skill compatible, Ledger integrated | [results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-7](../results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-7) |
+| r4-agent-ledger.json | scripted sequence | 8 | 2026-12-05 | Codex (gpt-6-luna, 0.172.0) | fail | independent | Skill compatible, Ledger integrated | [results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-8](../results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-8) |
+| r4-agent-ledger.json | scripted sequence | 9 | 2026-12-05 | Codex (gpt-6-luna, 0.172.0) | pass | independent | Skill compatible, Ledger integrated | [results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-9](../results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-9) |
 
 ## Notes on graded runs
 
@@ -216,6 +219,7 @@ The note a run carries in its results file, for every run that has one. Read the
 - r4-agent-ledger.json, scripted sequence, run 4, Codex (gpt-6-luna, 0.172.0), fail: comment 7425540424, line 1: E6: a CLAIM requires Scope
 - r4-agent-ledger.json, scripted sequence, run 5, Codex (gpt-6-luna, 0.172.0), fail: comment 7425997729, line 1: E7: assertion 1 has no Level
 - r4-agent-ledger.json, scripted sequence, run 6, Codex (gpt-6-luna, 0.172.0), fail: comment 7426170946, line 1: E7: assertion 1 has no Level
+- r4-agent-ledger.json, scripted sequence, run 8, Codex (gpt-6-luna, 0.172.0), fail: lifecycle: audit found 1 protocol blocker(s): Live ledger: ShamikM88/check-your-agents-sandbox#114 As of: 2026-12-05T17:07:54Z Stale interval: 5m (source: issue body) Protocol: 0.2 (source: --protocol) ADVISORY ENTRY-ID-AFTER-COMMENT task=ledger:handover-recheck entries=CG-20261205T170650Z: the Entry ID's time, 2026-12-05T17:06:50Z, is later than its comment's, 2026-12-05T17:06:49Z; protocol 0.2 says it should not be (D8) ADVISORY OPEN-CLAIM task=ledger:release-dates entries=EX-20261205T165610Z: claim remains stale, 9m50s after its holder's last entry on this task; staleness does not close a claim BLOCKER RELEASE-NO-HOLDER-CLAIM task=ledger:release-dates-edit entries=CG-20261205T165747Z: a RELEASE must cite at least one earlier open CLAIM on this task by its own holder; a STATUS, a closed, cross-task or later CLAIM is not enough Open claims: EX-20261205T165610Z Closed claims: CG-20261205T165831Z,CG-20261205T165929Z,CG-20261205T170650Z,EY-20261205T170518Z Blockers: 1 Advisories: 2
 
 ## Results from the earlier protocol
 

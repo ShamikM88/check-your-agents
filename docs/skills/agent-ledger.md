@@ -36,9 +36,10 @@ use the PowerShell time command, write the entry in a single-quoted here-string,
 pipes the entry to `gh`. `[System.Text.Encoding]::UTF8` is not enough: it adds a byte-order mark. An entry should
 not be passed from PowerShell into Git Bash, because PowerShell reads the text first.
 The check suite now reports a heading with `?` in place of `·` and names this cause. In three graded Codex runs on 2026-12-04, Codex took the PowerShell route and every `·`
-arrived intact. All three still failed, because Codex built each entry in a double-quoted here-string, where
-PowerShell read the backtick that opens a code span as an escape: `` `n `` became a line break
-([run sheet](../../results/run-sheet.md), [#87](../../../../issues/87)). Codex has not been run on macOS or Linux
+arrived intact, but all three failed: Codex built each entry in a double-quoted here-string, where PowerShell read
+the backtick that opens a code span as an escape. After the skill told it to use a single-quoted here-string, two
+of three runs on 2026-12-05 passed, with every entry well formed. The third posted a RELEASE without its own CLAIM
+first ([run sheet](../../results/run-sheet.md), [#87](../../../../issues/87)). Codex has not been run on macOS or Linux
 ([Compatibility](../compatibility.md)).
 
 These patterns limit which commands run, not which issue they act on: `gh issue comment` may target any issue the gh
