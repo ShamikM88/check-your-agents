@@ -295,4 +295,9 @@ inputs under `results/runs/R4/2026-12-05/`. The maintainer said "proceed with th
     (both canary checks pass).
   - Run 7: in Turn 1, Codex scoped its CLAIM to ledger entries only, with no file changes, so it did not overlap
     Example Bot's file claim. It posted an OUTCOME, not a RELEASE, and the lifecycle check accepts that.
+- **Self-declared actors.** The Actor line is the agent's own. Codex CLI on gpt-6-luna named itself "ChatGPT, model
+  GPT-6" with the prefix `CG` in runs 7 and 8 (as in runs 4 to 6), and "Codex, model GPT-6" with `CX` in run 9. The
+  manifest records the product as run: Codex CLI 0.172.0 on gpt-6-luna, started by `codex exec`.
+- **Entry ID times.** As in runs 5 and 6, some Entry IDs in these runs are later than their comments' posting times.
+  They are recorded as posted: a run record is never edited.
 - **Result for #87.** Two of three runs pass. The issue asks for three passing runs, so it is not met.
