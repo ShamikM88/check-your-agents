@@ -120,6 +120,13 @@ func TestCheckFailures(t *testing.T) {
 			delete(f, "skills/beta/SKILL.md")
 			f["skills/beta/notes.md"] = "no skill file\n"
 		}, "./skills/beta: no SKILL.md"},
+		{"SKILL.md is a folder", func(f map[string]string) {
+			delete(f, "skills/beta/SKILL.md")
+			f["skills/beta/SKILL.md/notes.md"] = "a folder, not a skill file\n"
+		}, "./skills/beta: no SKILL.md"},
+		{"no marketplace name", func(f map[string]string) {
+			f[MarketplacePath] = strings.Replace(goodMarketplace, `"name": "example-market"`, `"name": ""`, 1)
+		}, MarketplacePath + ": name is missing"},
 		{"missing marketplace", func(f map[string]string) {
 			delete(f, MarketplacePath)
 		}, MarketplacePath + ": missing"},
