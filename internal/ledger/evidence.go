@@ -14,6 +14,16 @@ import (
 // in capitals, as a whole word.
 var entryTypeWordRe = regexp.MustCompile(`\b(CLAIM|RELEASE|STATUS|OUTCOME|CHECK|CORRECTION|DECISION)\b`)
 
+// protocolTypes are the seven entry types of the protocol.
+var protocolTypes = map[string]bool{
+	"CLAIM": true, "RELEASE": true, "STATUS": true, "OUTCOME": true,
+	"CHECK": true, "CORRECTION": true, "DECISION": true,
+}
+
+// commentURLRe finds a comment link anywhere in text too long for the
+// Markdown parser (CU110-2).
+var commentURLRe = regexp.MustCompile(`(?i:https?://github\.com)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+#issuecomment-[0-9]+`)
+
 // evidenceLinks checks the evidence links of a 0.2 ledger whose repository
 // and issue are known (#109). Protocol 0.2 calls an assertion evidenced when
 // "a record a reader can open is linked". A link to a comment on this ledger
@@ -29,28 +39,45 @@ func evidenceLinks(comments []Comment, opt Options) Report {
 	if opt.Repository == "" || opt.Issue == 0 {
 		return r
 	}
-	types := map[int64]string{} // comment on this ledger -> its entry's type
+	// types maps each comment on this ledger, by its ID as written, to its
+	// entry's type, or to "" when it holds no entry of a protocol type
+	// (CU110-4).
+	types := map[string]string{}
 	parsed := map[int64]entry.Entry{}
 	for _, c := range comments {
-		types[c.ID] = ""
+		id := strconv.FormatInt(c.ID, 10)
+		types[id] = ""
 		if es := entry.Parse(normalizeNewlines(c.Body)); len(es) > 0 {
-			types[c.ID] = es[0].Type
+			if protocolTypes[es[0].Type] {
+				types[id] = es[0].Type
+			}
 			parsed[c.ID] = es[0]
 		}
 	}
-	// linked returns the comments on this ledger that text links, in order,
-	// each once.
-	linked := func(text string) []int64 {
-		var out []int64
-		seen := map[int64]bool{}
-		for _, dest := range renderedLinks(text) {
+	// linked returns the IDs of the comments on this ledger that text links,
+	// in order, each once. An ID is kept as written, without leading zeros,
+	// so one too large for a number still names no comment (CU110-3). Text
+	// longer than the Markdown parser reads is scanned for comment URLs
+	// instead, so a link past that point is still checked (CU110-2).
+	linked := func(text string) []string {
+		dests := renderedLinks(text)
+		if len(text) > maxCorrectionParse {
+			dests = commentURLRe.FindAllString(text, -1)
+		}
+		var out []string
+		seen := map[string]bool{}
+		for _, dest := range dests {
 			m := commentLinkRe.FindStringSubmatch(dest)
 			if m == nil || !onThisLedger(m[1], m[2], m[3], opt) {
 				continue
 			}
-			if n, err := strconv.ParseInt(m[4], 10, 64); err == nil && !seen[n] {
-				seen[n] = true
-				out = append(out, n)
+			id := strings.TrimLeft(m[4], "0")
+			if id == "" {
+				id = "0"
+			}
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
 			}
 		}
 		return out
@@ -69,16 +96,16 @@ func evidenceLinks(comments []Comment, opt Options) Report {
 				t, onLedger := types[n]
 				switch {
 				case !onLedger:
-					r.Problems = append(r.Problems, fmt.Sprintf("comment %d: E7: assertion %d is evidenced by comment %d, which is not on this ledger", c.ID, a.N, n))
+					r.Problems = append(r.Problems, fmt.Sprintf("comment %d: E7: assertion %d is evidenced by comment %s, which is not on this ledger", c.ID, a.N, n))
 				case len(named) == 1 && t != "" && t != named[0]:
-					r.Advisories = append(r.Advisories, fmt.Sprintf("comment %d: advisory: assertion %d names %s, but its evidence links %s (comment %d)", c.ID, a.N, article(named[0]), article(t), n))
+					r.Advisories = append(r.Advisories, fmt.Sprintf("comment %d: advisory: assertion %d names %s, but its evidence links %s (comment %s)", c.ID, a.N, article(named[0]), article(t), n))
 				}
 			}
 		}
 		if e.Type == "CORRECTION" {
 			for _, n := range linked(e.Fields["Evidence"]) {
 				if _, onLedger := types[n]; !onLedger {
-					r.Problems = append(r.Problems, fmt.Sprintf("comment %d: E7: the CORRECTION's Evidence links comment %d, which is not on this ledger", c.ID, n))
+					r.Problems = append(r.Problems, fmt.Sprintf("comment %d: E7: the CORRECTION's Evidence links comment %s, which is not on this ledger", c.ID, n))
 				}
 			}
 		}

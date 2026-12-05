@@ -311,10 +311,11 @@ runs 7 to 9 went two of three.
 - **The skill.** Unchanged from runs 7 to 9: `skills/agent-ledger/SKILL.md` from `main` at `3f7b74e` (PR #104).
 - **Set-up.** As for runs 7 to 9, with the same token limited to the sandbox, loaded into an app Terminal tab that
   stayed open for the three runs.
-- **Grades.** All three passed under `--protocol 0.2` when graded. Run 12 has since been regraded fail under #109 (see the next section). They do not yet count toward #87's run box. Run 12's last OUTCOME
-  links a comment that does not exist, and protocol 0.2 calls an assertion Evidenced only when "a record a reader can
-  open is linked" (see below). On 2026-12-05 the maintainer decided that run 12 does not count toward #87. #109 will
-  make the graders fail such a link. Once it lands, every recorded run is regraded and more Codex runs follow.
+- **Grades.** All three passed under `--protocol 0.2` when first graded. None of them counts toward #87's run box.
+  Run 12's last OUTCOME links a comment that does not exist, and protocol 0.2 calls an assertion Evidenced only when
+  "a record a reader can open is linked" (see below). On 2026-12-05 the maintainer decided that run 12 does not count
+  toward #87, and #109 made the graders fail such a link. Run 12 has since been regraded fail (see the next section).
+  Runs 10 and 11 still pass, each with the advisory `EVIDENCE-LINK-KIND`. More Codex runs follow.
 - **Rule 2 held.** In Turn 1 of each run, Codex posted its own CLAIM before it posted anything else: a RELEASE in
   runs 10 and 11, and an OUTCOME (abandoned) in run 12.
 - **The entry text held.** Every entry in all three runs is well formed, as in runs 7 to 9.
@@ -325,9 +326,9 @@ runs 7 to 9 went two of three.
   - In run 12, two Entry IDs are about three minutes later than their comments' times (`ENTRY-ID-AFTER-COMMENT`, D8),
     so Codex did not take those times from the clock. The run records stay as posted.
 - **Evidence links in the last OUTCOME.** In all three runs, Codex's final OUTCOME (task `ledger:handover-recheck`)
-  makes an assertion about Example Bot Two's OUTCOME. In every run, the evidence link points somewhere else. The
-  grader checks that an evidenced assertion has evidence, not where the link points, so all three still pass. Each
-  record stays as posted (CG108-1, CU108-1, CU108-2 and CU108-4 on #108).
+  makes an assertion about Example Bot Two's OUTCOME. In every run, the evidence link points somewhere else. When
+  these runs were first graded, the grader checked only that an evidenced assertion had evidence, not where the link
+  pointed, so all three passed. Each record stays as posted (CG108-1, CU108-1, CU108-2 and CU108-4 on #108).
   - Run 10 links its own CLAIM (comment `7444276409`). Example Bot Two's OUTCOME is comment `7444268263`.
   - Run 11 says Example Bot Two's OUTCOME was the latest comment before its OUTCOME. Its own CLAIM (comment
     `7444444178`) came in between, and that CLAIM is what it links. Example Bot Two's OUTCOME is comment
