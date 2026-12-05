@@ -45,16 +45,25 @@ func TestCurrentPRDHasNoProtocolCopy(t *testing.T) {
 }
 
 // The two protected lines that name the frozen PRD are the wording the
-// maintainer approved word for word on 2026-12-05.
+// maintainer approved word for word on 2026-12-05. Each whole line is pinned
+// (CG107-2): the approved sentence in docs/protocol.md is followed on the
+// same line by the start of the next, unchanged sentence.
 func TestApprovedPRDFreezeLines(t *testing.T) {
-	cases := map[string]string{
-		"docs/protocol.md": "The text between the two markers below is Appendix A of [`docs/prd-0.2.md`](prd-0.2.md), the frozen PRD for 0.1 and 0.2, copied exactly.",
-		"AGENTS.md":        "- `LICENSE` and the protocol text (Appendix A of `docs/prd-0.2.md`, `docs/protocol.md`, and the 0.1 text in",
+	cases := []struct{ path, prefix, line string }{
+		{"docs/protocol.md", "The text between the two markers below is",
+			"The text between the two markers below is Appendix A of [`docs/prd-0.2.md`](prd-0.2.md), the frozen PRD for 0.1 and 0.2, copied exactly. It is the"},
+		{"AGENTS.md", "- `LICENSE` and the protocol text",
+			"- `LICENSE` and the protocol text (Appendix A of `docs/prd-0.2.md`, `docs/protocol.md`, and the 0.1 text in"},
 	}
-	for path, line := range cases {
-		text := readRepo(t, path)
-		if !strings.Contains(strings.Join(strings.Fields(text), " "), line) {
-			t.Errorf("%s does not carry the approved line %q", path, line)
+	for _, c := range cases {
+		var found []string
+		for _, l := range strings.Split(readRepo(t, c.path), "\n") {
+			if strings.HasPrefix(l, c.prefix) {
+				found = append(found, strings.TrimRight(l, " \t"))
+			}
+		}
+		if len(found) != 1 || found[0] != c.line {
+			t.Errorf("%s: lines starting %q = %q, want exactly %q", c.path, c.prefix, found, c.line)
 		}
 	}
 }
