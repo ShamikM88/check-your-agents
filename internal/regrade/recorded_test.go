@@ -98,3 +98,32 @@ func TestRecordedPassesStillPass(t *testing.T) {
 		t.Fatal("no recorded run was regraded")
 	}
 }
+
+// CU110-1: every manifest set with runs is in recordedSets, not only every
+// manifest file.
+func TestRecordedSetsCoverEveryManifestSet(t *testing.T) {
+	root := filepath.Join("..", "..")
+	listed := map[string]bool{}
+	for _, s := range recordedSets {
+		listed[s.manifest+"|"+s.set] = true
+	}
+	manifests, err := filepath.Glob(filepath.Join(root, "results", "regrade", "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range manifests {
+		set, err := loadManifest(m, root)
+		if err != nil {
+			t.Fatalf("%s: %v", m, err)
+		}
+		for name, s := range set.Sets {
+			runs := 0
+			for _, test := range s.Tests {
+				runs += len(test.Runs)
+			}
+			if runs > 0 && !listed[filepath.Base(m)+"|"+name] {
+				t.Errorf("%s set %s has %d runs but is not in recordedSets", filepath.Base(m), name, runs)
+			}
+		}
+	}
+}

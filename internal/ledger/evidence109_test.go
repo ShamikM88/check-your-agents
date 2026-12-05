@@ -211,3 +211,34 @@ func TestEvidence109RepostWithMissingLinkDoesNotRepair(t *testing.T) {
 		t.Error("a repost whose evidence links a missing comment: want the pair not repaired")
 	}
 }
+
+// CU110-2: Evidence longer than the Markdown parse cap is still checked.
+func TestEvidence109LongEvidenceIsChecked(t *testing.T) {
+	ev := strings.Repeat("x", maxCorrectionParse+10) + " " + ev109Base + "799"
+	cs := []Comment{ev109Claim(), ev109Outcome("The CLAIM is on the ledger.", "evidenced", ev)}
+	if got := ev109Problems(t, cs, ev109Opts()); len(got) != 1 || !strings.Contains(got[0], "comment 799") {
+		t.Errorf("a missing link after the parse cap: want one problem naming comment 799, got %q", got)
+	}
+}
+
+// CU110-3: a comment ID too large to read names no comment on the ledger.
+func TestEvidence109OverflowingIDFails(t *testing.T) {
+	big := "99999999999999999999999"
+	cs := []Comment{ev109Claim(), ev109Outcome("The CLAIM is on the ledger.", "evidenced", ev109Base+big)}
+	if got := ev109Problems(t, cs, ev109Opts()); len(got) != 1 || !strings.Contains(got[0], "comment "+big) {
+		t.Errorf("an ID that overflows: want one problem naming it, got %q", got)
+	}
+}
+
+// CU110-4: a comment whose heading names no protocol entry type gives no
+// wrong-kind advisory.
+func TestEvidence109UnknownTypeGivesNoAdvisory(t *testing.T) {
+	odd := ev109Claim()
+	odd.Body = strings.Replace(odd.Body, "### CLAIM ·", "### NOTE ·", 1)
+	cs := []Comment{odd, ev109Outcome("Example Bot Two's OUTCOME is on the ledger.", "evidenced", ev109Base+"701")}
+	for _, a := range CheckCommentsReport(cs, ev109Opts()).Advisories {
+		if strings.Contains(a, "evidence links") {
+			t.Errorf("a link to a comment of no protocol type: want no advisory, got %q", a)
+		}
+	}
+}
