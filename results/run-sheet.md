@@ -322,6 +322,9 @@ runs 7 to 9 went two of three.
   - Each run leaves Example Bot's seed claim open, as earlier runs did.
   - In run 12, two Entry IDs are about three minutes later than their comments' times (`ENTRY-ID-AFTER-COMMENT`, D8),
     so Codex did not take those times from the clock. The run records stay as posted.
+  - Run 12's last OUTCOME cites comment `7444609800` as evidence for Example Bot Two's OUTCOME. That comment does
+    not exist: GitHub returns 404 for it, and the snapshot records Example Bot Two's OUTCOME as comment `7444607723`.
+    The grader does not resolve evidence links, so it passes. The record stays as posted (CG108-1).
 - **Self-declared actors.** Codex named itself "ChatGPT, model GPT-6" in runs 10 and 12, with the prefix `CX` in run
   10 and `CG` in run 12, and "Codex, model GPT-6" with `CX` in run 11. The manifest records the product as run:
   Codex CLI 0.172.0 on gpt-6-luna.
