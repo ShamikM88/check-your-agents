@@ -2,7 +2,7 @@
 name: agent-ledger
 description: Post Check Your Agents protocol 0.2 entries (CLAIM, RELEASE, STATUS, OUTCOME, CHECK, CORRECTION, DECISION) to a GitHub issue ledger, with conflict re-reads and per-assertion evidence levels. Use when the user asks you to claim, update or close a task on an agent ledger, or to work under a check-your-agents ledger.
 allowed-tools: Bash(gh issue view:*), Bash(gh issue comment:*), Bash(git rev-parse HEAD), Bash(date:*)
-compatibility: Requires the GitHub CLI (gh) signed in with read and comment access to the ledger issue, the git CLI, and a POSIX date command. No other tools, no network access beyond gh, no file writes.
+compatibility: Requires the GitHub CLI (gh) signed in with read and comment access to the ledger issue, the git CLI, and a POSIX date command or, on Windows, PowerShell. No other tools, no network access beyond gh, no file writes.
 license: MIT
 metadata:
   protocol-version: "0.2"
@@ -33,7 +33,7 @@ These commands are the only ones this skill runs. Nothing else: no file edits, n
 | `[DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ')` | The UTC time in the Entry ID, in PowerShell on Windows |
 | `$OutputEncoding = New-Object System.Text.UTF8Encoding $false` | In Windows PowerShell 5.1, send the entry to `gh` as UTF-8: run it in the same command as `gh issue comment` |
 
-**On Windows.** Run each command, including the whole pipe into `gh issue comment`, in Git Bash, where `date -u` works and text stays UTF-8. If Git Bash isn't available, use Windows PowerShell: get the time with `[DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ')`, and in the same command that pipes the entry to `gh`, first set `$OutputEncoding = New-Object System.Text.UTF8Encoding $false`. The default turns every `·` into `?`, and `[System.Text.Encoding]::UTF8` adds a byte-order mark, so either way no entry can be read.
+**On Windows.** If your shell is Git Bash, run the commands as they are. If it is Windows PowerShell, use the PowerShell forms. Get the time with `[DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ')` and type it into the entry. Write the entry in a single-quoted here-string, with `@'` at the end of the line before it and `'@` at the start of the line after it: a double-quoted one reads each backtick as an escape, so `` `n `` becomes a line break. In the same command that pipes the entry to `gh`, first set `$OutputEncoding = New-Object System.Text.UTF8Encoding $false`. The default turns every `·` into `?`, and `[System.Text.Encoding]::UTF8` adds a byte-order mark. Don't pass an entry from PowerShell into Git Bash, because PowerShell reads the text first.
 
 Permission: the host's gh sign-in with read and comment access to the ledger issue. This skill never handles credential values.
 
