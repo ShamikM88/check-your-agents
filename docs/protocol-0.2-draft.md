@@ -169,7 +169,7 @@ entries record what a person chose about an outcome; they don't change the task'
   - the same paragraph, third sentence: "DECISION entries record what a person chose about an outcome; apart from a
     DECISION `close`, which closes the claims it cites, they don't change the task's state."
 
-  Appendix B of `prd.md`, which the section was first drawn from, is not edited: it stays as the 0.1 record, and a
+  Appendix B of `prd.md` (now `prd-0.2.md`), which the section was first drawn from, is not edited: it stays as the 0.1 record, and a
   note above it says the current lifecycle is in `protocol.md` (the maintainer's decision of 2026-11-25 on #20: the
   PRD is the document that started the build, and the solution may have evolved through implementation).
 

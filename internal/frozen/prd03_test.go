@@ -66,4 +66,14 @@ func TestApprovedPRDFreezeLines(t *testing.T) {
 			t.Errorf("%s: lines starting %q = %q, want exactly %q", c.path, c.prefix, found, c.line)
 		}
 	}
+	// The AGENTS.md sentence goes on to the next line, unchanged (CU107-2).
+	agents := strings.Split(readRepo(t, "AGENTS.md"), "\n")
+	const next = "  `docs/protocol-0.1.md`) change only with the maintainer's explicit approval. A change to the protocol is a versioned protocol change."
+	for i, l := range agents {
+		if strings.HasPrefix(l, "- `LICENSE` and the protocol text") {
+			if i+1 >= len(agents) || strings.TrimRight(agents[i+1], " \t") != next {
+				t.Errorf("AGENTS.md: the line after the protected-content line is not %q", next)
+			}
+		}
+	}
 }
