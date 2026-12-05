@@ -1,7 +1,7 @@
 {
   "name": "check-your-agents",
   "description": "Skills for keeping a Check Your Agents ledger: claim work, record outcomes, and check reviews and claims across AI agents.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": {
     "name": "ShamikM88"
   },
