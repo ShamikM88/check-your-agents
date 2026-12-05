@@ -39,7 +39,7 @@ The check suite now reports a heading with `?` in place of `·` and names this c
 arrived intact, but all three failed: Codex built each entry in a double-quoted here-string, where PowerShell read
 the backtick that opens a code span as an escape. After the skill told it to use a single-quoted here-string, two
 of three runs on 2026-12-05 passed, with every entry well formed. The third posted a RELEASE without its own CLAIM
-first. Three more runs that day (runs 10 to 12) all passed ([run sheet](../../results/run-sheet.md), [#87](../../../../issues/87)). Codex has not been run on macOS or Linux
+first. Three more runs that day (runs 10 to 12) all passed as graded. In run 12, though, an evidence link leads to a comment that does not exist, so the runs do not yet settle #87 ([run sheet](../../results/run-sheet.md), [#87](../../../../issues/87), [#109](../../../../issues/109)). Codex has not been run on macOS or Linux
 ([Compatibility](../compatibility.md)).
 
 These patterns limit which commands run, not which issue they act on: `gh issue comment` may target any issue the gh

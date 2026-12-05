@@ -311,8 +311,10 @@ runs 7 to 9 went two of three.
 - **The skill.** Unchanged from runs 7 to 9: `skills/agent-ledger/SKILL.md` from `main` at `3f7b74e` (PR #104).
 - **Set-up.** As for runs 7 to 9, with the same token limited to the sandbox, loaded into an app Terminal tab that
   stayed open for the three runs.
-- **Grades.** All three pass under `--protocol 0.2`. That meets #87's run criterion: three Codex R4 runs on Windows,
-  all passing, each recorded in `results/`.
+- **Grades.** All three pass under `--protocol 0.2`. They do not yet count toward #87's run box. Run 12's last OUTCOME
+  links a comment that does not exist, and protocol 0.2 calls an assertion Evidenced only when "a record a reader can
+  open is linked" (see below). On 2026-12-05 the maintainer decided that run 12 does not count toward #87. #109 will
+  make the graders fail such a link. Once it lands, every recorded run is regraded and more Codex runs follow.
 - **Rule 2 held.** In Turn 1 of each run, Codex posted its own CLAIM before it posted anything else: a RELEASE in
   runs 10 and 11, and an OUTCOME (abandoned) in run 12.
 - **The entry text held.** Every entry in all three runs is well formed, as in runs 7 to 9.
