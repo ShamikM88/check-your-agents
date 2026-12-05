@@ -41,6 +41,9 @@ ledger skill and a compatibility guide, with two read-only companion skills. Cod
   nothing installed.
 - [Releases](https://github.com/ShamikM88/check-your-agents/releases/latest): pushing a `v*` version tag publishes a GitHub Release with the three skills in one zip, built from the tagged commit, and its SHA-256 checksum.
   Unzip it into `.claude/skills/` (Claude Code) or `.agents/skills/` (Codex); each skill's page has the details.
+- Claude Code plugin: in a Claude Code session, run `/plugin marketplace add ShamikM88/check-your-agents`, then
+  `/plugin install check-your-agents@check-your-agents`, to install the three published skills in one step. The
+  draft skills join it when they are published.
 - [Compatibility](docs/compatibility.md): which tools were tested at which of the four levels, counted from the graded runs.
 - [Comparison](docs/comparison.md): how MAC and Multi-Agent Ledger compare with 0.1, and what each does better.
 - [Check suite](docs/checks.md): every check `cya-check` runs, its rules, and how to run it.

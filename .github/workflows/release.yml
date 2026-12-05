@@ -1,8 +1,9 @@
 name: release
 
 # Runs only when a version tag is pushed (issue #80). It checks the tagged
-# commit, builds the skills zip from it, checks the zip against skills/, and
-# attaches the zip and its SHA-256 checksum to that tag's release.
+# commit, checks the tag matches the plugin version (#81), builds the zip of
+# the published skills from it, checks the zip against skills/, and attaches
+# the zip and its SHA-256 checksum to that tag's release.
 on:
   push:
     tags: ["v*"]
@@ -29,6 +30,8 @@ jobs:
         run: go run ./cmd/cya-check all
         env:
           CYA_DENYLIST: ${{ secrets.CYA_DENYLIST }}
+      - name: Check the plugin version matches the tag
+        run: go run ./cmd/cya-check plugin --tag "$GITHUB_REF_NAME"
       - name: Build the skills zip
         run: go run ./cmd/cya-check skillzip build "dist/check-your-agents-skills-${GITHUB_REF_NAME}.zip"
       - name: Check the zip against skills/

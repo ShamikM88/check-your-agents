@@ -1,5 +1,5 @@
-// Package skillzip builds the release zip of the skills/ folder and checks a
-// zip against that folder (issue #80). The release workflow builds the zip
+// Package skillzip builds the release zip of the published skills and checks
+// a zip against them (issues #80 and #81). The release workflow builds the zip
 // from the tagged commit and checks it before attaching it, so the download
 // holds exactly what the tag holds.
 package skillzip
@@ -14,20 +14,38 @@ import (
 	"path/filepath"
 	"sort"
 	"time"
+
+	"github.com/ShamikM88/check-your-agents/internal/plugin"
 )
 
 // modified is the fixed time stamped on every entry, so that one tree always
 // gives the same bytes.
 var modified = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
-// files reads every regular file under <root>/skills, keyed by its path
-// relative to skills/ with forward slashes (so "agent-ledger/SKILL.md").
-// Anything that is neither a folder nor a regular file, such as a symbolic
-// link, is an error: the zip must not depend on what a link points at.
+// files reads every regular file in the published skill folders, keyed by its
+// path relative to skills/ with forward slashes (so "agent-ledger/SKILL.md").
+// The published skills are the ones the plugin marketplace lists (#81); a
+// draft folder under skills/ is left out. Anything that is neither a folder
+// nor a regular file, such as a symbolic link, is an error: the zip must not
+// depend on what a link points at.
 func files(root string) (map[string][]byte, error) {
+	published, err := plugin.Published(root)
+	if err != nil {
+		return nil, fmt.Errorf("the published skills: %w", err)
+	}
 	dir := filepath.Join(root, "skills")
 	out := map[string][]byte{}
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	for _, name := range published {
+		if err := walk(dir, filepath.Join(dir, name), out); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// walk adds every regular file under sub to out, keyed relative to dir.
+func walk(dir, sub string, out map[string][]byte) error {
+	return filepath.WalkDir(sub, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -48,7 +66,6 @@ func files(root string) (map[string][]byte, error) {
 		out[filepath.ToSlash(rel)] = body
 		return nil
 	})
-	return out, err
 }
 
 func sortedKeys(m map[string][]byte) []string {
@@ -60,7 +77,7 @@ func sortedKeys(m map[string][]byte) []string {
 	return keys
 }
 
-// Build writes a zip of every file under <root>/skills to out. Each entry is
+// Build writes a zip of every file in the published skill folders to out. Each entry is
 // named <skill>/<path>, so unzipping it into a tool's skills folder gives one
 // folder per skill. Entries are sorted and carry a fixed time.
 func Build(root, out string) error {
@@ -93,9 +110,11 @@ func Build(root, out string) error {
 	return os.WriteFile(out, buf.Bytes(), 0o644)
 }
 
-// Check compares the zip at zipPath with <root>/skills and returns one problem
-// per difference: an entry with no file, a file with no entry, or an entry
-// whose content differs. Folder entries in the zip are ignored.
+// Check compares the zip at zipPath with the published skills under
+// <root>/skills (the folders the plugin marketplace lists) and returns one
+// problem per difference: an entry with no published file, a published file
+// with no entry, or an entry whose content differs. Folder entries in the zip
+// are ignored.
 func Check(root, zipPath string) ([]string, error) {
 	want, err := files(root)
 	if err != nil {
@@ -131,7 +150,7 @@ func Check(root, zipPath string) ([]string, error) {
 		body, ok := want[name]
 		switch {
 		case !ok:
-			problems = append(problems, fmt.Sprintf("%s: in the zip but not under skills/", name))
+			problems = append(problems, fmt.Sprintf("%s: in the zip but not in a published skill", name))
 		case !bytes.Equal(body, got[name]):
 			problems = append(problems, fmt.Sprintf("%s: differs from skills/%s", name, name))
 		}

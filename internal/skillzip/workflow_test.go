@@ -34,4 +34,9 @@ func TestReleaseWorkflowRunsOnlyOnVersionTags(t *testing.T) {
 	if build < 0 || check < 0 || attach < 0 || !(build < check && check < attach) {
 		t.Fatalf("release.yml must build, then check, then attach the zip (positions %d, %d, %d)", build, check, attach)
 	}
+	// The tag must match the plugin version before anything is built (#81).
+	version := strings.Index(text, `cya-check plugin --tag "$GITHUB_REF_NAME"`)
+	if version < 0 || version > build {
+		t.Fatalf("release.yml must check the plugin version against the tag before building (position %d, build %d)", version, build)
+	}
 }
