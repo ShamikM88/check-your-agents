@@ -183,7 +183,9 @@ func Check(root string, drafts []string) ([]string, error) {
 			add("%s: %s: no such skill folder", MarketplacePath, p)
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(dir, "SKILL.md")); err != nil {
+		// SKILL.md must be a regular file: a folder of that name is not a
+		// skill, and the zip would ship one without its SKILL.md (CG106-1).
+		if fi, err := os.Lstat(filepath.Join(dir, "SKILL.md")); err != nil || !fi.Mode().IsRegular() {
 			add("%s: %s: no SKILL.md", MarketplacePath, p)
 		}
 	}
