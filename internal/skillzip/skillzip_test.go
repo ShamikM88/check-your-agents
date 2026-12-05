@@ -194,13 +194,53 @@ func TestCheckFailsOnAnExtraZipEntry(t *testing.T) {
 	}
 }
 
+// Build refuses a tree that would give an empty zip: no skill listed, or a
+// listed skill whose folder is missing from an empty skills/ (CU106-3).
 func TestBuildRefusesAnEmptySkillsFolder(t *testing.T) {
-	root := tree(t, map[string]string{".claude-plugin/marketplace.json": `{"name": "m", "owner": {"name": "o"}, "plugins": [{"name": "p", "source": ".", "skills": []}]}`})
-	if err := os.MkdirAll(filepath.Join(root, "skills"), 0o755); err != nil {
+	for name, skills := range map[string]string{
+		"nothing listed":          `[]`,
+		"listed folder is absent": `["./skills/alpha"]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := tree(t, map[string]string{".claude-plugin/marketplace.json": `{"name": "m", "owner": {"name": "o"}, "plugins": [{"name": "p", "source": ".", "skills": ` + skills + `}]}`})
+			if err := os.MkdirAll(filepath.Join(root, "skills"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := Build(root, filepath.Join(t.TempDir(), "x.zip")); err == nil {
+				t.Fatal("Build of an empty skills/ folder succeeded; want an error")
+			}
+		})
+	}
+}
+
+// A zip entry from a skill that is not published is named as such (CU106-8).
+func TestCheckNamesAnUnpublishedEntry(t *testing.T) {
+	root := tree(t, sample)
+	z := filepath.Join(t.TempDir(), "draft.zip")
+	f, err := os.Create(z)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Build(root, filepath.Join(t.TempDir(), "x.zip")); err == nil {
-		t.Fatal("Build of an empty skills/ folder succeeded; want an error")
+	w := zip.NewWriter(f)
+	for _, name := range []string{"alpha/SKILL.md", "beta/SKILL.md", "beta/refs/example.md", "draft/SKILL.md"} {
+		e, err := w.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.Write([]byte(sample["skills/"+name])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	problems, err := Check(root, z)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 1 || !strings.Contains(problems[0], "draft/SKILL.md: in the zip but not in a published skill") {
+		t.Fatalf("problems = %q, want one naming draft/SKILL.md as not published", problems)
 	}
 }
 

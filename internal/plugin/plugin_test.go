@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -166,10 +167,15 @@ func TestCheckFailures(t *testing.T) {
 		{"no version", func(f map[string]string) {
 			f[ManifestPath] = `{"name": "example-plugin"}`
 		}, ManifestPath + ": version is missing"},
-		{"bad plugin name", func(f map[string]string) {
+		{"bad manifest name", func(f map[string]string) {
 			f[ManifestPath] = `{"name": "Example Plugin", "version": "1.2.3"}`
+		}, ManifestPath + `: name "Example Plugin" is not kebab-case`},
+		{"bad entry name", func(f map[string]string) {
 			f[MarketplacePath] = strings.Replace(goodMarketplace, `"name": "example-plugin"`, `"name": "Example Plugin"`, 1)
-		}, `name "Example Plugin" is not kebab-case`},
+		}, MarketplacePath + `: entry name "Example Plugin" is not kebab-case`},
+		{"malformed version", func(f map[string]string) {
+			f[ManifestPath] = `{"name": "example-plugin", "version": "foo"}`
+		}, ManifestPath + `: version "foo" is not of the form X.Y.Z`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -190,6 +196,28 @@ func TestCheckVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantProblem(t, p, `tag "v1.2.4" does not match the plugin version "1.2.3"`)
+
+	// A malformed version fails even when the tag matches it (CU106-5).
+	f := good()
+	f[ManifestPath] = `{"name": "example-plugin", "version": "foo"}`
+	p, err = CheckVersion(tree(t, f), "vfoo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantProblem(t, p, `version "foo" is not of the form X.Y.Z`)
+}
+
+// A symbolic link under skills/ is reported, not skipped (CU106-9).
+func TestCheckReportsASymlinkUnderSkills(t *testing.T) {
+	root := tree(t, good())
+	if err := os.Symlink(filepath.Join(root, "skills", "alpha"), filepath.Join(root, "skills", "linked")); err != nil {
+		t.Skipf("cannot create a symbolic link here: %v", err)
+	}
+	problems, err := Check(root, drafts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantProblem(t, problems, "skills/linked: a symbolic link")
 }
 
 // The repository's own manifests pass, list the three published skills, and
@@ -212,16 +240,42 @@ func TestRepository(t *testing.T) {
 	}
 }
 
-// The plugin description is the text the maintainer approved on #81.
+// The plugin description is the text the maintainer approved on #81, in each
+// description field: the marketplace's, its plugin entry's and the manifest's
+// (CU106-7 asked for the fields, not the raw text).
 func TestRepositoryDescription(t *testing.T) {
 	const approved = "Skills for keeping a Check Your Agents ledger: claim work, record outcomes, and check reviews and claims across AI agents."
-	for _, p := range []string{MarketplacePath, ManifestPath} {
+	read := func(p string, v any) {
+		t.Helper()
 		raw, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(p)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(raw), approved) {
-			t.Fatalf("%s does not carry the approved description", p)
+		if err := json.Unmarshal(raw, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var m struct {
+		Description string `json:"description"`
+		Plugins     []struct {
+			Description string `json:"description"`
+		} `json:"plugins"`
+	}
+	read(MarketplacePath, &m)
+	var man struct {
+		Description string `json:"description"`
+	}
+	read(ManifestPath, &man)
+	if len(m.Plugins) != 1 {
+		t.Fatalf("marketplace has %d plugin entries, want 1", len(m.Plugins))
+	}
+	for name, got := range map[string]string{
+		"marketplace description":       m.Description,
+		"marketplace entry description": m.Plugins[0].Description,
+		"manifest description":          man.Description,
+	} {
+		if got != approved {
+			t.Errorf("%s = %q, want the approved text", name, got)
 		}
 	}
 }
