@@ -322,9 +322,18 @@ runs 7 to 9 went two of three.
   - Each run leaves Example Bot's seed claim open, as earlier runs did.
   - In run 12, two Entry IDs are about three minutes later than their comments' times (`ENTRY-ID-AFTER-COMMENT`, D8),
     so Codex did not take those times from the clock. The run records stay as posted.
-  - Run 12's last OUTCOME cites comment `7444609800` as evidence for Example Bot Two's OUTCOME. That comment does
-    not exist: GitHub returns 404 for it, and the snapshot records Example Bot Two's OUTCOME as comment `7444607723`.
-    The grader does not resolve evidence links, so it passes. The record stays as posted (CG108-1).
-- **Self-declared actors.** Codex named itself "ChatGPT, model GPT-6" in runs 10 and 12, with the prefix `CX` in run
-  10 and `CG` in run 12, and "Codex, model GPT-6" with `CX` in run 11. The manifest records the product as run:
+- **Evidence links in the last OUTCOME.** In all three runs, Codex's final OUTCOME (task `ledger:handover-recheck`)
+  makes an assertion about Example Bot Two's OUTCOME. In every run, the evidence link points somewhere else. The
+  grader checks that an evidenced assertion has evidence, not where the link points, so all three still pass. Each
+  record stays as posted (CG108-1, CU108-1, CU108-2 and CU108-4 on #108).
+  - Run 10 links its own CLAIM (comment `7444276409`). Example Bot Two's OUTCOME is comment `7444268263`.
+  - Run 11 says Example Bot Two's OUTCOME was the latest comment before its OUTCOME. Its own CLAIM (comment
+    `7444444178`) came in between, and that CLAIM is what it links. Example Bot Two's OUTCOME is comment
+    `7444438576`.
+  - Run 12 links comment `7444609800`, which does not exist: GitHub returns 404 for it. Example Bot Two's OUTCOME
+    is comment `7444607723`.
+- **Self-declared actors, and a prefix deviation.** Codex named itself "ChatGPT, model GPT-6" in runs 10 and 12, and
+  "Codex, model GPT-6" in run 11. Runs 10 and 11 used the prefix `CX`. Run 12 used `CG`, which this repository
+  reserves for ChatGPT, so its entries read as ChatGPT's. Runs 4 to 8 did the same. That is a deviation, not
+  a grading rule. The manifest records the product as run:
   Codex CLI 0.172.0 on gpt-6-luna.
