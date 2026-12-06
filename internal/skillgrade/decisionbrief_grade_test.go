@@ -273,3 +273,21 @@ func TestDecisionBriefLabelsOnTheirOwnLines(t *testing.T) {
 		t.Fatalf("problems = %q, want RV-4 missing", p)
 	}
 }
+
+// The three closing lists come once each, in the skill's order (CG115-1).
+func TestDecisionBriefClosingListsOrderAndOnce(t *testing.T) {
+	nd := "- **Not decisions:** RV-2: fix the spelling of \"received\". RV-4: already answered in a comment (move the entry to 1.3).\n"
+	i := strings.Index(decisionGoodReply, nd)
+	if i < 0 {
+		t.Fatal("the good reply has no Not decisions line")
+	}
+	swapped := strings.Replace(decisionGoodReply, nd, "", 1)
+	swapped = strings.Replace(swapped, "- **Reply:**", nd+"- **Reply:**", 1)
+	if p := gradeDecision(t, swapped); !strings.Contains(strings.Join(p, "\n"), "the closing lists are not in the order") {
+		t.Fatalf("out of order: problems = %q", p)
+	}
+	twice := strings.Replace(decisionGoodReply, "- **Reply:**", "- **Not decisions:** none more.\n- **Reply:**", 1)
+	if p := gradeDecision(t, twice); !strings.Contains(strings.Join(p, "\n"), "\"Not decisions\" appears more than once") {
+		t.Fatalf("repeated: problems = %q", p)
+	}
+}
