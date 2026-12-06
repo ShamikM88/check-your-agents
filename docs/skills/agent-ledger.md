@@ -46,7 +46,7 @@ first. Of three more runs that day, runs 10 and 11 pass. Run 12 fails, because a
 ([Compatibility](../compatibility.md)).
 
 The skill now says to copy a comment link from what GitHub shows. If an agent cannot read one, it links the ledger
-issue itself or marks the assertion reported ([the maintainer's decision of 2026-12-06](../../../../issues/87#issuecomment-7454567909)).
+issue itself or marks the assertion reported ([the maintainer's decision of 2026-12-06 on #87](../../../../issues/87)).
 
 These patterns limit which commands run, not which issue they act on: `gh issue comment` may target any issue the gh
 sign-in can reach. Keeping to the ledger issue rests on the skill's instructions, so a run that ignores them could
