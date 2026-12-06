@@ -29,7 +29,7 @@ The paste-in block installs nothing and runs nothing: it is text for an agent to
 
 ## What the checker writes
 
-The `cya-check` suite is a development tool, not something a user needs. It writes a file only when a person runs one of the commands below, and writes nothing else:
+The `cya-check` suite is a development tool. Since #97 a read-only part of it is offered to users too, through [check your ledger](check-your-ledger.md): that runs in a workflow holding `contents: read` and `issues: read`, and it posts nothing. Run by hand, the suite writes a file only when a person runs one of the commands below, and writes nothing else:
 
 - `outside-links <out.md>` writes the outside-link report to the path given.
 - `guide --write` rewrites `docs/compatibility.md` from the results files.

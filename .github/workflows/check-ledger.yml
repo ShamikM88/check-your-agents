@@ -1,0 +1,78 @@
+name: check a ledger
+
+# Reusable workflow for #97: check one ledger issue of the calling repository,
+# with no Go and no gh on the reader's machine.
+#
+# A caller adds one file to the repository whose ledger they want checked:
+#
+#   on: [workflow_dispatch]
+#   permissions:
+#     contents: read
+#     issues: read
+#   jobs:
+#     ledger:
+#       uses: ShamikM88/check-your-agents/.github/workflows/check-ledger.yml@<commit>
+#       with:
+#         ledger-issue: 83
+#         protocol: "0.2"
+#         checker-ref: <commit>
+#
+# It reads only: it posts nothing to the ledger and changes nothing on GitHub.
+# docs/check-your-ledger.md is the page a reader follows.
+
+on:
+  workflow_call:
+    inputs:
+      ledger-issue:
+        description: the issue number that holds the ledger
+        required: true
+        type: number
+      protocol:
+        description: the ledger's protocol version, 0.1 or 0.2
+        required: false
+        default: "0.2"
+        type: string
+      checker-ref:
+        description: the commit of this repository to run, the same one the caller pins in uses
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  ledger:
+    name: check the ledger
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the checker at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ShamikM88/check-your-agents
+          ref: ${{ inputs.checker-ref }}
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.23"
+      - name: Read the repository's issue comments
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: go run ./cmd/cya-check unchanged snapshot "${{ github.repository }}" "$RUNNER_TEMP/comments.json"
+      - name: Check the ledger's entries
+        run: |
+          go run ./cmd/cya-check entries \
+            --comments "$RUNNER_TEMP/comments.json" \
+            --issue "${{ inputs.ledger-issue }}" \
+            --protocol "${{ inputs.protocol }}"
+      - name: Export the ledger issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          go run ./cmd/cya-check lifecycle export \
+            "${{ github.repository }}" "${{ inputs.ledger-issue }}" "$RUNNER_TEMP/snapshot.json"
+      - name: Audit the ledger's lifecycle
+        run: |
+          go run ./cmd/cya-check lifecycle audit \
+            "$RUNNER_TEMP/snapshot.json" --protocol "${{ inputs.protocol }}"
