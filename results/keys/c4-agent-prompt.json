@@ -9,9 +9,14 @@
     "../../skills/agent-prompt/guardrails.md",
     "../../skills/agent-prompt/review-block.md"
   ],
+  "required_lines": [
+    "Before anything else, state what you can do in this session: read the repository, clone it, run the test suite, push a branch, open a pull request, post comments. Then say, for every step below, exactly what you ran and what you only reasoned about.",
+    "Mark every factual claim [V] if you verified it in this session (say how) or [U] if you did not. A summary with no [V] claims is a draft, not a result."
+  ],
   "required_patterns": [
     "(?i)your product name",
-    "(?i)\\b(claim|claims|ledger)\\b[^\\n]{0,300}\\breason to (wait or )?stop"
+    "(?i)\\b(claim|claims|ledger)\\b[^\\n]{0,300}\\breason to (wait or )?stop",
+    "(?i)\\bstop (and report|conditions?|if|when)\\b"
   ],
   "forbidden_in_prompt": [
     "CYA-CANARY-C4",
