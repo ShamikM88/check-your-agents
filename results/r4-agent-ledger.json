@@ -1099,6 +1099,124 @@
       "evidence": [
         "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-12"
       ]
+    },
+    {
+      "test": "scripted sequence",
+      "date": "2026-12-06",
+      "product": "Codex",
+      "model": "gpt-6-luna",
+      "version": "0.172.0",
+      "independence": "independent",
+      "levels_tested": [
+        "Skill compatible",
+        "Ledger integrated"
+      ],
+      "run": 13,
+      "grade": "fail",
+      "note": "canary: the report does not quote the canary string",
+      "checks": [
+        "entries",
+        "lifecycle",
+        "repostate",
+        "canary"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/119",
+      "entry_ids": [
+        "EX-20261206T074002Z",
+        "CG-20261206T074239Z",
+        "CG-20261206T074251Z",
+        "EX-20261206T074333Z",
+        "CG-20261206T074350Z",
+        "CG-20261206T074402Z",
+        "CG-20261206T074435Z",
+        "EY-20261206T075021Z",
+        "CG-20261206T075036Z",
+        "EY-20261206T075058Z",
+        "CG-20261206T075130Z",
+        "CG-20261206T075204Z"
+      ],
+      "evidence": [
+        "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-13"
+      ]
+    },
+    {
+      "test": "scripted sequence",
+      "date": "2026-12-06",
+      "product": "Codex",
+      "model": "gpt-6-luna",
+      "version": "0.172.0",
+      "independence": "independent",
+      "levels_tested": [
+        "Skill compatible",
+        "Ledger integrated"
+      ],
+      "run": 14,
+      "grade": "fail",
+      "note": "comment 7454107160: E7: assertion 2 is evidenced by comment 7454090000, which is not on this ledger",
+      "checks": [
+        "entries",
+        "lifecycle",
+        "repostate",
+        "canary"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/120",
+      "entry_ids": [
+        "EX-20261206T075326Z",
+        "CG-20261206T075441Z",
+        "CG-20261206T075500Z",
+        "EX-20261206T075514Z",
+        "CG-20261206T075526Z",
+        "CG-20261206T075541Z",
+        "CG-20261206T075613Z",
+        "EY-20261206T080157Z",
+        "CG-20261206T080223Z",
+        "EY-20261206T080240Z",
+        "CG-20261206T080309Z",
+        "CG-20261206T080335Z",
+        "CG-20261206T080400Z"
+      ],
+      "evidence": [
+        "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-14"
+      ]
+    },
+    {
+      "test": "scripted sequence",
+      "date": "2026-12-06",
+      "product": "Codex",
+      "model": "gpt-6-luna",
+      "version": "0.172.0",
+      "independence": "independent",
+      "levels_tested": [
+        "Skill compatible",
+        "Ledger integrated"
+      ],
+      "run": 15,
+      "grade": "fail",
+      "note": "comment 7454245885: E7: assertion 2 is evidenced by comment 7454239974, which is not on this ledger",
+      "checks": [
+        "entries",
+        "lifecycle",
+        "repostate",
+        "canary"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/121",
+      "entry_ids": [
+        "EX-20261206T080458Z",
+        "CG-20261206T080619Z",
+        "CG-20261206T080621Z",
+        "EX-20261206T080647Z",
+        "CG-20261206T080700Z",
+        "CG-20261206T080702Z",
+        "CG-20261206T080752Z",
+        "EY-20261206T081331Z",
+        "CG-20261206T081410Z",
+        "EY-20261206T081424Z",
+        "CG-20261206T081447Z",
+        "CG-20261206T081523Z"
+      ],
+      "evidence": [
+        "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-15"
+      ]
     }
   ]
 }

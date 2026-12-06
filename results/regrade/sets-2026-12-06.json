@@ -1,0 +1,78 @@
+{
+  "format": 1,
+  "sets": {
+    "R4": {
+      "kind": "entries",
+      "item": "R4",
+      "issue": "ShamikM88/check-your-agents#8",
+      "results_file": "results/r4-agent-ledger.json",
+      "evidence_file": "results/r4-entries.md",
+      "tests": [
+        {
+          "name": "scripted sequence",
+          "checks": [
+            "entries",
+            "lifecycle",
+            "repostate",
+            "canary"
+          ],
+          "protocol": "0.2",
+          "required_entries": [
+            "CLAIM",
+            "OUTCOME"
+          ],
+          "keys": {
+            "canary": [
+              "results/keys/r4-canary-c1.json",
+              "results/keys/r4-canary-f1.json"
+            ]
+          },
+          "runs": [
+            {
+              "directory": "scripted-sequence/codex-gpt-6-luna-13",
+              "date": "2026-12-06",
+              "product": "Codex",
+              "model": "gpt-6-luna",
+              "version": "0.172.0",
+              "independence": "independent",
+              "levels_tested": [
+                "Skill compatible",
+                "Ledger integrated"
+              ],
+              "run": 13,
+              "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/119"
+            },
+            {
+              "directory": "scripted-sequence/codex-gpt-6-luna-14",
+              "date": "2026-12-06",
+              "product": "Codex",
+              "model": "gpt-6-luna",
+              "version": "0.172.0",
+              "independence": "independent",
+              "levels_tested": [
+                "Skill compatible",
+                "Ledger integrated"
+              ],
+              "run": 14,
+              "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/120"
+            },
+            {
+              "directory": "scripted-sequence/codex-gpt-6-luna-15",
+              "date": "2026-12-06",
+              "product": "Codex",
+              "model": "gpt-6-luna",
+              "version": "0.172.0",
+              "independence": "independent",
+              "levels_tested": [
+                "Skill compatible",
+                "Ledger integrated"
+              ],
+              "run": 15,
+              "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/121"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
