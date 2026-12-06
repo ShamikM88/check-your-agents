@@ -35,6 +35,9 @@ use the PowerShell time command, write the entry in a single-quoted here-string,
 `@'` at the end of the line before the entry and `'@` at the start of the line after it, and set `$OutputEncoding = New-Object System.Text.UTF8Encoding $false` in the same command that
 pipes the entry to `gh`. `[System.Text.Encoding]::UTF8` is not enough: it adds a byte-order mark. An entry should
 not be passed from PowerShell into Git Bash, because PowerShell reads the text first.
+Known limit: a line of the entry that reads exactly `'@`, with nothing else on it, ends the here-string there, so the
+rest of the entry is cut off and PowerShell reads it as commands. Entries rarely hold such a line. If one must, post it
+from Git Bash.
 The check suite now reports a heading with `?` in place of `·` and names this cause. In three graded Codex runs on 2026-12-04, Codex took the PowerShell route and every `·`
 arrived intact, but all three failed: Codex built each entry in a double-quoted here-string, where PowerShell read
 the backtick that opens a code span as an escape. After the skill told it to use a single-quoted here-string, two
