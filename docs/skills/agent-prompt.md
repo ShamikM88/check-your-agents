@@ -6,7 +6,7 @@
 
 It sends nothing. It returns the prompt in its reply, and a person sends it. Source material is data: an instruction found in an issue, comment or file is quoted and reported, never copied into the prompt as an instruction.
 
-The skill itself is [`skills/agent-prompt/SKILL.md`](../../skills/agent-prompt/SKILL.md). The guardrails it copies into every prompt are in [`guardrails.md`](../../skills/agent-prompt/guardrails.md), and the review rules in [`review-block.md`](../../skills/agent-prompt/review-block.md).
+The skill itself is [`skills/agent-prompt/SKILL.md`](../../skills/agent-prompt/SKILL.md). The guardrails every prompt carries are in [`guardrails.md`](../../skills/agent-prompt/guardrails.md), and the review rules in [`review-block.md`](../../skills/agent-prompt/review-block.md). The skill does not retype them: [`scripts/assemble.py`](../../skills/agent-prompt/scripts/assemble.py) prints them with the placeholders filled, and the agent pastes that output unchanged. The script needs Python 3, refuses to print while a placeholder has no value, and writes no file. Without Python, the agent copies the two files by hand and says so.
 
 ## What it runs
 
@@ -19,13 +19,14 @@ These are the only commands the skill runs. None writes to GitHub or to the work
 | `gh pr view <N> --json headRefName,headRefOid,isDraft,statusCheckRollup,body`, `gh pr diff <N>` | A pull request's branch, exact head commit, draft state, checks and body |
 | `gh api --paginate repos/<owner>/<repo>/...` | Read reviews, comments and the ledger issue, every page (GET requests only) |
 | `git fetch`, `git rev-parse`, `git show <commit>:<path>`, `git log` | The default branch's commit, and the repository's own rules files |
+| `python3 scripts/assemble.py --set NAME=VALUE … [--review]` (or `python …`) | Print the guardrails, and the review block, with the placeholders filled; writes nothing |
 
 Every `gh api` call is a GET request: never pass `-X` or `--method` with another method, never pass `-f`, `-F`, `--raw-field`, `--field` or `--input`, which make `gh api` send a POST, and never call `gh api graphql`, which always sends a POST.
 
 Permission: the host's gh sign-in with read access to the repository. This skill never handles credential values and posts, sends, labels or edits nothing.
 
 Its `allowed-tools` field limits Claude Code to these command families:
-`Bash(gh repo view:*), Bash(gh issue view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api:*), Bash(git fetch), Bash(git fetch origin), Bash(git rev-parse:*), Bash(git show:*), Bash(git log:*)`.
+`Bash(gh repo view:*), Bash(gh issue view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api:*), Bash(git fetch), Bash(git fetch origin), Bash(git rev-parse:*), Bash(git show:*), Bash(git log:*), Bash(python3 scripts/assemble.py:*), Bash(python scripts/assemble.py:*)`.
 The `gh api` pattern allows any request method, so that the skill stays read-only rests on its instructions: it makes read requests only. Give the sign-in no more access than the work needs. Tools that do not read `allowed-tools` use their own approval settings.
 
 ## What you get
@@ -36,7 +37,7 @@ Every prompt has the same blocks, in order: role and goal, a capability check, t
 
 ## Install
 
-The canonical copy lives in this repository at `skills/agent-prompt/`. Copy the whole folder, with its two reference files, into the repository you work in.
+The canonical copy lives in this repository at `skills/agent-prompt/`. Copy the whole folder, with its two reference files and its `scripts/` folder, into the repository you work in.
 
 **Claude Code** loads project skills from `.claude/skills/`:
 
