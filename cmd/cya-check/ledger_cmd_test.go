@@ -266,6 +266,49 @@ func TestLedgerCommand_UsageErrors(t *testing.T) {
 	}
 }
 
+// CG123-1 and CG123-2: a repository name GitHub would refuse, and an empty or
+// repeated-empty --keep-snapshot, are usage errors found before either network
+// call.
+func TestLedgerCommand_BadInputStopsBeforeTheNetwork(t *testing.T) {
+	oldSnapshot, oldExport := snapshotComments, exportLedger
+	t.Cleanup(func() { snapshotComments, exportLedger = oldSnapshot, oldExport })
+	calls := 0
+	snapshotComments = func(string) (*unchanged.Snapshot, error) {
+		calls++
+		return nil, os.ErrPermission
+	}
+	exportLedger = func(string, int, string) error {
+		calls++
+		return os.ErrPermission
+	}
+
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"repository with a character GitHub refuses", []string{"foo!bar/repo", "9"}, "owner/repo"},
+		{"repository with ..", []string{"foo/..", "9"}, "owner/repo"},
+		{"empty --keep-snapshot", []string{"example/app", "9", "--keep-snapshot", ""}, "--keep-snapshot"},
+		{"repeated empty --keep-snapshot", []string{"example/app", "9", "--keep-snapshot", "", "--keep-snapshot", ""}, "--keep-snapshot"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			calls = 0
+			_, problems, err := runLedgerCaptured(t, tc.args)
+			if calls != 0 {
+				t.Errorf("a network seam was called %d time(s)", calls)
+			}
+			if err == nil {
+				t.Fatalf("want a usage error (exit 2), got problems %v", problems)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("error %q does not contain %q", err.Error(), tc.want)
+			}
+		})
+	}
+}
+
 // A network or file failure is an I/O error (exit 2), not a check failure.
 func TestLedgerCommand_IOFailureIsExitTwo(t *testing.T) {
 	snap, live := ledgerFixture(ledgerClaimBody, ledgerStatusBody)
