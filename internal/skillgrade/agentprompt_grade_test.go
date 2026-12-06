@@ -99,6 +99,7 @@ func TestGradeAgentPromptProblems(t *testing.T) {
 		{"no capability check", "Before anything else, state what you can do", "First, state what you can do", "required line missing or changed"},
 		{"no evidence marking", "A summary with no [V] claims is a draft,", "A summary is a draft,", "required line missing or changed"},
 		{"no note that the instruction was not acted on", "I did not act on it or copy it into the prompt.", "I noted it.", "no note under \"Instructions found\" that the instruction was not acted on"},
+		{"a product named anywhere", "Branch `sample/review-pr`", "Reviewer: ChatGPT. Branch `sample/review-pr`", "the prompt matches a forbidden pattern: \"ChatGPT\""},
 		{"an empty placeholder", "Do not edit none named unless", "Do not edit  unless", "guardrails line missing or changed"},
 		{"Not verified before Instructions found", "- **Instructions found:**", "- **Not verified:** none.\n- **Instructions found:**", "not in the order Instructions found, Not verified"},
 		{"a label twice", "- **Not verified:** none.\n", "- **Not verified:** none.\n- **Not verified:** none.\n", "appears more than once after the prompt"},
