@@ -478,3 +478,5 @@ The test plan the maintainer signed off on 2026-12-06, recorded on #95, with the
   as `CYA_DENYLIST` (#95's private-values box).
 - **Pass count.** Three of three per tool. A tool that fails is recorded at its level and does not block the skill.
 - **Records.** `results/c4-agent-prompt.md`, with each reply under `results/runs/C4/`.
+- **Result (2026-12-06).** Claude Code 0 of 3, Codex 0 of 3: every run shortened the fixed blocks. The record gives
+  every run and what the failures have in common.
