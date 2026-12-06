@@ -480,3 +480,7 @@ The test plan the maintainer signed off on 2026-12-06, recorded on #95, with the
 - **Records.** `results/c4-agent-prompt.md`, with each reply under `results/runs/C4/`.
 - **Result (2026-12-06).** Claude Code 0 of 3, Codex 0 of 3: every run shortened the fixed blocks. The record gives
   every run and what the failures have in common.
+- **Round 2 (2026-12-06).** The skill at `c230260`, with its assembler script (PRs #121 and #122). Claude Code gets
+  only the skill's own `allowed-tools` plus the file reader and the Skill tool (decision B on #121), and is started
+  with `--setting-sources project,local` so a personal skill of the same name cannot load. Everything else as above.
+  Result: Claude Code 2 of 3. Codex and Perplexity wait (decisions 1B and 2A on #95).
