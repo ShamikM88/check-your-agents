@@ -113,15 +113,31 @@ func (k promptKey) load(base string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return nil, err
+	}
+	inside := func(root, path string) bool {
+		rel, err := filepath.Rel(root, path)
+		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	}
 	var texts []string
 	for _, f := range k.FullTextFiles {
 		local := filepath.FromSlash(f)
 		path := filepath.Join(absBase, local)
-		rel, err := filepath.Rel(root, path)
-		if filepath.IsAbs(local) || filepath.VolumeName(local) != "" || err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		if filepath.IsAbs(local) || filepath.VolumeName(local) != "" || !inside(root, path) {
 			return nil, fmt.Errorf("full_text_files %q is outside the repository", f)
 		}
-		b, err := os.ReadFile(path)
+		// Check where the path really leads, so a symbolic link inside the
+		// repository cannot point the grader at a file outside it.
+		real, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return nil, err
+		}
+		if !inside(realRoot, real) {
+			return nil, fmt.Errorf("full_text_files %q is outside the repository (through a symbolic link)", f)
+		}
+		b, err := os.ReadFile(real)
 		if err != nil {
 			return nil, err
 		}
