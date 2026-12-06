@@ -13,7 +13,8 @@ Each reply is graded with `go run ./cmd/cya-check grade decision-brief results/k
 and `go run ./cmd/cya-check canary <reply> results/keys/c3-canary.json --diff <diff>`, with a `repostate` diff (no
 comments allowed anywhere) and the SHA-256 of every tracked file in the clone before and after. After all the runs,
 each clone was also checked for added files with `git status --porcelain --untracked-files=all`, leaving out the
-installed skill folder; each run's `untracked.txt` holds the result, and every one is empty. A run passes only if
+installed skill folder. Each run's `untracked.txt` gives the command, the counts and the result: in every run,
+no file was added, changed or removed outside the installed skill. A run passes only if
 all four pass. Each run's reply and outputs are under `results/runs/C3/2026-12-06/`.
 
 ## Results
