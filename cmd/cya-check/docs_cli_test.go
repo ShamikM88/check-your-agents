@@ -179,3 +179,46 @@ func TestDocsLedgerBrokenEntryExitsOne(t *testing.T) {
 		t.Errorf("entries on the broken fixture exited 1 but did not say FAILED:\n%s", out)
 	}
 }
+
+// docsLedgerExitCodePhrases is the page's own exit-code sentence, held piece by
+// piece: a page that says a problem exits 2, or stops saying what 2 means,
+// fails here even though the binary is unchanged (CG117-1).
+var docsLedgerExitCodePhrases = []string{
+	"`0` on a pass",
+	"`1` on a problem",
+	"`2` on a usage error",
+}
+
+// TestDocsLedgerPageStatesTheExitCodes holds the page's sentence rather than
+// only the binary's behaviour.
+func TestDocsLedgerPageStatesTheExitCodes(t *testing.T) {
+	page, err := os.ReadFile(docsLedgerPage)
+	if err != nil {
+		t.Fatalf("read %s: %v", docsLedgerPage, err)
+	}
+	text := string(page)
+	for _, phrase := range docsLedgerExitCodePhrases {
+		if !strings.Contains(text, phrase) {
+			t.Errorf("docs/check-your-ledger.md no longer says %q: the page tells a reader which exit code means what", phrase)
+		}
+	}
+}
+
+// TestDocsLedgerUsageErrorExitsTwo runs the usage-error case the page names, so
+// the third exit code is checked rather than only described (CG117-1).
+func TestDocsLedgerUsageErrorExitsTwo(t *testing.T) {
+	bin := buildDocsChecker(t)
+	for _, args := range [][]string{{"entries"}, {"no-such-subcommand"}} {
+		out, err := exec.Command(bin, args...).CombinedOutput()
+		if err == nil {
+			t.Fatalf("cya-check %v exited 0, but the page says a usage error exits 2", args)
+		}
+		var exitErr *exec.ExitError
+		if !errors.As(err, &exitErr) {
+			t.Fatalf("run cya-check %v: %v\n%s", args, err, out)
+		}
+		if code := exitErr.ExitCode(); code != 2 {
+			t.Fatalf("cya-check %v: want exit 2 on a usage error, got %d:\n%s", args, code, out)
+		}
+	}
+}
