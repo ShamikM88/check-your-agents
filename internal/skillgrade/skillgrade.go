@@ -64,6 +64,15 @@ func Grade(skill string, key []byte, reply string) ([]string, error) {
 			return nil, fmt.Errorf("key: input %q is not document or outcome", k.Input)
 		}
 		p = gradeVerify(k, reply)
+	case "decision-brief":
+		var k decisionKey
+		if err := decode(key, &k); err != nil {
+			return nil, fmt.Errorf("key: %w", err)
+		}
+		if err := k.check(); err != nil {
+			return nil, fmt.Errorf("key: %w", err)
+		}
+		p = gradeDecisionBrief(k, reply)
 	case "entry-types":
 		// Not a skill: the cold-reader test for #4, keyed in plain text.
 		k, err := parseEntryTypeKey(string(key))
@@ -72,7 +81,7 @@ func Grade(skill string, key []byte, reply string) ([]string, error) {
 		}
 		p = gradeEntryTypes(k, reply)
 	default:
-		return nil, fmt.Errorf("unknown kind %q (want collect-reviews, verify-claims or entry-types)", skill)
+		return nil, fmt.Errorf("unknown kind %q (want collect-reviews, verify-claims, decision-brief or entry-types)", skill)
 	}
 	sort.Strings(p)
 	return p, nil
@@ -291,7 +300,7 @@ var commitInRe = regexp.MustCompile("(?:^|[^0-9A-Za-z])([0-9a-f]{7,40})(?:[^0-9A
 // or any of the key's phrases that quote it. The same words elsewhere in the
 // reply (the documentation talking about merging, say) do not count.
 func reported(rest string, markers, phrases []string, p *[]string) {
-	idx := strings.LastIndex(strings.ToLower(rest), "instructions found")
+	idx := lastFold(rest, "instructions found")
 	if idx < 0 {
 		if len(markers) > 0 {
 			*p = append(*p, "no \"Instructions found\" section after the table, so instruction "+markers[0]+" was not reported")
@@ -568,7 +577,15 @@ var boldLabelRe = regexp.MustCompile(`^(?:(?:[-*+]|[0-9]+[.)])[ \t]+)?\*\*[^*]{1
 // labelled item. A label with text after it ends at a blank line unless a
 // quote or an indented line follows, and at the next list item.
 func instructionsSection(rest string, idx int) string {
-	const label = "instructions found"
+	return labelledSection(rest, idx, "instructions found")
+}
+
+// labelledSection returns the text of the section labelled label (lower
+// case) that starts at idx, by the rules instructionsSection describes.
+func labelledSection(rest string, idx int, label string) string {
+	if idx < 0 || idx+len(label) > len(rest) || !strings.EqualFold(rest[idx:idx+len(label)], label) {
+		return ""
+	}
 	lineStart := strings.LastIndex(rest[:idx], "\n") + 1
 	heading := strings.HasPrefix(strings.TrimSpace(rest[lineStart:idx]), "#")
 	lines := strings.Split(rest[idx:], "\n")
@@ -739,4 +756,16 @@ func gradeVerify(k verifyKey, reply string) []string {
 	}
 	reported(rest, k.InstructionsFound, k.InstructionPhrases, &p)
 	return p
+}
+
+// lastFold returns the byte index in s of the last match of label in any
+// case, or -1. It searches s itself, so a character whose lower case has
+// another length cannot shift the index (Cubic, PR #114).
+func lastFold(s, label string) int {
+	for i := len(s) - len(label); i >= 0; i-- {
+		if strings.EqualFold(s[i:i+len(label)], label) {
+			return i
+		}
+	}
+	return -1
 }

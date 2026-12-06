@@ -129,7 +129,7 @@ subcommands:
   release [root]
   skillzip build <out.zip> [root] | skillzip check <zip> [root]
   plugin [root] | plugin --tag <vX.Y.Z> [root]
-  grade <collect-reviews|verify-claims|entry-types> <key> <reply.md>
+  grade <collect-reviews|verify-claims|decision-brief|entry-types> <key> <reply.md>
   regrade <set> <runs-dir> [--manifest <results/regrade/sets.json>] [--protocol 0.1|0.2] [--write]
   guide [--write]
 `)
@@ -1037,7 +1037,7 @@ func runRelease(args []string) ([]string, error) {
 // runGrade grades a skill run's reply against the answer key.
 func runGrade(args []string) ([]string, error) {
 	if len(args) != 3 {
-		return nil, fmt.Errorf("usage: cya-check grade <collect-reviews|verify-claims|entry-types> <key> <reply.md>")
+		return nil, fmt.Errorf("usage: cya-check grade <collect-reviews|verify-claims|decision-brief|entry-types> <key> <reply.md>")
 	}
 	key, err := os.ReadFile(args[1])
 	if err != nil {
