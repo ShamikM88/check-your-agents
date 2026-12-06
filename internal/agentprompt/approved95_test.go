@@ -12,8 +12,9 @@ const bt = "`"
 
 // The agent-prompt skill's assembler wording is the text the maintainer
 // approved word for word on #95 on 2026-12-06 ("Approve, V1 wording", then
-// "Yes, add python"). A prompt file changes only with that approval, so any
-// other wording fails here until the test is updated with a new approval.
+// "Yes, add python"). Only the fragments below are pinned: changing one fails
+// here until the test is updated with a new approval. The rest of SKILL.md is
+// held by the skilldocs checks, not by this test.
 var approved95 = []string{
 	`   5. **Guardrails:** run ` + bt + `python3 scripts/assemble.py --set PRODUCT=… --set PREFIX=… …` + bt + ` (or ` + bt + `python scripts/assemble.py …` + bt + ` where ` + bt + `python3` + bt + ` is not found) from this skill's folder (add ` + bt + `--review` + bt + ` for a review or an audit) and paste its output into the prompt unchanged. It prints [` + bt + `guardrails.md` + bt + `](guardrails.md) and, with ` + bt + `--review` + bt + `, [` + bt + `review-block.md` + bt + `](review-block.md) in full with every placeholder filled, and refuses if one is missing. Never retype or reword its output. Remove a line only when it cannot apply to the task type, such as the push rules in a design prompt, and say in the prompt which line was removed and why. If you cannot run Python, copy the two files by hand, character for character, and say so under Not verified.`,
 	`   6. **Task-type block:** For a review or an audit, the review block comes from the same script run with ` + bt + `--review` + bt + `.`,

@@ -5,7 +5,9 @@ package agentprompt
 // (#95, decision 1A after C4 round 1: every run reworded some fixed lines).
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -141,6 +143,26 @@ func TestAssembleRefusesAnUnknownPlaceholder(t *testing.T) {
 	}
 }
 
+func TestAssembleRefusesARepeatedName(t *testing.T) {
+	args := append(setArgs(assembleValues), "--set", "PRODUCT=Another Product")
+	out, errOut, code := runAssemble(t, args...)
+	if code != 2 || out != "" || !strings.Contains(errOut, "PRODUCT") {
+		t.Fatalf("exit %d, %d bytes printed, stderr %q: want 2, no output, naming PRODUCT", code, len(out), errOut)
+	}
+}
+
+func TestAssembleRefusesAPlaceholderInAValue(t *testing.T) {
+	values := map[string]string{}
+	for k, v := range assembleValues {
+		values[k] = v
+	}
+	values["PRODUCT"] = "{UNKNOWN}"
+	out, errOut, code := runAssemble(t, setArgs(values)...)
+	if code != 2 || out != "" || !strings.Contains(errOut, "PRODUCT") {
+		t.Fatalf("exit %d, %d bytes printed, stderr %q: want 2, no output, naming PRODUCT", code, len(out), errOut)
+	}
+}
+
 func TestAssembleWritesNoFile(t *testing.T) {
 	before := listFiles(t, assembleSkillDir)
 	if _, errOut, code := runAssemble(t, append(setArgs(assembleValues), "--review")...); code != 0 {
@@ -158,7 +180,15 @@ func listFiles(t *testing.T, dir string) string {
 		if err != nil {
 			return err
 		}
-		names = append(names, p)
+		entry := p
+		if !info.IsDir() {
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			entry += fmt.Sprintf(" %x %s", sha256.Sum256(b), info.ModTime().UTC().Format("2006-01-02T15:04:05.000000000"))
+		}
+		names = append(names, entry)
 		return nil
 	})
 	if err != nil {
