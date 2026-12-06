@@ -295,6 +295,10 @@ func validRepository(repo string) bool {
 	return liveRepositoryRE.MatchString(repo) && !strings.Contains(repo, "..")
 }
 
+// ValidRepository reports whether repo is an owner/repo name ExportViaGh
+// accepts, so a caller can refuse it before any network call (CG123-1).
+func ValidRepository(repo string) bool { return validRepository(repo) }
+
 // validCommentURL accepts only the GitHub link of this comment on this issue,
 // so a Source URI cannot carry other text (PX60-15).
 func validCommentURL(repository string, issue int, commentID int64, raw string) bool {

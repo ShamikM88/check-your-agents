@@ -639,9 +639,10 @@ var (
 func runLedger(args []string) ([]string, error) {
 	const usage = "usage: cya-check ledger <owner/repo> <issue> [--protocol 0.1|0.2] [--allow-external-cites] [--keep-snapshot <dir>]"
 	var (
-		opt  entry.Options
-		keep string
-		pos  []string
+		opt      entry.Options
+		keep     string
+		keepSeen bool
+		pos      []string
 	)
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
@@ -667,9 +668,13 @@ func runLedger(args []string) ([]string, error) {
 			if i+1 >= len(args) {
 				return nil, fmt.Errorf("%s needs a value; %s", args[i], usage)
 			}
-			if keep != "" {
+			if keepSeen {
 				return nil, fmt.Errorf("--keep-snapshot may be supplied only once")
 			}
+			if args[i+1] == "" {
+				return nil, fmt.Errorf("--keep-snapshot needs a folder name; %s", usage)
+			}
+			keepSeen = true
 			keep = args[i+1]
 			i++
 		default:
@@ -781,22 +786,11 @@ func runLedger(args []string) ([]string, error) {
 	return problems, nil
 }
 
-// ownerRepoOK is the ledger command's own check that <owner/repo> is one
+// ownerRepoOK is the ledger command's check that <owner/repo> is one
 // repository, made before any network call so a mistyped repository is a usage
-// error rather than a gh failure. lifecycle.ExportViaGh makes the same check
-// with the same message.
-func ownerRepoOK(s string) bool {
-	parts := strings.Split(s, "/")
-	if len(parts) != 2 {
-		return false
-	}
-	for _, p := range parts {
-		if p == "" {
-			return false
-		}
-	}
-	return true
-}
+// error rather than a gh failure. It is the same check lifecycle.ExportViaGh
+// makes (CG123-1).
+func ownerRepoOK(s string) bool { return lifecycle.ValidRepository(s) }
 
 // frozenDefault checks the current protocol's two copies against each other
 // and its pin, and the kept 0.1 text against the 0.1 pin (#65). `frozen`
