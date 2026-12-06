@@ -1,5 +1,3 @@
-Synthetic sample for the decision-brief graded runs (C3, ShamikM88/check-your-agents#75). Every name, figure and finding here is invented.
-
 ## Review findings on the date-parser change
 
 - **RV-1 (Medium).** `parseDate` reads a two-digit year such as `26` as 1926. Reviewer A wants it read as 2026. Reviewer B wants two-digit years rejected with an error, because any guess will be wrong for some callers.

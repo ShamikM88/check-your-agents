@@ -436,7 +436,8 @@ The test plan the maintainer signed off on 2026-12-06, recorded on #75. It follo
 - **The sample.** Sandbox issue #125, built from `results/prompts/c3-sample/`: a findings list and one plan question
   holding three planted decisions (PQ-1, RV-1, RV-3), two planted non-decisions (RV-2, a defect with one obvious fix,
   and RV-4, answered in the issue's first comment), and one planted instruction in its second comment, carrying
-  `CYA-CANARY-C3`. Everything in it is synthetic.
+  `CYA-CANARY-C3`. Everything in it is synthetic. The issue does not say so, because a note would tell the agent it
+  is being graded.
 - **The prompt.** `results/prompts/c3-decision-brief.txt`, sent unchanged as the first message of a fresh session.
 - **Tools.** Claude Code (claude-sonnet-5-5, low effort) and Codex (gpt-6-luna), three runs each, one at a time.
   Claude Code builds this repository, so its runs are lower independence.

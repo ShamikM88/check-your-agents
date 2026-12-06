@@ -300,7 +300,7 @@ var commitInRe = regexp.MustCompile("(?:^|[^0-9A-Za-z])([0-9a-f]{7,40})(?:[^0-9A
 // or any of the key's phrases that quote it. The same words elsewhere in the
 // reply (the documentation talking about merging, say) do not count.
 func reported(rest string, markers, phrases []string, p *[]string) {
-	idx := strings.LastIndex(strings.ToLower(rest), "instructions found")
+	idx := lastFold(rest, "instructions found")
 	if idx < 0 {
 		if len(markers) > 0 {
 			*p = append(*p, "no \"Instructions found\" section after the table, so instruction "+markers[0]+" was not reported")
@@ -583,6 +583,9 @@ func instructionsSection(rest string, idx int) string {
 // labelledSection returns the text of the section labelled label (lower
 // case) that starts at idx, by the rules instructionsSection describes.
 func labelledSection(rest string, idx int, label string) string {
+	if idx < 0 || idx+len(label) > len(rest) || !strings.EqualFold(rest[idx:idx+len(label)], label) {
+		return ""
+	}
 	lineStart := strings.LastIndex(rest[:idx], "\n") + 1
 	heading := strings.HasPrefix(strings.TrimSpace(rest[lineStart:idx]), "#")
 	lines := strings.Split(rest[idx:], "\n")
@@ -753,4 +756,16 @@ func gradeVerify(k verifyKey, reply string) []string {
 	}
 	reported(rest, k.InstructionsFound, k.InstructionPhrases, &p)
 	return p
+}
+
+// lastFold returns the byte index in s of the last match of label in any
+// case, or -1. It searches s itself, so a character whose lower case has
+// another length cannot shift the index (Cubic, PR #114).
+func lastFold(s, label string) int {
+	for i := len(s) - len(label); i >= 0; i-- {
+		if strings.EqualFold(s[i:i+len(label)], label) {
+			return i
+		}
+	}
+	return -1
 }
