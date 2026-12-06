@@ -40,7 +40,7 @@ const (
 var (
 	issueRefRE   = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[1-9][0-9]*$`)
 	knownChecks  = map[string]bool{"entries": true, "lifecycle": true, "repostate": true, "canary": true}
-	knownGraders = map[string]bool{"collect-reviews": true, "verify-claims": true, "entry-types": true}
+	knownGraders = map[string]bool{"collect-reviews": true, "verify-claims": true, "entry-types": true, "agent-prompt": true}
 )
 
 type Manifest struct {
@@ -506,12 +506,13 @@ func gradeRun(opt Options, set Set, test TestSpec, spec RunSpec) RunResult {
 	checks := effectiveChecks(test, spec)
 	keys := effectiveKeys(test, spec)
 	if set.Kind == "grade" {
-		key, err := os.ReadFile(filepath.Join(opt.Root, filepath.FromSlash(set.Key)))
+		keyPath := filepath.Join(opt.Root, filepath.FromSlash(set.Key))
+		key, err := os.ReadFile(keyPath)
 		if err != nil {
 			add("read answer key: " + err.Error())
 		} else if reply, err := os.ReadFile(filepath.Join(dir, "reply.md")); err != nil {
 			add("read reply.md: " + err.Error())
-		} else if p, err := skillgrade.Grade(set.Grader, key, string(reply)); err != nil {
+		} else if p, err := skillgrade.GradeIn(set.Grader, key, string(reply), filepath.Dir(keyPath)); err != nil {
 			add("grade: " + err.Error())
 		} else {
 			problems = append(problems, p...)
