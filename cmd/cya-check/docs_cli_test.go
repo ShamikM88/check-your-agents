@@ -1,13 +1,14 @@
 package main
 
-// #97: docs/check-your-ledger.md tells a reader which cya-check commands to
-// run. These tests keep the page and the binary from drifting apart: every
-// command the page shows must be one the binary has, and the commands that
-// read a file are run against the synthetic ledger in testdata/ledger-check.
+// #97: docs/check-your-ledger.md tells a reader which cya-check command to
+// run. These tests keep the page, the reusable workflow and the binary from
+// drifting apart: every command the page shows must be one the binary has.
 //
-// The two commands that need the network, unchanged snapshot and lifecycle
-// export, are not run here: docs/checks.md says such commands are never run
-// in CI. The reusable workflow's own run is their evidence.
+// The page and the workflow use one command, cya-check ledger (#120). It needs
+// the network, so it is not run against GitHub here: docs/checks.md says such
+// commands are never run in CI. ledger_cmd_test.go runs it on synthetic files
+// through its two network seams; the tests below hold the page and the
+// workflow to it and check offline that bad input stops before the network.
 
 import (
 	"errors"
@@ -21,24 +22,25 @@ import (
 
 const (
 	docsLedgerPage          = "../../docs/check-your-ledger.md"
-	docsLedgerFixture       = "../../testdata/ledger-check"
+	docsLedgerWorkflow      = "../../.github/workflows/check-ledger.yml"
 	docsLedgerBrokenFixture = "../../testdata/ledger-check/broken.json"
 )
 
 // documentedCommands is every command line docs/check-your-ledger.md shows.
-// line is the text the page must carry; args is what the test runs, or nil
-// when the command needs the network and only its subcommand is checked.
+// Each needs the network, so only its subcommand is checked against the binary.
 var documentedCommands = []struct {
-	line  string
-	args  []string
-	local bool
+	line string
 }{
-	{"cya-check unchanged snapshot <owner/repo> <comments.json>", nil, false},
-	{"cya-check entries --comments <comments.json> --issue <issue> --protocol 0.2",
-		[]string{"entries", "--comments", filepath.Join(docsLedgerFixture, "comments.json"), "--issue", "20", "--protocol", "0.2"}, true},
-	{"cya-check lifecycle export <owner/repo> <issue> <snapshot.json>", nil, false},
-	{"cya-check lifecycle audit <snapshot.json> --protocol 0.2",
-		[]string{"lifecycle", "audit", filepath.Join(docsLedgerFixture, "lifecycle.json"), "--protocol", "0.2"}, true},
+	{"cya-check ledger <owner/repo> <issue>"},
+}
+
+// docsLedgerOldSteps are the four subcommands the page and the workflow chained
+// before cya-check ledger existed. Neither goes back to them (#120).
+var docsLedgerOldSteps = []string{
+	"unchanged snapshot",
+	"entries --comments",
+	"lifecycle export",
+	"lifecycle audit",
 }
 
 func buildDocsChecker(t *testing.T) string {
@@ -142,17 +144,52 @@ func TestDocsLedgerPageCommandsExist(t *testing.T) {
 	}
 }
 
-// TestDocsLedgerPageCommandsRun runs the page's documented commands against
-// the synthetic ledger, so a documented command cannot drift out of working
-// order without CI failing.
-func TestDocsLedgerPageCommandsRun(t *testing.T) {
-	bin := buildDocsChecker(t)
-	for _, c := range documentedCommands {
-		if !c.local {
-			continue
+// TestDocsLedgerUsesTheLedgerCommand holds #120's last box: the page's fenced
+// commands and the workflow's steps use cya-check ledger, and neither chains
+// the four separate commands any more.
+func TestDocsLedgerUsesTheLedgerCommand(t *testing.T) {
+	page, err := os.ReadFile(docsLedgerPage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	subs := fencedCommandLines(t, string(page))
+	if len(subs) == 0 {
+		t.Errorf("docs/check-your-ledger.md shows no cya-check command in a fenced block")
+	}
+	for _, sub := range subs {
+		if sub != "ledger" {
+			t.Errorf("docs/check-your-ledger.md still shows `cya-check %s`; the check by hand is the one ledger command", sub)
 		}
-		if out, err := exec.Command(bin, c.args...).CombinedOutput(); err != nil {
-			t.Fatalf("%s: want exit 0: %v\n%s", c.line, err, out)
+	}
+	wf, err := os.ReadFile(docsLedgerWorkflow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(wf)
+	if n := strings.Count(text, "./cmd/cya-check ledger "); n != 1 {
+		t.Errorf("the workflow runs ./cmd/cya-check ledger %d times, want exactly 1", n)
+	}
+	for _, step := range docsLedgerOldSteps {
+		if strings.Contains(text, "./cmd/cya-check "+step) {
+			t.Errorf("the workflow still runs `cya-check %s`; it runs the one ledger command", step)
+		}
+	}
+}
+
+// TestDocsLedgerCommandStopsOnBadInput runs the documented command offline
+// with input that must stop before the network: a bad repository name, a bad
+// issue number and a bad protocol each exit 2.
+func TestDocsLedgerCommandStopsOnBadInput(t *testing.T) {
+	bin := buildDocsChecker(t)
+	for _, args := range [][]string{
+		{"ledger", "not-a-repo", "1"},
+		{"ledger", "owner/repo", "0"},
+		{"ledger", "owner/repo", "1", "--protocol", "9.9"},
+	} {
+		out, err := exec.Command(bin, args...).CombinedOutput()
+		var exitErr *exec.ExitError
+		if !errors.As(err, &exitErr) || exitErr.ExitCode() != 2 {
+			t.Errorf("cya-check %v: want exit 2, got %v:\n%s", args, err, out)
 		}
 	}
 }
@@ -208,7 +245,7 @@ func TestDocsLedgerPageStatesTheExitCodes(t *testing.T) {
 // the third exit code is checked rather than only described (CG117-1).
 func TestDocsLedgerUsageErrorExitsTwo(t *testing.T) {
 	bin := buildDocsChecker(t)
-	for _, args := range [][]string{{"entries"}, {"no-such-subcommand"}} {
+	for _, args := range [][]string{{"entries"}, {"ledger"}, {"no-such-subcommand"}} {
 		out, err := exec.Command(bin, args...).CombinedOutput()
 		if err == nil {
 			t.Fatalf("cya-check %v exited 0, but the page says a usage error exits 2", args)
