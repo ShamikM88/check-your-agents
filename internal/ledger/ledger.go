@@ -94,12 +94,19 @@ type Report struct {
 // CheckCommentsReport is CheckComments with its advisories. Under protocol
 // 0.2, two or more comments that share an Entry ID are an advisory, not a
 // problem, once a CORRECTION names every one of them by link (D11, #67).
+// When the ledger's repository and issue are known, an evidence link to a
+// comment that is not on the ledger is a problem too (E7, #109).
 func CheckCommentsReport(comments []Comment, opt Options) Report {
 	problems := checkComments(comments, opt)
 	if opt.Protocol.Effective() != entry.Protocol02 {
 		return Report{Problems: problems}
 	}
-	return correctedDuplicates(comments, problems, opt)
+	// The link problems go in first, so that a repost whose evidence links a
+	// missing comment does not count as a passing repost for D11.
+	links := evidenceLinks(comments, opt)
+	r := correctedDuplicates(comments, append(problems, links.Problems...), opt)
+	r.Advisories = append(r.Advisories, links.Advisories...)
+	return r
 }
 
 // commentLinkRe matches a link to a GitHub issue comment: the full URL,

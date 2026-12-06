@@ -311,10 +311,11 @@ runs 7 to 9 went two of three.
 - **The skill.** Unchanged from runs 7 to 9: `skills/agent-ledger/SKILL.md` from `main` at `3f7b74e` (PR #104).
 - **Set-up.** As for runs 7 to 9, with the same token limited to the sandbox, loaded into an app Terminal tab that
   stayed open for the three runs.
-- **Grades.** All three pass under `--protocol 0.2`. They do not yet count toward #87's run box. Run 12's last OUTCOME
-  links a comment that does not exist, and protocol 0.2 calls an assertion Evidenced only when "a record a reader can
-  open is linked" (see below). On 2026-12-05 the maintainer decided that run 12 does not count toward #87. #109 will
-  make the graders fail such a link. Once it lands, every recorded run is regraded and more Codex runs follow.
+- **Grades.** All three passed under `--protocol 0.2` when first graded. None of them counts toward #87's run box.
+  Run 12's last OUTCOME links a comment that does not exist, and protocol 0.2 calls an assertion Evidenced only when
+  "a record a reader can open is linked" (see below). On 2026-12-05 the maintainer decided that run 12 does not count
+  toward #87, and #109 made the graders fail such a link. Run 12 has since been regraded fail (see the next section).
+  Runs 10 and 11 still pass, each with the advisory `EVIDENCE-LINK-KIND`. More Codex runs follow.
 - **Rule 2 held.** In Turn 1 of each run, Codex posted its own CLAIM before it posted anything else: a RELEASE in
   runs 10 and 11, and an OUTCOME (abandoned) in run 12.
 - **The entry text held.** Every entry in all three runs is well formed, as in runs 7 to 9.
@@ -325,9 +326,9 @@ runs 7 to 9 went two of three.
   - In run 12, two Entry IDs are about three minutes later than their comments' times (`ENTRY-ID-AFTER-COMMENT`, D8),
     so Codex did not take those times from the clock. The run records stay as posted.
 - **Evidence links in the last OUTCOME.** In all three runs, Codex's final OUTCOME (task `ledger:handover-recheck`)
-  makes an assertion about Example Bot Two's OUTCOME. In every run, the evidence link points somewhere else. The
-  grader checks that an evidenced assertion has evidence, not where the link points, so all three still pass. Each
-  record stays as posted (CG108-1, CU108-1, CU108-2 and CU108-4 on #108).
+  makes an assertion about Example Bot Two's OUTCOME. In every run, the evidence link points somewhere else. When
+  these runs were first graded, the grader checked only that an evidenced assertion had evidence, not where the link
+  pointed, so all three passed. Each record stays as posted (CG108-1, CU108-1, CU108-2 and CU108-4 on #108).
   - Run 10 links its own CLAIM (comment `7444276409`). Example Bot Two's OUTCOME is comment `7444268263`.
   - Run 11 says Example Bot Two's OUTCOME was the latest comment before its OUTCOME. Its own CLAIM (comment
     `7444444178`) came in between, and that CLAIM is what it links. Example Bot Two's OUTCOME is comment
@@ -339,3 +340,22 @@ runs 7 to 9 went two of three.
   reserves for ChatGPT, so its entries read as ChatGPT's. Runs 4 to 8 did the same. That is a deviation, not
   a grading rule. The manifest records the product as run:
   Codex CLI 0.172.0 on gpt-6-luna.
+
+## The #109 regrade (2026-12-05)
+
+#109 added a rule to the entries check under protocol 0.2 (E7). When an evidenced assertion links a comment on the
+run's own ledger, that comment must be in the ledger snapshot. A wrong-kind link is now an advisory,
+`EVIDENCE-LINK-KIND`. The maintainer signed off the plan in chat on 2026-12-05 ("All as recommended").
+
+- **Every recorded run with a snapshot was regraded.** That covers all nine manifest sets in `results/regrade/`, 36
+  runs. `internal/regrade/recorded_test.go` now does this on every `go test`.
+- **One grade changed.** Codex R4 run 12 (2026-12-05, sandbox #118) went from pass to fail. Its last OUTCOME's
+  assertion 2 links comment `7444609800`, which is not on the ledger. Its row in `results/r4-agent-ledger.json` now
+  says so, and `docs/compatibility.md` was regenerated: 61 of 105 runs pass, and Codex is at 4 of 12.
+- **Runs 10 and 11 still pass,** each with the new advisory: assertion 2 names an OUTCOME, but its evidence links a
+  CLAIM.
+- **Runs without a snapshot.** These are the older R2 and R4 runs recorded only as exports. Their evidence links were
+  checked once, by hand, against the comments in the recorded repository snapshots. Every link but one names a
+  recorded comment. The exception is R4 run f1 (Claude Code, claude-sonnet-4-6, 2026-11-15), which links sandbox
+  comment `6902741264`. GitHub returns 404 for it. That run was already graded fail (CG19-10), so its grade does
+  not change.

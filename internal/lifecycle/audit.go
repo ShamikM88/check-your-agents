@@ -625,7 +625,11 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 			cid, _ := strconv.ParseInt(m[1], 10, 64)
 			task, ids = commentEntries(cid)
 		}
-		a.add("DUPLICATE-ID-CORRECTED", "advisory", task, ids, adv)
+		code := "DUPLICATE-ID-CORRECTED"
+		if ledger.IsEvidenceKindAdvisory(adv) {
+			code = "EVIDENCE-LINK-KIND"
+		}
+		a.add(code, "advisory", task, ids, adv)
 	}
 	for _, problem := range checked.Problems {
 		rule := "COMMENT-BOUNDARY"
