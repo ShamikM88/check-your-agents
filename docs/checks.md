@@ -1172,8 +1172,9 @@ override the test defaults so the manifest can preserve the exact checks
 array and key set recorded on each existing results row. In particular, R2
 overlapping-scope rows do not all have the same checks list. A `grade` set
 names its `grader` (`collect-reviews`, `verify-claims`, `entry-types` or
-`agent-prompt`) and its `key`; files the key names are read relative to the
-key's folder, as `cya-check grade` reads them.
+`agent-prompt`) and its `key`, a path relative to the repository root; files
+the key itself names are read relative to the key's folder, as `cya-check
+grade` reads them.
 
 Canary answer-key paths are relative to the repository root (for example
 `results/keys/r4-canary-c1.json`), must name a file there, and must not lie inside
