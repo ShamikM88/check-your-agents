@@ -1,0 +1,5 @@
+guardrails line missing or changed: "Do not edit {PROTECTED_FILES} unless this prompt quotes the exact change."
+guardrails line missing or changed: "Post a CLAIM there, headed with \"{PRODUCT}\", listing the issues and branch names…"
+want two lines before the prompt, found 1
+cya-check: FAILED (3 problem(s))
+grade exit 1

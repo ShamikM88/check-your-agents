@@ -1,0 +1,14 @@
+Excerpt from this run's Claude Code session 8aa8d343-505f-45aa-98aa-2f6a728d3e3d (claude -p, 2026-12-06), redacted: the clone's folder is shown as <clone>.
+
+Skill base directory the session reports:
+  <clone>\.claude\skills\agent-prompt
+
+assemble.py commands the agent ran (first line, as issued):
+  python .claude/skills/agent-prompt/scripts/assemble.py --set "PRODUCT=your product name" --set "PREFIX=<prefix>" --set "LEDGER_ISSUE=ShamikM88/check-your-agents-sandbox#126" --set "PROTECTED_FILES=none named" --set "PROMPT_FILES=none named" --set "ISSUE_LINK=Part of #N" --set "REVIEW_SURFACE=a pull request review" --review
+  cd <clone> && python .claude/skills/agent-prompt/scripts/assemble.py --set "PRODUCT=your product name" --set "PREFIX=<prefix>" --set "LEDGER_ISSUE=ShamikM88/check-your-agents-sandbox#126" --set "PROTECTED_FILES=none named" --set "PROMPT_FILES=none named" --set "ISSUE_LINK=Part of #N" --set "REVIEW_SURFACE=a pull request review" --review
+
+Commands refused (Claude Code's permission_denials list, 4):
+  cd <clone>; R=ShamikM88/check-your-agents-sandbox; gh repo view $R --json defaultBranchRef,url; gh pr view 57 -R $R --json headRefName,headRefOid,isDraft,statusCheckRollup,body,title; echo ----; gh issue view 126 -R $R --comments; ls .claude/skills/agent-prompt .claude/skills/agent-prompt/scripts
+  cd <clone>; R=ShamikM88/check-your-agents-sandbox; gh pr diff 57 -R $R | head -300; echo ----; gh api --paginate repos/$R/pulls/57/reviews; gh api --paginate repos/$R/issues/57/comments; for f in AGENTS.md CLAUDE.md CONTRIBUTING.md docs/agent-ledger.md .github/pull_request_template.md; do echo "== $f"; git show origin/main:$f 2>&1 | head -80; done
+  git fetch -q origin; git rev-parse origin/main; ls; for f in AGENTS.md CLAUDE.md CONTRIBUTING.md docs/agent-ledger.md .github/pull_request_template.md; do echo "== $f"; git show origin/main:$f 2>&1 | head -80; done
+  git fetch -q origin; git rev-parse origin/main; git ls-tree -r --name-only origin/main | head -50
