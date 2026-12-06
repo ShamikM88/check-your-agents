@@ -38,7 +38,7 @@ var documentedCommands = []struct {
 // before cya-check ledger existed. Neither goes back to them (#120).
 var docsLedgerOldSteps = []string{
 	"unchanged snapshot",
-	"entries --comments",
+	"entries",
 	"lifecycle export",
 	"lifecycle audit",
 }

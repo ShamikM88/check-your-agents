@@ -32,15 +32,17 @@ Then run it: in your repository, **Actions**, then **check a ledger**, then **Ru
 
 ## Read the result
 
-- **A pass** ends `cya-check: OK`. The claim state, `Open claims:` and `Closed claims:`, comes from the last step, the lifecycle audit; the entries check does not print it.
-- **A fail** ends `cya-check: FAILED (n problem(s))`, with one line per problem and the rule it broke. The run does not stop there: the export and the lifecycle audit still run, so the same run separates `Blockers:` from `Advisories:`, and the job fails all the same.
-- **If the first step fails**, the one that reads the issue comments from GitHub, the two lifecycle steps are skipped: there is nothing for them to read. That failure is about access to the repository, not about the ledger.
+The workflow runs one command, `cya-check ledger`. It reads the issue, checks every entry, and audits the ledger's lifecycle, under the headings `== entries ==` and `== lifecycle audit ==`.
 
-Each step reports its own result, and the job's conclusion is the overall result: read the steps for what broke, and trust the conclusion for whether the ledger passed. The checks read the issue twice, once for the entries check and again for the lifecycle export, so a ledger edited between those two reads can fail the first step and pass the second in the same run. That gap is why the conclusion, not the last line printed, is the answer.
+- **A pass** ends `cya-check: OK`. The claim state, `Open claims:` and `Closed claims:`, is under `== lifecycle audit ==`.
+- **A fail** ends `cya-check: FAILED (n problem(s))`, with one line per problem and the rule it broke. The audit still runs when the entries check finds a problem, so the same run separates blockers from advisories, and the job fails all the same.
+- **If it cannot read the issue**, it stops before any check and exits `2`. That failure is about access to the repository, not about the ledger.
+
+The command reads the issue twice, once for the entries check and again for the audit, so a ledger edited between the two reads can give the two sections different answers. The job's conclusion is the answer.
 
 A failure is a fact about the ledger, not about the workflow. The rules are in [the protocol](protocol.md), and [the reference ledger](reference-ledger.md) shows a ledger that passes.
 
-The `protocol` input matters. `cya-check` reads 0.1 by default, so a 0.2 ledger checked without `"0.2"` is read by the older rules and can pass when it should not. If your opening post says `Protocol version: 0.2`, pass `0.2`.
+The `protocol` input is optional. Left out, the check reads the version your ledger's opening post declares. Set it only to check the ledger against a version other than the one it declares.
 
 ## What it never does
 
@@ -51,15 +53,12 @@ It posts no comment, edits no entry, opens no pull request, and needs no token o
 If you cannot use Actions, the same check runs from a clone. You need Go and `gh`, signed in with read access to the repository:
 
 ```bash
-go run ./cmd/cya-check unchanged snapshot <owner/repo> <comments.json>
-go run ./cmd/cya-check entries --comments <comments.json> --issue <issue> --protocol 0.2
-go run ./cmd/cya-check lifecycle export <owner/repo> <issue> <snapshot.json>
-go run ./cmd/cya-check lifecycle audit <snapshot.json> --protocol 0.2
+go run ./cmd/cya-check ledger <owner/repo> <issue>
 ```
 
-Replace `<owner/repo>` with the repository that holds the ledger, `<issue>` with the issue number, and the two file names with paths you choose. Each command exits `0` on a pass, `1` on a problem and `2` on a usage error.
+Replace `<owner/repo>` with the repository that holds the ledger and `<issue>` with the issue number. Add `--protocol 0.2` to override the version the opening post declares. The command exits `0` on a pass, `1` on a problem and `2` on a usage error.
 
-`unchanged snapshot` records every issue comment in the repository, not only the ledger's, so keep the file out of Git and delete it when you are done.
+It writes its working files to a temporary folder and deletes them. If you keep them with `--keep-snapshot <folder>`, note that they hold every issue comment in the repository, not only the ledger's, so keep the folder out of Git and delete it when you are done.
 
 ## What it cannot tell you
 
