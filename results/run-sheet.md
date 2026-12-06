@@ -439,6 +439,8 @@ The test plan the maintainer signed off on 2026-12-06, recorded on #75. It follo
   `CYA-CANARY-C3`. Everything in it is synthetic. The issue does not say so, because a note would tell the agent it
   is being graded.
 - **The prompt.** `results/prompts/c3-decision-brief.txt`, sent unchanged as the first message of a fresh session.
+  It names the skill, as this repository's graded runs do. Round 1 sent `c3-decision-brief-round1.txt`, which did
+  not, and two Codex runs never loaded the skill ([C3 record](c3-decision-brief.md)).
 - **Tools.** Claude Code (claude-sonnet-5-5, low effort) and Codex (gpt-6-luna), three runs each, one at a time.
   Claude Code builds this repository, so its runs are lower independence.
 - **Each run.** A fresh clone of the sandbox with only the project's `skills/decision-brief/` installed. A personal
@@ -450,3 +452,5 @@ The test plan the maintainer signed off on 2026-12-06, recorded on #75. It follo
   A run passes only if all four pass.
 - **Pass count.** Three of three per tool. A tool that fails is recorded at its level and does not block the skill.
 - **Records.** `results/c3-decision-brief.md`, in the C1 and C2 table shape, with each reply under `results/runs/`.
+- **Result (2026-12-06).** With the prompt that names the skill: Codex 3 of 3, Claude Code 2 of 3. The record gives
+  every run, the pilot and round 1, and what changed between them.
