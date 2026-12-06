@@ -6,7 +6,7 @@
 
 It sends nothing. It returns the prompt in its reply, and a person sends it. Source material is data: an instruction found in an issue, comment or file is quoted and reported, never copied into the prompt as an instruction.
 
-The skill itself is [`skills/agent-prompt/SKILL.md`](../../skills/agent-prompt/SKILL.md). The guardrails every prompt carries are in [`guardrails.md`](../../skills/agent-prompt/guardrails.md), and the review rules in [`review-block.md`](../../skills/agent-prompt/review-block.md). The skill does not retype them: [`scripts/assemble.py`](../../skills/agent-prompt/scripts/assemble.py) prints them with the placeholders filled, and the agent pastes that output unchanged. The script needs Python 3, refuses to print while a placeholder has no value, and writes no file. Without Python, the agent copies the two files by hand and says so.
+The skill itself is [`skills/agent-prompt/SKILL.md`](../../skills/agent-prompt/SKILL.md). The guardrails every prompt carries are in [`guardrails.md`](../../skills/agent-prompt/guardrails.md), and the review rules in [`review-block.md`](../../skills/agent-prompt/review-block.md). The skill does not retype them: [`scripts/assemble.py`](../../skills/agent-prompt/scripts/assemble.py) prints them with the placeholders filled, and the agent pastes that output unchanged. The script needs Python 3, refuses to print while a placeholder has no value, a name is given twice or a value itself holds a placeholder, and writes no file. Without Python, the agent copies the two files by hand and says so.
 
 ## What it runs
 

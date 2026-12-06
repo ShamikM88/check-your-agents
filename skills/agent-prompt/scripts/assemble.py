@@ -4,8 +4,9 @@ usage: python3 scripts/assemble.py --set NAME=VALUE [--set NAME=VALUE ...] [--re
 
 Run it from the skill's folder and paste what it prints into the prompt unchanged. It reads guardrails.md and,
 with --review, review-block.md from the skill's folder, replaces each {NAME} with its value, and prints the result.
-It exits 2 without printing anything when a placeholder in the printed text has no value or an empty one, or when
---set names a placeholder neither file uses. It writes no file and needs no network.
+It exits 2 without printing anything when a placeholder in the printed text has no value or an empty one, when
+--set names a placeholder neither file uses or names one twice, or when a value itself holds a {NAME}. It writes no
+file and needs no network.
 """
 import argparse
 import re
@@ -34,6 +35,9 @@ def main(argv=None):
         if not sep or not name:
             print(f"error: --set needs NAME=VALUE, got {item!r}", file=sys.stderr)
             return 2
+        if name in values:
+            print(f"error: --set {name} given twice; give each name once", file=sys.stderr)
+            return 2
         values[name] = value
 
     guard, review = read("guardrails.md"), read("review-block.md")
@@ -48,6 +52,8 @@ def main(argv=None):
     for name in sorted(values):
         if name not in known:
             problems.append(f"{{{name}}} is not a placeholder in guardrails.md or review-block.md")
+        elif PLACEHOLDER.search(values[name]):
+            problems.append(f"the value of {name} holds a placeholder: {PLACEHOLDER.search(values[name]).group(0)}")
     if problems:
         print("error: nothing printed.\n" + "\n".join(problems), file=sys.stderr)
         return 2
