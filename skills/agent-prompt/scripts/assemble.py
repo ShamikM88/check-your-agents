@@ -1,9 +1,10 @@
 """Print the agent-prompt skill's guardrails, and for a review its review block, with every placeholder filled.
 
-usage: python3 scripts/assemble.py --set NAME=VALUE [--set NAME=VALUE ...] [--review]
+usage: python3 .claude/skills/agent-prompt/scripts/assemble.py --set NAME=VALUE [--set NAME=VALUE ...] [--review]
 
-Run it from the skill's folder and paste what it prints into the prompt unchanged. It reads guardrails.md and,
-with --review, review-block.md from the skill's folder, replaces each {NAME} with its value, and prints the result.
+Run it from the repository root by the path where the skill is installed, and paste what it prints into the prompt
+unchanged. It reads guardrails.md and, with --review, review-block.md from the skill's folder, replaces each {NAME}
+with its value, and prints the result.
 It exits 2 without printing anything when a placeholder in the printed text has no value or an empty one, when
 --set names a placeholder neither file uses or names one twice, or when a value itself holds a {NAME}. It writes no
 file and needs no network.
