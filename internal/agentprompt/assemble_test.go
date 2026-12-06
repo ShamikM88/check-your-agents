@@ -143,6 +143,22 @@ func TestAssembleRefusesAnUnknownPlaceholder(t *testing.T) {
 	}
 }
 
+// The help text is what an agent reads if it runs the script with --help, so
+// it must name the install-path form step 5 uses (CG122-2 on #122).
+func TestAssembleHelpNamesTheInstallPath(t *testing.T) {
+	out, errOut, code := runAssemble(t, "--help")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	want := "python3 .claude/skills/agent-prompt/scripts/assemble.py --set NAME=VALUE"
+	if !strings.Contains(out, want) {
+		t.Fatalf("--help does not show %q:\n%s", want, out)
+	}
+	if !strings.Contains(out, "from the repository root") {
+		t.Fatalf("--help does not say to run it from the repository root:\n%s", out)
+	}
+}
+
 func TestAssembleRefusesAMalformedSet(t *testing.T) {
 	for _, bad := range []string{"PRODUCT", "=value", ""} {
 		args := append(setArgs(assembleValues), "--set", bad)
