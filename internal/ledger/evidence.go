@@ -20,10 +20,6 @@ var protocolTypes = map[string]bool{
 	"CHECK": true, "CORRECTION": true, "DECISION": true,
 }
 
-// commentURLRe finds a comment link anywhere in text too long for the
-// Markdown parser (CU110-2).
-var commentURLRe = regexp.MustCompile(`(?i:https?://github\.com)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+#issuecomment-[0-9]+`)
-
 // evidenceLinks checks the evidence links of a 0.2 ledger whose repository
 // and issue are known (#109). Protocol 0.2 calls an assertion evidenced when
 // "a record a reader can open is linked". A link to a comment on this ledger
@@ -56,17 +52,13 @@ func evidenceLinks(comments []Comment, opt Options) Report {
 	}
 	// linked returns the IDs of the comments on this ledger that text links,
 	// in order, each once. An ID is kept as written, without leading zeros,
-	// so one too large for a number still names no comment (CU110-3). Text
-	// longer than the Markdown parser reads is scanned for comment URLs
-	// instead, so a link past that point is still checked (CU110-2).
+	// so one too large for a number still names no comment (CU110-3). The
+	// caller checks the text's length first: the Markdown parser reads only
+	// the first maxCorrectionParse bytes.
 	linked := func(text string) []string {
-		dests := renderedLinks(text)
-		if len(text) > maxCorrectionParse {
-			dests = commentURLRe.FindAllString(text, -1)
-		}
 		var out []string
 		seen := map[string]bool{}
-		for _, dest := range dests {
+		for _, dest := range renderedLinks(text) {
 			m := commentLinkRe.FindStringSubmatch(dest)
 			if m == nil || !onThisLedger(m[1], m[2], m[3], opt) {
 				continue
@@ -91,6 +83,12 @@ func evidenceLinks(comments []Comment, opt Options) Report {
 			if !strings.EqualFold(strings.TrimSpace(a.Level), "evidenced") {
 				continue
 			}
+			// Evidence past the parser's limit cannot be read as rendered,
+			// so its links cannot be checked: it fails (CU110-2, CG110-6).
+			if len(a.Evidence) > maxCorrectionParse {
+				r.Problems = append(r.Problems, fmt.Sprintf("comment %d: E7: assertion %d's Evidence is longer than %d bytes, so its links cannot be checked", c.ID, a.N, maxCorrectionParse))
+				continue
+			}
 			named := namedTypes(a.Text)
 			for _, n := range linked(a.Evidence) {
 				t, onLedger := types[n]
@@ -102,7 +100,9 @@ func evidenceLinks(comments []Comment, opt Options) Report {
 				}
 			}
 		}
-		if e.Type == "CORRECTION" {
+		if e.Type == "CORRECTION" && len(e.Fields["Evidence"]) > maxCorrectionParse {
+			r.Problems = append(r.Problems, fmt.Sprintf("comment %d: E7: the CORRECTION's Evidence is longer than %d bytes, so its links cannot be checked", c.ID, maxCorrectionParse))
+		} else if e.Type == "CORRECTION" {
 			for _, n := range linked(e.Fields["Evidence"]) {
 				if _, onLedger := types[n]; !onLedger {
 					r.Problems = append(r.Problems, fmt.Sprintf("comment %d: E7: the CORRECTION's Evidence links comment %s, which is not on this ledger", c.ID, n))
