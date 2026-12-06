@@ -1,0 +1,26 @@
+name: ledger self check
+
+# Temporary scaffolding for #97: proves the workflow refuses a checker-ref that
+# is not a full commit SHA, before it checks anything out (CG117-2). Removed in
+# the next commit on this branch; it must not ship.
+
+on:
+  push:
+    branches: [feat/97-check-your-ledger]
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  ledger:
+    uses: ShamikM88/check-your-agents/.github/workflows/check-ledger.yml@1256e6ccdc3a2a5d5dca282a2410617b88449208
+    permissions:
+      contents: read
+      issues: read
+    with:
+      ledger-issue: 83
+      protocol: "0.2"
+      # Deliberately a branch name, not a commit: this is the mistake the
+      # workflow now catches.
+      checker-ref: feat/97-check-your-ledger
