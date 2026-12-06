@@ -26,6 +26,8 @@ Replace both mentions of `<commit>` with the same full commit SHA of this reposi
 
 Do not use a branch name there. This repository pins every action to a full commit SHA for the same reason: a branch moves, and a check that runs different code each time is not a check.
 
+The workflow checks that pin before it checks anything out: anything that is not a full 40-character lower-case commit SHA, a branch name or a short SHA, fails the run with a message saying so. It cannot check that the two pins are the same commit, because `uses:` is resolved before the workflow starts and nothing inside it can see what the caller wrote there. Keeping the two the same is your job, and it is the one mistake here that a run cannot catch.
+
 Then run it: in your repository, **Actions**, then **check a ledger**, then **Run workflow**. That is the only trigger; the workflow does not run on every push.
 
 ## Read the result
@@ -33,6 +35,8 @@ Then run it: in your repository, **Actions**, then **check a ledger**, then **Ru
 - **A pass** ends `cya-check: OK`. The claim state, `Open claims:` and `Closed claims:`, comes from the last step, the lifecycle audit; the entries check does not print it.
 - **A fail** ends `cya-check: FAILED (n problem(s))`, with one line per problem and the rule it broke. The run does not stop there: the export and the lifecycle audit still run, so the same run separates `Blockers:` from `Advisories:`, and the job fails all the same.
 - **If the first step fails**, the one that reads the issue comments from GitHub, the two lifecycle steps are skipped: there is nothing for them to read. That failure is about access to the repository, not about the ledger.
+
+Each step reports its own result, and the job's conclusion is the overall result: read the steps for what broke, and trust the conclusion for whether the ledger passed. The checks read the issue twice, once for the entries check and again for the lifecycle export, so a ledger edited between those two reads can fail the first step and pass the second in the same run. That gap is why the conclusion, not the last line printed, is the answer.
 
 A failure is a fact about the ledger, not about the workflow. The rules are in [the protocol](protocol.md), and [the reference ledger](reference-ledger.md) shows a ledger that passes.
 

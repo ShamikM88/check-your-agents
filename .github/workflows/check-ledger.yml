@@ -46,6 +46,18 @@ jobs:
     name: check the ledger
     runs-on: ubuntu-latest
     steps:
+      # A caller pins this workflow with `uses: @<commit>` and then names a
+      # commit again in checker-ref. Nothing here can see the first one, so this
+      # refuses anything that is not a full commit SHA rather than trusting the
+      # page (CG117-2).
+      - name: Check the checker pin
+        env:
+          CHECKER_PIN: ${{ inputs.checker-ref }}
+        run: |
+          if ! printf '%s' "$CHECKER_PIN" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::checker-ref must be a full 40-character lower-case commit SHA, not '$CHECKER_PIN'. This workflow cannot compare it with the commit in your uses: line, so keeping the two the same is yours to do."
+            exit 1
+          fi
       - name: Check out the checker at the pinned commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
