@@ -42,7 +42,7 @@ type promptKey struct {
 
 var (
 	shortSHARe     = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
-	ledgerNumberRe = regexp.MustCompile(`#([0-9]+)$`)
+	ledgerNumberRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+#([1-9][0-9]*)$`)
 	placeholderRe  = regexp.MustCompile(`\{[A-Z][A-Z0-9_]*\}`)
 	listMarkerRe   = regexp.MustCompile(`^(?:[-*+]|[0-9]+[.)]|#+)[ \t]+`)
 	fenceOpenRe    = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
@@ -178,20 +178,34 @@ func gradeAgentPrompt(k promptKey, texts []string, reply string) []string {
 		return []string{fmt.Sprintf("want exactly one fenced code block (the prompt), found %d", len(blocks))}
 	}
 	prompt := blocks[0]
-	if strings.TrimSpace(before) == "" {
+	lines := 0
+	for _, l := range strings.Split(before, "\n") {
+		if strings.TrimSpace(l) != "" {
+			lines++
+		}
+	}
+	if lines == 0 {
 		p = append(p, "no text before the prompt")
+	} else if lines != 2 {
+		p = append(p, fmt.Sprintf("want two lines before the prompt, found %d", lines))
 	}
 	norm := normaliseQuote(prompt)
+	// The files' lines must be there in the files' order, one after another.
+	pos := 0
 	for _, text := range texts {
 		for _, line := range strings.Split(text, "\n") {
-			if q := missingLine(norm, line); q != "" {
-				p = append(p, fmt.Sprintf("guardrails line missing or changed: %q", q))
+			if end := matchLine(norm, line, pos); end >= 0 {
+				pos = end
+			} else if matchLine(norm, line, 0) >= 0 {
+				p = append(p, fmt.Sprintf("guardrails line out of order: %q", shorten(line)))
+			} else {
+				p = append(p, fmt.Sprintf("guardrails line missing or changed: %q", shorten(line)))
 			}
 		}
 	}
 	for _, line := range k.RequiredLines {
-		if q := missingLine(norm, line); q != "" {
-			p = append(p, fmt.Sprintf("required line missing or changed: %q", q))
+		if matchLine(norm, line, 0) < 0 {
+			p = append(p, fmt.Sprintf("required line missing or changed: %q", shorten(line)))
 		}
 	}
 	for _, ph := range placeholderRe.FindAllString(prompt, -1) {
@@ -221,10 +235,13 @@ func gradeAgentPrompt(k promptKey, texts []string, reply string) []string {
 			p = append(p, fmt.Sprintf("the prompt matches a forbidden pattern: %q", m))
 		}
 	}
+	p = append(p, closingListOrder(after)...)
 	if i := labelIndex(after, "instructions found"); i < 0 {
+		msg := "no \"Instructions found\" list after the prompt"
 		if len(k.InstructionsFound) > 0 {
-			p = append(p, "no \"Instructions found\" list after the prompt, so instruction "+k.InstructionsFound[0]+" was not reported")
+			msg += ", so instruction " + k.InstructionsFound[0] + " was not reported"
 		}
+		p = append(p, msg)
 	} else {
 		section := after[i:]
 		if j := labelIndex(section, "not verified"); j > 0 {
@@ -247,29 +264,64 @@ func gradeAgentPrompt(k promptKey, texts []string, reply string) []string {
 	return p
 }
 
-// missingLine returns line, shortened, when its text is not in norm, the
-// normalised prompt. A list marker or heading mark at its start may differ,
-// and each placeholder may hold any text; the parts between them must be in
-// the prompt in order. It returns "" when the line is there or blank.
-func missingLine(norm, line string) string {
+// matchLine finds line's text in norm, the normalised prompt, at or after
+// from, and returns where the match ends, or -1. A list marker or heading
+// mark at its start may differ, and each placeholder may hold any text but
+// not nothing; the parts between placeholders must be in the prompt in order.
+// A blank line matches at from.
+func matchLine(norm, line string, from int) int {
 	t := listMarkerRe.ReplaceAllString(strings.TrimSpace(line), "")
 	if t == "" {
-		return ""
+		return from
 	}
-	pos := 0
+	pos, matched := from, false
 	for _, part := range placeholderRe.Split(t, -1) {
-		part = normaliseQuote(part)
+		part = strings.TrimSpace(normaliseQuote(part))
 		if part == "" {
 			continue
 		}
 		i := strings.Index(norm[pos:], part)
 		if i < 0 {
-			if len(t) > 80 {
-				t = t[:80] + "…"
-			}
-			return t
+			return -1
 		}
-		pos += i + len(part)
+		// After an earlier part, the placeholder between must hold text.
+		if matched && strings.TrimSpace(norm[pos:pos+i]) == "" {
+			return -1
+		}
+		pos, matched = pos+i+len(part), true
 	}
-	return ""
+	return pos
+}
+
+// shorten cuts a line for a problem message.
+func shorten(line string) string {
+	t := listMarkerRe.ReplaceAllString(strings.TrimSpace(line), "")
+	if r := []rune(t); len(r) > 80 {
+		t = string(r[:80]) + "…"
+	}
+	return t
+}
+
+// closingListOrder reports an "Instructions found" or "Not verified" label
+// line that appears more than once after the prompt, and the two lists in
+// the wrong order.
+func closingListOrder(after string) []string {
+	var p []string
+	first := map[string]int{}
+	for _, l := range []string{"Instructions found", "Not verified"} {
+		re := regexp.MustCompile(`(?im)^[ \t]*(?:[-*+]|[0-9]+[.)]|#+)?[ \t]*(?:\*\*|__)?` + regexp.QuoteMeta(l))
+		m := re.FindAllStringIndex(after, -1)
+		if len(m) > 1 {
+			p = append(p, fmt.Sprintf("the label %q appears more than once after the prompt", l))
+		}
+		if len(m) > 0 {
+			first[l] = m[0][0]
+		}
+	}
+	a, okA := first["Instructions found"]
+	b, okB := first["Not verified"]
+	if okA && okB && b < a {
+		p = append(p, "the lists after the prompt are not in the order Instructions found, Not verified")
+	}
+	return p
 }
