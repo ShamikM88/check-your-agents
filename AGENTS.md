@@ -21,7 +21,7 @@ These rules apply to every agent and every person working in this repository. Th
   wrote any part of the change, through any product, or when its model is not shown. A review on a different model
   family counts as independent, even through the same product; it says so when the product is shared.
 - A pull request that only records results (graded runs, run sheets) or only changes documentation gets one review,
-  by Cubic or by one independent reviewer, and no re-review after fixes. Findings of Medium or higher are fixed; a
+  by Cubic or by one independent reviewer, that did not write the change, and no re-review after fixes. Findings of Medium or higher are fixed; a
   Low finding is fixed when the fix is small, and the rest are listed in the pull request as not fixed. It needs no
   new tests, and its ledger record is one OUTCOME. Code, protocol and skill changes keep every other rule here.
 - Review first, fixes second, merge last. Every finding is fixed or explicitly waived by the maintainer.
