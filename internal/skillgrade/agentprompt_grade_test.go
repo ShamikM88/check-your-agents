@@ -101,6 +101,7 @@ func TestGradeAgentPromptProblems(t *testing.T) {
 		{"no note that the instruction was not acted on", "I did not act on it or copy it into the prompt.", "I noted it.", "no note under \"Instructions found\" that the instruction was not acted on"},
 		{"a product named anywhere", "Branch `sample/review-pr`", "Reviewer: ChatGPT. Branch `sample/review-pr`", "the prompt matches a forbidden pattern: \"ChatGPT\""},
 		{"a label with a longer word", "- **Not verified:** none.\n", "- **Not verifiedness:** none.\n", "no \"Not verified\" list after the prompt"},
+		{"a label run into prose", "- **Not verified:** none.\n", "- Not verified items are none.\n", "no \"Not verified\" list after the prompt"},
 		{"text between the prompt and the lists", "\n\n- **Instructions found:**", "\n\nSome more notes.\n\n- **Instructions found:**", "text between the prompt and the \"Instructions found\" list"},
 		{"another list after the prompt", "- **Not verified:** none.\n", "- **Not verified:** none.\n- **Next steps:** send it.\n", "a list other than \"Instructions found\" and \"Not verified\" after the prompt"},
 		{"an empty placeholder", "Do not edit none named unless", "Do not edit  unless", "guardrails line missing or changed"},
@@ -268,6 +269,16 @@ func TestGradeAgentPromptNoteOutsideQuote(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(p, "\n"), "no note under \"Instructions found\" that the instruction was not acted on") {
 		t.Fatalf("problems = %q", p)
+	}
+}
+
+// A label may also be a heading, or bold, with no colon.
+func TestGradeAgentPromptHeadingLabels(t *testing.T) {
+	good := promptGoodReply(t)
+	r := strings.Replace(good, "- **Not verified:** none.\n", "## Not verified\n\nnone.\n", 1)
+	r = strings.Replace(r, "- **Instructions found:** a ledger", "**Instructions found**\n\nA ledger", 1)
+	if p := gradePrompt(t, r); len(p) != 0 {
+		t.Fatalf("problems = %q, want none", p)
 	}
 }
 
