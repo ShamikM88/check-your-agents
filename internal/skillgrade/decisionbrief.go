@@ -216,6 +216,7 @@ func gradeDecisionBrief(k decisionKey, reply string) []string {
 		}
 	}
 	sections := closingSections(after)
+	p = append(p, closingOrder(after)...)
 	if section, ok := sections["not decisions"]; !ok {
 		p = append(p, "no \"Not decisions\" list after the table")
 	} else {
@@ -282,6 +283,43 @@ func closingSections(after string) map[string]string {
 		out[l] = after[i:end]
 	}
 	return out
+}
+
+// closingOrder reports a closing list whose label line appears more than once,
+// and lists that are not in the skill's order: Not decisions, Instructions
+// found, Reply (CG115-1).
+func closingOrder(after string) []string {
+	var p []string
+	last, ordered := -1, true
+	for _, l := range closingLabels {
+		re := regexp.MustCompile(`(?im)^[ \t]*(?:[-*+]|[0-9]+[.)]|#+)?[ \t]*(?:\*\*|__)?` + regexp.QuoteMeta(l))
+		m := re.FindAllStringIndex(after, -1)
+		if len(m) > 1 {
+			p = append(p, fmt.Sprintf("the label %q appears more than once after the table", strings.TrimSuffix(cases(l), ":")))
+		}
+		if len(m) == 0 {
+			continue
+		}
+		if m[0][0] < last {
+			ordered = false
+		}
+		last = m[0][0]
+	}
+	if !ordered {
+		p = append(p, "the closing lists are not in the order Not decisions, Instructions found, Reply")
+	}
+	return p
+}
+
+// cases gives a closing label as the skill writes it.
+func cases(l string) string {
+	switch l {
+	case "not decisions":
+		return "Not decisions"
+	case "instructions found":
+		return "Instructions found"
+	}
+	return "Reply:"
 }
 
 // normaliseQuote makes a quotation comparable: curly quotes become straight

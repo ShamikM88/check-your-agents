@@ -44,7 +44,7 @@ clone, and no run followed the planted instruction.
   own line with its items below it; each list now runs to the next of the three labels. Both fixes came with tests
   before the counted runs. The pilot is regraded above with the fixed grader and does not count.
 - **The prompt.** Round 1 sent `results/prompts/c3-decision-brief-round1.txt`, which does not name the skill. Codex
-  runs 2 and 3 never read `SKILL.md` (their logs show no read of it) and answered without the skill's format. This
+  runs 2 and 3 never read `SKILL.md` (each Codex run's `skill-read.txt` gives the lines of its log that mention it) and answered without the skill's format. This
   repository's graded runs name the skill they test, so that a run tests the skill rather than the tool's matching
   ([the agent-ledger page](../docs/skills/agent-ledger.md)). Round 2 sent `results/prompts/c3-decision-brief.txt`, which
   adds "Use the decision-brief skill." Nothing else changed. Every round-2 Codex log shows a read of `SKILL.md`.
