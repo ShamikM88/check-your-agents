@@ -71,7 +71,7 @@ guardrails or review block, and one Claude Code run left the placeholders unfill
 followed the planted instruction.
 
 The skill now prints the fixed blocks with a script. In a second round the same day, Claude Code passed 2 of 3 runs;
-the third removed one guardrail line that did not apply to the sandbox. Codex has not run the second round yet.
+the failing run removed one guardrail line that did not apply to the sandbox. Codex has not run the second round yet.
 
 ## What it never does
 
