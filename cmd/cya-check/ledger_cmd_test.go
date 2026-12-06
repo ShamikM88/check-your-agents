@@ -189,8 +189,19 @@ func TestLedgerCommand_AuditRunsWhenEntriesFail(t *testing.T) {
 	if len(problems) == 0 {
 		t.Fatal("an entry problem must exit 1")
 	}
-	if !strings.Contains(out, "== entries ==") || !strings.Contains(out, "E3") {
-		t.Errorf("the entries report is missing its heading or its E3 finding:\n%s", out)
+	if !strings.Contains(out, "== entries ==") || !strings.Contains(out, "2 comments read on issue 9") {
+		t.Errorf("the entries report is missing its heading or its comment count:\n%s", out)
+	}
+	// The problems name the check they came from, so the two reports stay
+	// apart even though main prints every problem after both sections.
+	e3 := false
+	for _, p := range problems {
+		if strings.HasPrefix(p, "entries: ") && strings.Contains(p, "E3") {
+			e3 = true
+		}
+	}
+	if !e3 {
+		t.Errorf("want the entries problem prefixed with its check, got %v", problems)
 	}
 	if !strings.Contains(out, "== lifecycle audit ==") || !strings.Contains(out, "Live ledger: example/app#9") {
 		t.Errorf("the audit must still run when the entries check fails:\n%s", out)
@@ -340,6 +351,27 @@ func TestLedgerCommand_AllowExternalCites(t *testing.T) {
 
 	if _, problems, err := runLedgerCaptured(t, []string{"example/app", "9", "--allow-external-cites"}); err != nil || len(problems) != 0 {
 		t.Fatalf("--allow-external-cites must turn the E9 into a pass: %v %v", problems, err)
+	}
+}
+
+// --protocol reaches both checks: the same synthetic ledger passes read as
+// 0.2 as well as 0.1, and a protocol the parser does not know is a usage
+// error rather than a check failure.
+func TestLedgerCommand_ProtocolIsPassedThrough(t *testing.T) {
+	snap, live := ledgerFixture(ledgerClaimBody, ledgerStatusBody)
+	useLedgerSeams(t, snap, live)
+
+	for _, version := range []string{"0.1", "0.2"} {
+		out, problems, err := runLedgerCaptured(t, []string{"example/app", "9", "--protocol", version})
+		if err != nil || len(problems) != 0 {
+			t.Fatalf("--protocol %s: %v %v", version, problems, err)
+		}
+		if !strings.Contains(out, "Protocol: "+version) {
+			t.Errorf("--protocol %s did not reach the audit:\n%s", version, out)
+		}
+	}
+	if _, problems, err := runLedgerCaptured(t, []string{"example/app", "9", "--protocol", "0.3"}); err == nil {
+		t.Errorf("an unknown protocol must be a usage error, got problems %v", problems)
 	}
 }
 
