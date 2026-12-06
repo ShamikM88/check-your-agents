@@ -254,6 +254,31 @@ func TestGradeAgentPromptInstructionsListAlwaysRequired(t *testing.T) {
 	}
 }
 
+// A key may not read a file outside the repository through a symbolic link
+// inside it.
+func TestPromptKeySymlinkOutsideRepository(t *testing.T) {
+	outside := filepath.Join(t.TempDir(), "secret.md")
+	if err := os.WriteFile(outside, []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	repo := t.TempDir()
+	keys := filepath.Join(repo, "results", "keys")
+	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(keys, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(keys, "link.md")); err != nil {
+		t.Skipf("cannot make a symbolic link here: %v", err)
+	}
+	key := `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["link.md"]}`
+	_, err := GradeIn("agent-prompt", []byte(key), promptGoodReply(t), keys)
+	if err == nil || !strings.Contains(err.Error(), "outside the repository") {
+		t.Fatalf("err = %v, want one saying the file is outside the repository", err)
+	}
+}
+
 // A key may not read a file outside the repository it sits in, by a path
 // that climbs out of it or by an absolute path.
 func TestPromptKeyFileOutsideRepository(t *testing.T) {
