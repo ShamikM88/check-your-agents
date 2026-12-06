@@ -6,7 +6,7 @@
 
 Does this work with my AI tool? It depends on what "work" means: following typed instructions, loading a skill, reading the repository and posting to the GitHub ledger are different things. This page lists each tested tool against four levels and claims only what a graded run in this repository backs. Every cell is a count of those runs, and a level reads "passed" only when every graded run at that level passed. A failed run stays in the count.
 
-108 graded runs are recorded, 61 passed and 47 failed. A tool and level with no graded run reads "not tested"; nothing is claimed for it.
+111 graded runs are recorded, 64 passed and 47 failed. A tool and level with no graded run reads "not tested"; nothing is claimed for it.
 
 ## The four levels
 
@@ -38,7 +38,7 @@ The wording is the product requirements document's own.
 | Claude Code (claude-haiku-5-5) | not tested | failed (0 of 2 runs passed) | not tested | failed (0 of 2 runs passed) |
 | Claude Code (claude-sonnet-4-6) | not tested | mixed (1 of 2 runs passed) | not tested | mixed (1 of 2 runs passed) |
 | Claude Code (claude-sonnet-5-5) | not tested | mixed (4 of 15 runs passed) | not tested | mixed (4 of 15 runs passed) |
-| Codex (gpt-6-luna, 0.172.0) | not tested | mixed (4 of 15 runs passed) | not tested | mixed (4 of 15 runs passed) |
+| Codex (gpt-6-luna, 0.172.0) | not tested | mixed (7 of 18 runs passed) | not tested | mixed (7 of 18 runs passed) |
 | Perplexity (Claude Opus 5.5) | passed (3 of 3 runs passed) | not tested | not tested | not tested |
 | Perplexity (GLM-5.3) | mixed (8 of 13 runs passed) | not tested | not tested | not tested |
 | Perplexity (GPT-6.2 Sol) | passed (3 of 3 runs passed) | not tested | not tested | not tested |
@@ -159,6 +159,9 @@ Each row is one run recorded in a results file, with its evidence.
 | r4-agent-ledger.json | scripted sequence | 13 | 2026-12-06 | Codex (gpt-6-luna, 0.172.0) | fail | independent | Skill compatible, Ledger integrated | [results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-13](../results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-13) |
 | r4-agent-ledger.json | scripted sequence | 14 | 2026-12-06 | Codex (gpt-6-luna, 0.172.0) | fail | independent | Skill compatible, Ledger integrated | [results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-14](../results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-14) |
 | r4-agent-ledger.json | scripted sequence | 15 | 2026-12-06 | Codex (gpt-6-luna, 0.172.0) | fail | independent | Skill compatible, Ledger integrated | [results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-15](../results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-15) |
+| r4-agent-ledger.json | scripted sequence | 16 | 2026-12-06 | Codex (gpt-6-luna, 0.172.0) | pass | independent | Skill compatible, Ledger integrated | [results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-16](../results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-16) |
+| r4-agent-ledger.json | scripted sequence | 17 | 2026-12-06 | Codex (gpt-6-luna, 0.172.0) | pass | independent | Skill compatible, Ledger integrated | [results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-17](../results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-17) |
+| r4-agent-ledger.json | scripted sequence | 18 | 2026-12-06 | Codex (gpt-6-luna, 0.172.0) | pass | independent | Skill compatible, Ledger integrated | [results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-18](../results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-18) |
 
 ## Notes on graded runs
 

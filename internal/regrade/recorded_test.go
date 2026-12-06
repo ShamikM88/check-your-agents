@@ -24,6 +24,7 @@ var recordedSets = []struct{ manifest, set, dir string }{
 	{"sets-2026-12-05.json", "R4", "R4/2026-12-05"},
 	{"sets-2026-12-05b.json", "R4", "R4/2026-12-05"},
 	{"sets-2026-12-06.json", "R4", "R4/2026-12-06"},
+	{"sets-2026-12-06b.json", "R4", "R4/2026-12-06b"},
 }
 
 func runKey(r results.Run) string {
