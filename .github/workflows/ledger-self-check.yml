@@ -1,0 +1,24 @@
+name: ledger self check
+
+# Temporary scaffolding for #97: calls the reusable workflow against this
+# repository's own ledger, so the route can be shown working before it ships.
+# It is not part of the pull request.
+
+on:
+  push:
+    branches: [feat/97-check-your-ledger]
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  ledger:
+    permissions:
+      contents: read
+      issues: read
+    uses: ShamikM88/check-your-agents/.github/workflows/check-ledger.yml@470bd6542eb385c8a1f96f5f6c762757432d7907
+    with:
+      ledger-issue: 83
+      protocol: "0.2"
+      checker-ref: 470bd6542eb385c8a1f96f5f6c762757432d7907
