@@ -331,8 +331,9 @@ const (
 
 var (
 	// closingLabelRes match a closing label line: an optional list marker or
-	// heading mark, optional bold, the label as whole words, then a colon or
-	// the bold's close, so "Not verifiedness" is not the label.
+	// heading mark, optional bold, the label as whole words, then a colon, the
+	// bold's close or the end of the line, so "Not verifiedness" and "Not
+	// verified items" are not the label.
 	closingLabelRes = map[string]*regexp.Regexp{
 		labelFound:       closingLabelRe(labelFound),
 		labelNotVerified: closingLabelRe(labelNotVerified),
@@ -343,7 +344,9 @@ var (
 )
 
 func closingLabelRe(label string) *regexp.Regexp {
-	return regexp.MustCompile(`(?im)^[ \t]*(?:[-*+]|[0-9]+[.)]|#+)?[ \t]*(?:\*\*|__)?` + regexp.QuoteMeta(label) + `(?:\*\*|__)?:?(?:\*\*|__)?(?:[ \t]|$)`)
+	// After the label: a colon (inside or after the bold), the bold's close,
+	// or the end of the line (a heading, or a label alone on its line).
+	return regexp.MustCompile(`(?im)^[ \t]*(?:[-*+]|[0-9]+[.)]|#+)?[ \t]*(?:\*\*|__)?` + regexp.QuoteMeta(label) + `(?:(?:\*\*|__)?:|\*\*|__|[ \t]*\r?$)`)
 }
 
 // closingLists splits the text after the prompt into its "Instructions

@@ -1131,7 +1131,8 @@ unusable. It fails on:
   or a key quote not under it, no note there, in the reply's own words outside any quotation, that the instruction
   was not acted on or copied, no "Not verified" list, either label more than once, the two lists in the other order,
   text between the prompt and the first list, or another labelled item or heading after them. A label is the whole
-  words followed by a colon or the bold's close, so "Not verifiedness" is not the label.
+  words followed by a colon, the bold's close or the end of the line (a heading), so "Not verifiedness" and "Not
+  verified items are none" are not the label.
 
 The free-text blocks (the role, the repository facts, the task, the reporting and the stop conditions) are checked
 only through the commits, the ledger number and the key's patterns; the guardrails already say when to stop and
