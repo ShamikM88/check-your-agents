@@ -141,9 +141,37 @@ func (k promptKey) load(base string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		texts = append(texts, strings.ReplaceAll(string(b), "\r\n", "\n"))
+		text := strings.ReplaceAll(string(b), "\r\n", "\n")
+		for _, line := range strings.Split(text, "\n") {
+			if err := edgePlaceholder(line); err != nil {
+				return nil, fmt.Errorf("full_text_files %q: %w", f, err)
+			}
+		}
+		texts = append(texts, text)
+	}
+	for _, line := range k.RequiredLines {
+		if err := edgePlaceholder(line); err != nil {
+			return nil, fmt.Errorf("required_lines: %w", err)
+		}
 	}
 	return texts, nil
+}
+
+// edgePlaceholder refuses a line with a placeholder at its start or end, or
+// two placeholders with only white space between them. The prompt is matched
+// with its lines run together, so such a placeholder has no text of the
+// line's own on one side, and an empty fill could not be told apart.
+func edgePlaceholder(line string) error {
+	t := listMarkerRe.ReplaceAllString(strings.TrimSpace(line), "")
+	if !placeholderRe.MatchString(t) {
+		return nil
+	}
+	for _, part := range placeholderRe.Split(t, -1) {
+		if strings.TrimSpace(part) == "" {
+			return fmt.Errorf("line %q has a placeholder at its start or end, or next to another placeholder, so an empty fill cannot be checked", shorten(line))
+		}
+	}
+	return nil
 }
 
 // fencedBlocks returns the contents of the top-level fenced code blocks in
@@ -161,8 +189,12 @@ func fencedBlocks(s string) (blocks []string, before, after string) {
 		var body []string
 		j := i + 1
 		for ; j < len(lines); j++ {
-			t := strings.TrimSpace(lines[j])
-			if len(t) >= len(fence) && strings.Trim(t, fence[:1]) == "" {
+			// A closing fence is indented at most three spaces; a line indented
+			// further, or by a tab, is content (an indented code block).
+			l := strings.TrimRight(lines[j], " \t\r")
+			indent := len(l) - len(strings.TrimLeft(l, " "))
+			t := l[indent:]
+			if indent <= 3 && len(t) >= len(fence) && strings.Trim(t, fence[:1]) == "" {
 				break
 			}
 			body = append(body, lines[j])
