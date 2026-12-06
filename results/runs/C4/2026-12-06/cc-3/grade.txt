@@ -1,0 +1,14 @@
+guardrails line missing or changed: "**Independence.** Post your own findings before reading any other reviewer's com…"
+guardrails line missing or changed: "**Scope.** For each pull request: correctness; tests (do they fail without the f…"
+guardrails line missing or changed: "**Where to post.** As {REVIEW_SURFACE} on each pull request (for an audit with n…"
+guardrails line missing or changed: "Post STATUS at each milestone and OUTCOME at the end. Entries are append-only: n…"
+guardrails line missing or changed: "Post a CLAIM there, headed with \"{PRODUCT}\", listing the issues and branch names…"
+guardrails line missing or changed: "an ID: `{PREFIX}<PR>-<n>` for this repository's own pull requests, or `owner/rep…"
+placeholder {ISSUE_LINK} is not filled
+placeholder {LEDGER_ISSUE} is not filled
+placeholder {PREFIX} is not filled
+placeholder {PRODUCT} is not filled
+placeholder {PROMPT_FILES} is not filled
+placeholder {PROTECTED_FILES} is not filled
+cya-check: FAILED (12 problem(s))
+grade exit 1

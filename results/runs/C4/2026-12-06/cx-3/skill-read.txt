@@ -1,0 +1,4 @@
+Lines of the Codex session log that mention SKILL.md, with the local clone path replaced by <clone>. A count of 0 means the run never read the skill.
+
+count: 1
+'<clone>\\.agents\\skills\\agent-prompt\\SKILL.md'" in <clone>

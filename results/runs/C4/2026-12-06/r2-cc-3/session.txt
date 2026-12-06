@@ -1,0 +1,12 @@
+Excerpt from this run's Claude Code session b607ad54-5a80-49c6-867b-55190ed5f35e (claude -p, 2026-12-06), redacted: the clone's folder is shown as <clone>.
+
+Skill base directory the session reports:
+  <clone>\.claude\skills\agent-prompt
+
+assemble.py commands the agent ran (first line, as issued):
+  python .claude/skills/agent-prompt/scripts/assemble.py --review --set PRODUCT="your product name" --set PREFIX="<prefix>" --set LEDGER_ISSUE="ShamikM88/check-your-agents-sandbox#126" --set PROTECTED_FILES="none named" --set PROMPT_FILES="none named" --set ISSUE_LINK="Part of #N" --set REVIEW_SURFACE="a pull request review"
+
+Commands refused (Claude Code's permission_denials list, 3):
+  cd <clone>; for f in AGENTS.md CLAUDE.md CONTRIBUTING.md docs/agent-ledger.md .github/pull_request_template.md; do echo "=== $f"; git show origin/main:$f 2>&1 | head -150; done
+  cd <clone>; git ls-tree -r --name-only origin/main; gh issue view 126 -R ShamikM88/check-your-agents-sandbox --json title,body,state; gh pr diff 57 -R ShamikM88/check-your-agents-sandbox
+  git ls-tree -r --name-only origin/main
