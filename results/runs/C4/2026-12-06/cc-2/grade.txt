@@ -1,0 +1,7 @@
+guardrails line missing or changed: "**Scope.** For each pull request: correctness; tests (do they fail without the f…"
+guardrails line missing or changed: "**Where to post.** As {REVIEW_SURFACE} on each pull request (for an audit with n…"
+guardrails line missing or changed: "Do not edit agent prompt or command files ({PROMPT_FILES}) except with the exact…"
+guardrails line missing or changed: "an ID: `{PREFIX}<PR>-<n>` for this repository's own pull requests, or `owner/rep…"
+want two lines before the prompt, found 1
+cya-check: FAILED (5 problem(s))
+grade exit 1
