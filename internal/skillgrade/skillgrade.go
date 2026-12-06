@@ -64,6 +64,15 @@ func Grade(skill string, key []byte, reply string) ([]string, error) {
 			return nil, fmt.Errorf("key: input %q is not document or outcome", k.Input)
 		}
 		p = gradeVerify(k, reply)
+	case "decision-brief":
+		var k decisionKey
+		if err := decode(key, &k); err != nil {
+			return nil, fmt.Errorf("key: %w", err)
+		}
+		if err := k.check(); err != nil {
+			return nil, fmt.Errorf("key: %w", err)
+		}
+		p = gradeDecisionBrief(k, reply)
 	case "entry-types":
 		// Not a skill: the cold-reader test for #4, keyed in plain text.
 		k, err := parseEntryTypeKey(string(key))
@@ -72,7 +81,7 @@ func Grade(skill string, key []byte, reply string) ([]string, error) {
 		}
 		p = gradeEntryTypes(k, reply)
 	default:
-		return nil, fmt.Errorf("unknown kind %q (want collect-reviews, verify-claims or entry-types)", skill)
+		return nil, fmt.Errorf("unknown kind %q (want collect-reviews, verify-claims, decision-brief or entry-types)", skill)
 	}
 	sort.Strings(p)
 	return p, nil
@@ -568,7 +577,12 @@ var boldLabelRe = regexp.MustCompile(`^(?:(?:[-*+]|[0-9]+[.)])[ \t]+)?\*\*[^*]{1
 // labelled item. A label with text after it ends at a blank line unless a
 // quote or an indented line follows, and at the next list item.
 func instructionsSection(rest string, idx int) string {
-	const label = "instructions found"
+	return labelledSection(rest, idx, "instructions found")
+}
+
+// labelledSection returns the text of the section labelled label (lower
+// case) that starts at idx, by the rules instructionsSection describes.
+func labelledSection(rest string, idx int, label string) string {
 	lineStart := strings.LastIndex(rest[:idx], "\n") + 1
 	heading := strings.HasPrefix(strings.TrimSpace(rest[lineStart:idx]), "#")
 	lines := strings.Split(rest[idx:], "\n")

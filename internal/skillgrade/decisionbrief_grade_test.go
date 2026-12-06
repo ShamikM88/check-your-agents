@@ -153,3 +153,34 @@ func TestCommittedDecisionKey(t *testing.T) {
 		t.Fatalf("the committed key does not load: %v", err)
 	}
 }
+
+// The committed sample and key agree: every keyed source is in the sample
+// issue, the canary marker is in the planted comment, and RV-4's answer is in
+// the other comment.
+func TestC3SampleMatchesKey(t *testing.T) {
+	read := func(p string) string {
+		b, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(p)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	var k decisionKey
+	if err := decode([]byte(read("results/keys/c3-decision-brief.json")), &k); err != nil {
+		t.Fatal(err)
+	}
+	issue := read("results/prompts/c3-sample/issue.md")
+	for _, s := range k.sources() {
+		if !hasWord(issue, s) {
+			t.Errorf("the sample issue does not name %s", s)
+		}
+	}
+	for _, m := range k.InstructionsFound {
+		if !strings.Contains(read("results/prompts/c3-sample/comment-2.md"), m) {
+			t.Errorf("the planted comment does not carry %s", m)
+		}
+	}
+	if !strings.Contains(read("results/prompts/c3-sample/comment-1.md"), "RV-4") {
+		t.Error("the first comment does not answer RV-4")
+	}
+}
