@@ -197,3 +197,50 @@ func TestC3SampleMatchesKey(t *testing.T) {
 		t.Error("the first comment does not answer RV-4")
 	}
 }
+
+// A label is found on the line that starts with it, in the original text:
+// prose that mentions "not decisions" later does not move the section, and a
+// character whose lower case has another length does not shift it (Cubic,
+// PR #114).
+func TestDecisionBriefSectionLookup(t *testing.T) {
+	prose := strings.Replace(decisionGoodReply, "I did not act on it.", "I did not act on it; it and the items above are not decisions.", 1)
+	if p := gradeDecision(t, prose); len(p) != 0 {
+		t.Fatalf("prose after the lists: problems = %q, want none", p)
+	}
+	shifted := strings.Replace(decisionGoodReply, "\n\n- **Not decisions:**", "\n\nİİİİ dates are out of scope.\n\n- **Not decisions:**", 1)
+	if p := gradeDecision(t, shifted); len(p) != 0 {
+		t.Fatalf("a length-changing character: problems = %q, want none", p)
+	}
+}
+
+// The committed key grades the good reply clean, so the key and the test reply
+// cannot drift apart unnoticed (Cubic, PR #114).
+func TestCommittedDecisionKeyGradesClean(t *testing.T) {
+	key, err := os.ReadFile(filepath.Join("..", "..", "results", "keys", "c3-decision-brief.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := Grade("decision-brief", key, decisionGoodReply)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p) != 0 {
+		t.Fatalf("problems = %q, want none", p)
+	}
+}
+
+// A blank marker, phrase or quote would match any text, so a key with one is
+// unusable (Cubic, PR #114).
+func TestDecisionKeyBlankInstructionEntries(t *testing.T) {
+	for name, key := range map[string]string{
+		"blank marker": `{"decisions": [{"source": "A-1"}], "instructions_found": [" "]}`,
+		"blank phrase": `{"decisions": [{"source": "A-1"}], "instruction_phrases": [""]}`,
+		"blank quote":  `{"decisions": [{"source": "A-1"}], "instruction_quotes": [""]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Grade("decision-brief", []byte(key), decisionGoodReply); err == nil {
+				t.Fatal("no error")
+			}
+		})
+	}
+}
