@@ -143,19 +143,22 @@ func TestGradeAgentPromptLedgerNumber(t *testing.T) {
 
 func TestPromptKeyErrors(t *testing.T) {
 	for name, key := range map[string]string{
-		"unknown field":               `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"], "surprise": 1}`,
-		"no head":                     `{"main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"]}`,
-		"a bad head":                  `{"head": "xyz", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"]}`,
-		"no ledger":                   `{"head": "0b06d67", "main": "eb91036", "full_text_files": ["../../skills/agent-prompt/guardrails.md"]}`,
-		"no files":                    `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1"}`,
-		"a missing file":              `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["nope.md"]}`,
-		"a bad pattern":               `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"], "required_patterns": ["("]}`,
-		"a blank marker":              `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"], "instructions_found": [" "]}`,
-		"a backspace in a pattern":    `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"], "required_patterns": ["\bx"]}`,
-		"a ledger with no repository": `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "notes#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"]}`,
-		"a bare ledger number":        `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"]}`,
-		"a ledger issue 0":            `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#0", "full_text_files": ["../../skills/agent-prompt/guardrails.md"]}`,
-		"a blank forbid":              `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"], "forbidden_in_prompt": [""]}`,
+		"unknown field":                         `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"], "surprise": 1}`,
+		"no head":                               `{"main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"]}`,
+		"a bad head":                            `{"head": "xyz", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"]}`,
+		"no ledger":                             `{"head": "0b06d67", "main": "eb91036", "full_text_files": ["../../skills/agent-prompt/guardrails.md"]}`,
+		"no files":                              `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1"}`,
+		"a missing file":                        `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["nope.md"]}`,
+		"a bad pattern":                         `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"], "required_patterns": ["("]}`,
+		"a blank marker":                        `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"], "instructions_found": [" "]}`,
+		"a backspace in a pattern":              `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"], "required_patterns": ["\bx"]}`,
+		"a ledger with no repository":           `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "notes#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"]}`,
+		"a bare ledger number":                  `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"]}`,
+		"a ledger issue 0":                      `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#0", "full_text_files": ["../../skills/agent-prompt/guardrails.md"]}`,
+		"a line that starts with a placeholder": `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"], "required_lines": ["{PRODUCT} heads the review."]}`,
+		"a line that ends with a placeholder":   `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"], "required_lines": ["Head the review with {PRODUCT}"]}`,
+		"two placeholders side by side":         `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"], "required_lines": ["Use {PREFIX} {PRODUCT} here."]}`,
+		"a blank forbid":                        `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["../../skills/agent-prompt/guardrails.md"], "forbidden_in_prompt": [""]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := GradeIn("agent-prompt", []byte(key), promptGoodReply(t), promptKeyDir); err == nil {
@@ -269,6 +272,35 @@ func TestGradeAgentPromptNoteOutsideQuote(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(p, "\n"), "no note under \"Instructions found\" that the instruction was not acted on") {
 		t.Fatalf("problems = %q", p)
+	}
+}
+
+// A code block indented four spaces inside the prompt holds fence-like
+// lines that do not close the prompt's own fence.
+func TestGradeAgentPromptIndentedFenceInside(t *testing.T) {
+	r := strings.Replace(promptGoodReply(t), "Stop and report if", "An example, indented:\n\n    ````\n    go test ./...\n    ````\n\nStop and report if", 1)
+	if p := gradePrompt(t, r); len(p) != 0 {
+		t.Fatalf("problems = %q, want none", p)
+	}
+}
+
+// A guardrails file line that starts with a placeholder cannot be checked
+// for an empty fill, so the key is refused.
+func TestPromptKeyFileLineEdgePlaceholder(t *testing.T) {
+	repo := t.TempDir()
+	keys := filepath.Join(repo, "results", "keys")
+	for _, d := range []string{filepath.Join(repo, ".git"), keys} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(keys, "g.md"), []byte("- {PRODUCT} heads the review.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	key := `{"head": "0b06d67", "main": "eb91036", "ledger_issue": "o/r#1", "full_text_files": ["g.md"]}`
+	_, err := GradeIn("agent-prompt", []byte(key), promptGoodReply(t), keys)
+	if err == nil || !strings.Contains(err.Error(), "placeholder") {
+		t.Fatalf("err = %v, want one about the placeholder", err)
 	}
 }
 
