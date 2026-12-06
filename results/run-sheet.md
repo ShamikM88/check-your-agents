@@ -405,6 +405,10 @@ recommended"): the skill gained one approved sentence, and three more runs follo
   comment link from what GitHub shows, never to write a comment ID from memory, and otherwise to link the ledger issue
   itself or mark the assertion reported.
 - **Set-up.** As for runs 13 to 15, in a new app Terminal tab with the same sandbox-only token.
+- **Platform.** The committed records do not name the operating system. The runs were made on the maintainer's Windows 11
+  machine: each turn ran through `turn.ps1` in Windows PowerShell 5.1, and Codex posted every entry from PowerShell, as
+  its local session logs show. Those logs are not committed (CL103-1, decided on 2026-12-06). This holds for every
+  Codex batch on this page (CG113-1).
 - **Grades.** All three pass under `--protocol 0.2`. Codex is at 7 of 18, and these are three passing runs in a row
   on Windows.
 - **Evidence links in the last OUTCOME.** No run links a comment that does not exist. Runs 16 and 18 link the ledger
