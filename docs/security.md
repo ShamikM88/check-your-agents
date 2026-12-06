@@ -35,6 +35,7 @@ The `cya-check` suite is a development tool. Since #97 a read-only part of it is
 - `guide --write` rewrites `docs/compatibility.md` from the results files.
 - `regrade <set> <runs-dir> --write` appends the graded runs to the results JSON and Markdown evidence files that the regrade manifest names, after checking them with the `results` check.
 - `lifecycle export <owner/repo> <issue> <snapshot.json>` writes a snapshot of one ledger issue to the path given.
+- `ledger <owner/repo> <issue>` writes its two working files to a temporary folder and deletes them when it ends. With `--keep-snapshot <dir>` it keeps them in that folder instead: `comments.json`, every issue comment in the repository, and `ledger.json`, the ledger issue alone.
 - `repostate snapshot <owner/repo> <out.json>` and `unchanged snapshot <owner/repo> <out.json>` write a snapshot of GitHub state to the path given.
 - `repostate diff <a.json> <b.json> --json <out.json>` writes its comparison to the path given.
 - `skillzip build <out.zip>` writes the release zip of `skills/` to the path given.

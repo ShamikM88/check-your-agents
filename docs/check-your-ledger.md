@@ -58,7 +58,7 @@ go run ./cmd/cya-check ledger <owner/repo> <issue>
 
 Replace `<owner/repo>` with the repository that holds the ledger and `<issue>` with the issue number. Add `--protocol 0.2` to override the version the opening post declares. The command exits `0` on a pass, `1` on a problem and `2` on a usage error.
 
-It writes its working files to a temporary folder and deletes them. If you keep them with `--keep-snapshot <folder>`, note that they hold every issue comment in the repository, not only the ledger's, so keep the folder out of Git and delete it when you are done.
+It writes its working files to a temporary folder and deletes them. If you keep them with `--keep-snapshot <folder>`, it holds two files: `ledger.json` is the ledger issue alone, but `comments.json` holds every issue comment in the repository, not only the ledger's. Keep the folder out of Git and delete it when you are done.
 
 ## What it cannot tell you
 
