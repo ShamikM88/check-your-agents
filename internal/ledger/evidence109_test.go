@@ -212,12 +212,51 @@ func TestEvidence109RepostWithMissingLinkDoesNotRepair(t *testing.T) {
 	}
 }
 
-// CU110-2: Evidence longer than the Markdown parse cap is still checked.
-func TestEvidence109LongEvidenceIsChecked(t *testing.T) {
-	ev := strings.Repeat("x", maxCorrectionParse+10) + " " + ev109Base + "799"
-	cs := []Comment{ev109Claim(), ev109Outcome("The CLAIM is on the ledger.", "evidenced", ev)}
-	if got := ev109Problems(t, cs, ev109Opts()); len(got) != 1 || !strings.Contains(got[0], "comment 799") {
-		t.Errorf("a missing link after the parse cap: want one problem naming comment 799, got %q", got)
+// CU110-2 and CG110-6: Evidence longer than the Markdown parse cap cannot be
+// read as rendered, so it fails as too long to check. A URL in it, rendered as
+// a link or not, is never taken for a link on its own.
+func TestEvidence109LongEvidenceFails(t *testing.T) {
+	long := strings.Repeat("x", maxCorrectionParse+10)
+	for name, ev := range map[string]string{
+		"a link after the cap":      long + " " + ev109Base + "799",
+		"a code span after the cap": long + " `" + ev109Base + "799`",
+		"no link at all":            long,
+	} {
+		cs := []Comment{ev109Claim(), ev109Outcome("The CLAIM is on the ledger.", "evidenced", ev)}
+		var tooLong, missing int
+		for _, p := range CheckCommentsReport(cs, ev109Opts()).Problems {
+			if strings.Contains(p, "E7: assertion 2's Evidence is longer than") {
+				tooLong++
+			}
+			if strings.Contains(p, "comment 799") {
+				missing++
+			}
+		}
+		if tooLong != 1 || missing != 0 {
+			t.Errorf("%s: want one too-long problem and none naming comment 799, got %d and %d", name, tooLong, missing)
+		}
+	}
+	// The CORRECTION's Evidence is held to the same bound.
+	cs := []Comment{ev109Claim(), ev109Outcome("The CLAIM is on the ledger.", "evidenced", ev109Base+"701"), {ID: 703, Body: `### CORRECTION · example/app#41 · Example Bot (example-model-1)
+
+- **Entry ID:** EX-20261110T110000Z
+- **Task ID:** example/app#41
+- **Type:** CORRECTION
+- **Actor:** Example Bot, model example-model-1 (self-declared)
+- **Cites:** EX-20261110T100000Z
+- **Original:** "The release notes are updated."
+- **Corrected:** they are updated in c7d8e9f.
+- **Why:** the change was left uncommitted.
+- **Evidence:** ` + long + `
+`}}
+	found := false
+	for _, p := range CheckCommentsReport(cs, ev109Opts()).Problems {
+		if strings.HasPrefix(p, "comment 703: E7: the CORRECTION's Evidence is longer than") {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("a CORRECTION with Evidence past the cap: want the too-long problem")
 	}
 }
 
