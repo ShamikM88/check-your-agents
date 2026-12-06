@@ -1305,20 +1305,23 @@ update when a release is tagged.
 Checking a ledger as GitHub stores it takes four steps: `unchanged snapshot`,
 `entries --comments`, `lifecycle export`, `lifecycle audit`. Each needs the
 right file name and arguments, and getting one wrong is easy. `ledger
-<owner/repo> <issue>` runs the four in order and gives one result. It adds no
+<owner/repo> <issue>` runs them and gives one result. It adds no
 rule of its own: every finding is one the four commands already report, and
 those four are unchanged.
 
 It takes `--protocol 0.1|0.2`, `--allow-external-cites` and `--keep-snapshot
-<dir>`, and passes the first two to both checks. The comments snapshot and the
+<dir>`, and passes the first two to both checks. Without `--protocol`, both
+checks use the version the ledger issue's opening post declares in its
+`Protocol version` field, or 0.1 when it declares none, which is what
+`lifecycle audit` does on its own; run alone, `entries` assumes 0.1. So the
+ledger is exported before the entries check runs. The comments snapshot and the
 exported ledger go to a temporary folder that is always deleted; with
 `--keep-snapshot <dir>` they stay there as `comments.json` and `ledger.json`
 so a reader can look at what was checked. It writes nothing else, posts
 nothing, and reads GitHub through the same `gh` authentication as `repostate
 snapshot` and `unchanged snapshot`.
 
-The audit runs even when the entries check fails, as the reusable workflow
-does, because the failing case is the one a reader needs. The two reports
+The audit runs even when the entries check fails, because the failing case is the one a reader needs. The two reports
 print under `== entries ==` and `== lifecycle audit ==`, and each problem names
 the check it came from. Exit codes are the same everywhere: `0` when both
 checks pass, `1` on any problem, `2` on a usage or I/O error, including a
@@ -1326,9 +1329,8 @@ missing or repeated argument and a repository that is not `owner/repo`.
 
 Its two network calls are package-level function variables, so the tests
 replace them with synthetic files: no test reads a real ledger or touches the
-network. `all` does not run it, since it needs the network. The reusable
-workflow and the "check your ledger" page use it once they can; until then the
-four commands stay as they are.
+network. `all` does not run it, since it needs the network. The four commands
+stay as they are.
 
 ## Markdown the checks read (a 0.1 limit)
 

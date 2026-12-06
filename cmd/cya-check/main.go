@@ -723,15 +723,27 @@ func runLedger(args []string) ([]string, error) {
 		return nil, err
 	}
 
-	// 2. The entries check, on that snapshot, exactly as
+	// 2. The ledger export. It comes before the entries check so that, without
+	// --protocol, the entries check reads the version the opening post
+	// declares, the one the audit reads (decision D2 B on PR #123).
+	if err := exportLedger(repo, issue, ledgerPath); err != nil {
+		return nil, err
+	}
+	protocol := opt.Protocol
+	if protocol == "" {
+		p, err := lifecycle.DeclaredProtocol(ledgerPath)
+		if err != nil {
+			return nil, err
+		}
+		protocol = p
+	}
+
+	// 3. The entries check, on the comments snapshot, exactly as
 	// `entries --comments` reads it. Its problems are returned, which is what
 	// main prints, and each names its check so a reader can tell the two
 	// apart when both fail.
 	fmt.Println("== entries ==")
-	entryArgs := []string{"--comments", commentsPath, "--issue", strconv.Itoa(issue)}
-	if opt.Protocol != "" {
-		entryArgs = append(entryArgs, "--protocol", string(opt.Protocol))
-	}
+	entryArgs := []string{"--comments", commentsPath, "--issue", strconv.Itoa(issue), "--protocol", string(protocol)}
 	if opt.AllowExternalCites {
 		entryArgs = append(entryArgs, "--allow-external-cites")
 	}
@@ -744,11 +756,8 @@ func runLedger(args []string) ([]string, error) {
 		problems = append(problems, "entries: "+p)
 	}
 
-	// 3. The ledger export, then 4. the audit, which runs even when the
-	// entries check failed.
-	if err := exportLedger(repo, issue, ledgerPath); err != nil {
-		return nil, err
-	}
+	// 4. The audit, which runs even when the entries check failed. Without
+	// --protocol it reads the opening post itself, as `lifecycle audit` does.
 	fmt.Println("== lifecycle audit ==")
 	auditArgs := []string{ledgerPath}
 	if opt.Protocol != "" {

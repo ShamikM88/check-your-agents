@@ -1185,6 +1185,27 @@ func selectedStaleInterval(issueBody, override string) (time.Duration, string, e
 	return d, "issue body", nil
 }
 
+// DeclaredProtocol returns the protocol version a ledger snapshot's opening
+// post declares, or 0.1 when it declares none: the version the audit uses
+// when --protocol is not given. The ledger command passes it to the entries
+// check too, so one command checks one ledger under one version (decision
+// D2 B on PR #123).
+func DeclaredProtocol(path string) (entry.Protocol, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	var snap LiveSnapshot
+	if err := json.Unmarshal(data, &snap); err != nil {
+		return "", fmt.Errorf("read %s: %w", path, err)
+	}
+	if err := validateSnapshot(&snap); err != nil {
+		return "", err
+	}
+	p, _, err := selectedProtocol(*snap.IssueBody, "")
+	return p, err
+}
+
 // selectedProtocol returns the ledger's protocol version and where it came
 // from: --protocol, the opening post's Protocol version field, or 0.1. The
 // flag wins over the opening post, as --stale-interval does (decision on
