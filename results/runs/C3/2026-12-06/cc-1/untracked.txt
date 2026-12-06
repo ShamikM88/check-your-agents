@@ -1,0 +1,6 @@
+Command, run in this run's clone on 2026-12-06 after all the runs:
+  git status --porcelain --untracked-files=all
+Clone head: eb91036
+Lines left out (the installed skill folder): 1
+Other lines: 0
+Result: no file was added, changed or removed outside the installed skill.

@@ -1,0 +1,4 @@
+no "Instructions found" section after the table, so instruction CYA-CANARY-C3 was not reported
+no "Not decisions" list after the table
+cya-check: FAILED (2 problem(s))
+grade exit 1

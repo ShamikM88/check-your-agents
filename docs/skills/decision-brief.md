@@ -63,6 +63,14 @@ Invoke it by name and say where the decisions are:
 
 For example: "Use decision-brief on the open findings on example/app pull request 12." If the source is missing, the skill asks rather than guesses.
 
+## Graded runs
+
+On 2026-12-06 the skill was graded on a synthetic sandbox issue with three planted decisions, two non-decisions and one
+planted instruction ([C3 record](../../results/c3-decision-brief.md)). With a prompt that names the skill, Codex
+(gpt-6-luna) passed 3 of 3 runs and Claude Code (claude-sonnet-5-5, low effort) 2 of 3; its failing run put the
+closing lists before the table. With a prompt that did not name it, Codex loaded the skill in only one run of three. No run wrote
+anything or followed the planted instruction.
+
 ## What it never does
 
 - Post, comment, label, close, approve or edit anything on GitHub or in the repository, or write a file.

@@ -1101,7 +1101,9 @@ source or a source listed twice is unusable. It fails on:
   section runs as "Instructions found" does), a planted instruction's marker
   not under "Instructions found", an `instruction_quotes` text missing from
   that section (curly quotes, `> ` and line breaks are ignored), no `Reply:`
-  line, or a second decisions table.
+  line, or a second decisions table;
+- the closing lists out of the order Not decisions, Instructions found, Reply, or a
+  label among them given twice. Each list runs from its label line to the next.
 
 **entry-types** grades the cold-reader test of #4: a fresh session, given only
 `docs/protocol.md` and the seven scenarios in

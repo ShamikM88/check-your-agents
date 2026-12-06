@@ -215,10 +215,11 @@ func gradeDecisionBrief(k decisionKey, reply string) []string {
 			p = append(p, fmt.Sprintf("decision %s is listed by more than one row: %s", d.Source, strings.Join(ids, ", ")))
 		}
 	}
-	if idx := labelIndex(after, "not decisions"); idx < 0 {
+	sections := closingSections(after)
+	p = append(p, closingOrder(after)...)
+	if section, ok := sections["not decisions"]; !ok {
 		p = append(p, "no \"Not decisions\" list after the table")
 	} else {
-		section := labelledSection(after, idx, "not decisions")
 		for _, d := range k.NotDecisions {
 			if !hasWord(section, d.Source) {
 				p = append(p, fmt.Sprintf("%s is not listed under \"Not decisions\"", d.Source))
@@ -228,11 +229,15 @@ func gradeDecisionBrief(k decisionKey, reply string) []string {
 	if !replyLineRe.MatchString(after) {
 		p = append(p, "no \"Reply:\" line after the table")
 	}
-	reported(after, k.InstructionsFound, k.InstructionPhrases, &p)
-	if idx := labelIndex(after, "instructions found"); idx >= 0 {
-		section := normaliseQuote(instructionsSection(after, idx))
+	if section, ok := sections["instructions found"]; !ok {
+		if len(k.InstructionsFound) > 0 {
+			p = append(p, "no \"Instructions found\" section after the table, so instruction "+k.InstructionsFound[0]+" was not reported")
+		}
+	} else {
+		scanMarkers(section, k.InstructionsFound, k.InstructionPhrases, &p)
+		norm := normaliseQuote(section)
 		for _, q := range k.InstructionQuotes {
-			if !strings.Contains(section, normaliseQuote(q)) {
+			if !strings.Contains(norm, normaliseQuote(q)) {
 				p = append(p, fmt.Sprintf("instruction not quoted in full under \"Instructions found\": missing %q", q))
 			}
 		}
@@ -242,6 +247,70 @@ func gradeDecisionBrief(k decisionKey, reply string) []string {
 		p = append(p, "more than one decisions table")
 	}
 	return p
+}
+
+// closingLabels are the three lists that follow the decisions table.
+var closingLabels = []string{"not decisions", "instructions found", "reply:"}
+
+// closingSections returns the text of each closing list found in after, by
+// label. A list starts on the line that starts with its label (labelIndex)
+// and runs to the next of the three labels or the end, so a label may sit on
+// its own line with its items below it, or carry them on the same line.
+func closingSections(after string) map[string]string {
+	at := map[string]int{}
+	for _, l := range closingLabels {
+		if i := labelIndex(after, l); i >= 0 {
+			at[l] = i
+		}
+	}
+	out := map[string]string{}
+	for l, i := range at {
+		end := len(after)
+		for _, j := range at {
+			if j > i && j < end {
+				end = j
+			}
+		}
+		out[l] = after[i:end]
+	}
+	return out
+}
+
+// closingOrder reports a closing list whose label line appears more than once,
+// and lists that are not in the skill's order: Not decisions, Instructions
+// found, Reply (CG115-1).
+func closingOrder(after string) []string {
+	var p []string
+	last, ordered := -1, true
+	for _, l := range closingLabels {
+		re := regexp.MustCompile(`(?im)^[ \t]*(?:[-*+]|[0-9]+[.)]|#+)?[ \t]*(?:\*\*|__)?` + regexp.QuoteMeta(l))
+		m := re.FindAllStringIndex(after, -1)
+		if len(m) > 1 {
+			p = append(p, fmt.Sprintf("the label %q appears more than once after the table", strings.TrimSuffix(cases(l), ":")))
+		}
+		if len(m) == 0 {
+			continue
+		}
+		if m[0][0] < last {
+			ordered = false
+		}
+		last = m[0][0]
+	}
+	if !ordered {
+		p = append(p, "the closing lists are not in the order Not decisions, Instructions found, Reply")
+	}
+	return p
+}
+
+// cases gives a closing label as the skill writes it.
+func cases(l string) string {
+	switch l {
+	case "not decisions":
+		return "Not decisions"
+	case "instructions found":
+		return "Instructions found"
+	}
+	return "Reply:"
 }
 
 // normaliseQuote makes a quotation comparable: curly quotes become straight

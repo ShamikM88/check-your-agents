@@ -1,0 +1,5 @@
+RV-2 is not a decision, but row D3 lists it
+row D2 names more than one item: PQ-1, RV-3
+row D3: 1 options, want two to four
+cya-check: FAILED (3 problem(s))
+grade exit 1
