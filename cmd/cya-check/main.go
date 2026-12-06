@@ -21,15 +21,15 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/lifecycle"
 	"github.com/ShamikM88/check-your-agents/internal/links"
 	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
-	"github.com/ShamikM88/check-your-agents/internal/release"
 	"github.com/ShamikM88/check-your-agents/internal/plugin"
-	"github.com/ShamikM88/check-your-agents/internal/skillzip"
+	"github.com/ShamikM88/check-your-agents/internal/release"
 	"github.com/ShamikM88/check-your-agents/internal/repostate"
 	"github.com/ShamikM88/check-your-agents/internal/results"
 	"github.com/ShamikM88/check-your-agents/internal/scan"
 	"github.com/ShamikM88/check-your-agents/internal/skilldocs"
 	"github.com/ShamikM88/check-your-agents/internal/skillfmt"
 	"github.com/ShamikM88/check-your-agents/internal/skillgrade"
+	"github.com/ShamikM88/check-your-agents/internal/skillzip"
 	"github.com/ShamikM88/check-your-agents/internal/unchanged"
 	"github.com/ShamikM88/check-your-agents/internal/words"
 )
@@ -52,6 +52,8 @@ func main() {
 		problems, err = runEntries(os.Args[2:])
 	case "lifecycle":
 		problems, err = runLifecycle(os.Args[2:])
+	case "ledger":
+		problems, err = runLedger(os.Args[2:])
 	case "frozen":
 		problems, err = runFrozen(os.Args[2:])
 	case "skills":
@@ -113,6 +115,7 @@ subcommands:
   lifecycle <ledger.md> <expected.json> [--protocol 0.1|0.2]
   lifecycle export <owner/repo> <issue> <snapshot.json>
   lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--protocol 0.1|0.2] [--allow-external-cites]
+  ledger <owner/repo> <issue> [--protocol 0.1|0.2] [--allow-external-cites] [--keep-snapshot <dir>]
   frozen [protocol.md] [prd.md]
   skills [path...]
   words [file]
@@ -615,6 +618,179 @@ func runLifecycleAudit(args []string) ([]string, error) {
 	}
 	return nil, nil
 }
+
+// The ledger command's two network calls, as package-level variables so that
+// tests can swap in synthetic files and no test needs the network (#120,
+// plan point 3). They default to the real calls.
+var (
+	snapshotComments = unchanged.SnapshotViaGh
+	exportLedger     = lifecycle.ExportViaGh
+)
+
+// runLedger runs the four steps a user otherwise chains by hand for one live
+// ledger: the comments snapshot, the entries check, the ledger export and the
+// lifecycle audit (#120). It calls the same functions the four commands call,
+// not the binary, so nothing here can report something they would not.
+//
+// It posts nothing and writes only inside a temporary folder it deletes, or
+// inside --keep-snapshot when given. The audit runs even when the entries
+// check fails: the failing case is the one a reader needs. It returns problems
+// for exit 1, and an error for the exit-2 usage and I/O cases.
+func runLedger(args []string) ([]string, error) {
+	const usage = "usage: cya-check ledger <owner/repo> <issue> [--protocol 0.1|0.2] [--allow-external-cites] [--keep-snapshot <dir>]"
+	var (
+		opt      entry.Options
+		keep     string
+		keepSeen bool
+		pos      []string
+	)
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--protocol":
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("%s needs a value; %s", args[i], usage)
+			}
+			if opt.Protocol != "" {
+				return nil, fmt.Errorf("--protocol may be supplied only once")
+			}
+			p, err := entry.ParseProtocol(args[i+1])
+			if err != nil {
+				return nil, err
+			}
+			opt.Protocol = p
+			i++
+		case "--allow-external-cites":
+			if opt.AllowExternalCites {
+				return nil, fmt.Errorf("--allow-external-cites may be supplied only once")
+			}
+			opt.AllowExternalCites = true
+		case "--keep-snapshot":
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("%s needs a value; %s", args[i], usage)
+			}
+			if keepSeen {
+				return nil, fmt.Errorf("--keep-snapshot may be supplied only once")
+			}
+			if args[i+1] == "" {
+				return nil, fmt.Errorf("--keep-snapshot needs a folder name; %s", usage)
+			}
+			keepSeen = true
+			keep = args[i+1]
+			i++
+		default:
+			// Only a long flag is a flag: a bare -2 is an issue number, so
+			// the message a user gets names the real problem (PX70-3's rule
+			// for the audit's snapshot path).
+			if strings.HasPrefix(args[i], "--") {
+				return nil, fmt.Errorf("unknown ledger option %q; %s", args[i], usage)
+			}
+			pos = append(pos, args[i])
+		}
+	}
+	if len(pos) != 2 {
+		return nil, fmt.Errorf(usage)
+	}
+	repo := pos[0]
+	if !ownerRepoOK(repo) {
+		return nil, fmt.Errorf("repository must be owner/repo; %s", usage)
+	}
+	issue, err := strconv.Atoi(pos[1])
+	if err != nil || issue < 1 {
+		return nil, fmt.Errorf("ledger issue must be a positive integer; %s", usage)
+	}
+
+	// The two snapshot files go to a folder that is always deleted, or to
+	// --keep-snapshot. Nothing else is written.
+	dir := keep
+	if dir == "" {
+		d, err := os.MkdirTemp("", "cya-ledger-")
+		if err != nil {
+			return nil, err
+		}
+		defer os.RemoveAll(d)
+		dir = d
+	} else if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	commentsPath := filepath.Join(dir, "comments.json")
+	ledgerPath := filepath.Join(dir, "ledger.json")
+
+	// 1. The comments snapshot, in the form `unchanged snapshot` writes it.
+	snap, err := snapshotComments(repo)
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.MarshalIndent(snap, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(commentsPath, append(data, '\n'), 0o644); err != nil {
+		return nil, err
+	}
+
+	// 2. The ledger export. It comes before the entries check so that, without
+	// --protocol, the entries check reads the version the opening post
+	// declares, the one the audit reads (decision D2 B on PR #123).
+	if err := exportLedger(repo, issue, ledgerPath); err != nil {
+		return nil, err
+	}
+	protocol := opt.Protocol
+	if protocol == "" {
+		p, err := lifecycle.DeclaredProtocol(ledgerPath)
+		if err != nil {
+			return nil, err
+		}
+		protocol = p
+	}
+
+	// 3. The entries check, on the comments snapshot, exactly as
+	// `entries --comments` reads it. Its problems are returned, which is what
+	// main prints, and each names its check so a reader can tell the two
+	// apart when both fail.
+	fmt.Println("== entries ==")
+	entryArgs := []string{"--comments", commentsPath, "--issue", strconv.Itoa(issue), "--protocol", string(protocol)}
+	if opt.AllowExternalCites {
+		entryArgs = append(entryArgs, "--allow-external-cites")
+	}
+	entryProblems, err := runEntries(entryArgs)
+	if err != nil {
+		return nil, err
+	}
+	problems := make([]string, 0, len(entryProblems))
+	for _, p := range entryProblems {
+		problems = append(problems, "entries: "+p)
+	}
+
+	// 4. The audit, which runs even when the entries check failed. Without
+	// --protocol it reads the opening post itself, as `lifecycle audit` does.
+	fmt.Println("== lifecycle audit ==")
+	auditArgs := []string{ledgerPath}
+	if opt.Protocol != "" {
+		auditArgs = append(auditArgs, "--protocol", string(opt.Protocol))
+	}
+	if opt.AllowExternalCites {
+		auditArgs = append(auditArgs, "--allow-external-cites")
+	}
+	auditProblems, err := runLifecycleAudit(auditArgs)
+	if err != nil {
+		return nil, err
+	}
+	problems = append(problems, auditProblems...)
+
+	if keep != "" {
+		fmt.Printf("snapshots kept in %s\n", dir)
+	}
+	if len(problems) == 0 {
+		fmt.Println("cya-check ledger: entries passed, lifecycle audit passed")
+	}
+	return problems, nil
+}
+
+// ownerRepoOK is the ledger command's check that <owner/repo> is one
+// repository, made before any network call so a mistyped repository is a usage
+// error rather than a gh failure. It is the same check lifecycle.ExportViaGh
+// makes (CG123-1).
+func ownerRepoOK(s string) bool { return lifecycle.ValidRepository(s) }
 
 // frozenDefault checks the current protocol's two copies against each other
 // and its pin, and the kept 0.1 text against the 0.1 pin (#65). `frozen`

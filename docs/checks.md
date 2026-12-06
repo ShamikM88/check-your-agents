@@ -5,7 +5,7 @@ Check Your Agents protocol, plus a few repository-wide hygiene checks, so that
 the same commit always gets the same answer. The checks never touch the
 network, the clock or randomness, and produce one text finding per problem,
 sorted deterministically. The commands that read live GitHub data or outside
-sites, `repostate snapshot`, `unchanged snapshot`, `scan --github` and
+sites, `repostate snapshot`, `unchanged snapshot`, `ledger`, `scan --github` and
 `outside-links`, use the network by design and are never run in CI.
 
 Exit codes are the same everywhere: `0` pass, `1` check failed, `2` usage or
@@ -24,6 +24,7 @@ go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outsi
 go run ./cmd/cya-check entries --comments <comments.json> --issue N  # a ledger as GitHub stores it, one comment per entry
 go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> # expected state, format 1 or 2
 go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> --protocol 0.1  # its protocol version (default 0.1)
+go run ./cmd/cya-check ledger <owner/repo> <issue> [--protocol 0.2]  # the four steps for one live ledger, in one command
 go run ./cmd/cya-check frozen                                 # protocol.md vs Appendix A and the 0.2 pin; protocol-0.1.md vs the 0.1 pin
 go run ./cmd/cya-check skills <path/to/skill-dir>            # S1-S16
 go run ./cmd/cya-check words                                  # paste-in block word count
@@ -1298,6 +1299,38 @@ nor a draft, or is a symbolic link; or a draft has no folder. `all` runs it.
 `X.Y.Z`, or the tag is not `v` followed by it. The release workflow runs it on the tagged commit before
 it builds anything, so each release bumps the plugin version and installs
 update when a release is tagged.
+
+## Check 19: the four checks for one live ledger (`ledger`)
+
+Checking a ledger as GitHub stores it takes four steps: `unchanged snapshot`,
+`entries --comments`, `lifecycle export`, `lifecycle audit`. Each needs the
+right file name and arguments, and getting one wrong is easy. `ledger
+<owner/repo> <issue>` runs them and gives one result. It adds no
+rule of its own: every finding is one the four commands already report, and
+those four are unchanged.
+
+It takes `--protocol 0.1|0.2`, `--allow-external-cites` and `--keep-snapshot
+<dir>`, and passes the first two to both checks. Without `--protocol`, both
+checks use the version the ledger issue's opening post declares in its
+`Protocol version` field, or 0.1 when it declares none, which is what
+`lifecycle audit` does on its own; run alone, `entries` assumes 0.1. So the
+ledger is exported before the entries check runs. The comments snapshot and the
+exported ledger go to a temporary folder that is always deleted; with
+`--keep-snapshot <dir>` they stay there as `comments.json` and `ledger.json`
+so a reader can look at what was checked. It writes nothing else, posts
+nothing, and reads GitHub through the same `gh` authentication as `repostate
+snapshot` and `unchanged snapshot`.
+
+The audit runs even when the entries check fails, because the failing case is the one a reader needs. The two reports
+print under `== entries ==` and `== lifecycle audit ==`, and each problem names
+the check it came from. Exit codes are the same everywhere: `0` when both
+checks pass, `1` on any problem, `2` on a usage or I/O error, including a
+missing or repeated argument and a repository that is not `owner/repo`.
+
+Its two network calls are package-level function variables, so the tests
+replace them with synthetic files: no test reads a real ledger or touches the
+network. `all` does not run it, since it needs the network. The four commands
+stay as they are.
 
 ## Markdown the checks read (a 0.1 limit)
 

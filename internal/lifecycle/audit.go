@@ -295,6 +295,10 @@ func validRepository(repo string) bool {
 	return liveRepositoryRE.MatchString(repo) && !strings.Contains(repo, "..")
 }
 
+// ValidRepository reports whether repo is an owner/repo name ExportViaGh
+// accepts, so a caller can refuse it before any network call (CG123-1).
+func ValidRepository(repo string) bool { return validRepository(repo) }
+
 // validCommentURL accepts only the GitHub link of this comment on this issue,
 // so a Source URI cannot carry other text (PX60-15).
 func validCommentURL(repository string, issue int, commentID int64, raw string) bool {
@@ -1183,6 +1187,27 @@ func selectedStaleInterval(issueBody, override string) (time.Duration, string, e
 		return 0, "", fmt.Errorf("issue opening post has an invalid Stale interval: %w", err)
 	}
 	return d, "issue body", nil
+}
+
+// DeclaredProtocol returns the protocol version a ledger snapshot's opening
+// post declares, or 0.1 when it declares none: the version the audit uses
+// when --protocol is not given. The ledger command passes it to the entries
+// check too, so one command checks one ledger under one version (decision
+// D2 B on PR #123).
+func DeclaredProtocol(path string) (entry.Protocol, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	var snap LiveSnapshot
+	if err := json.Unmarshal(data, &snap); err != nil {
+		return "", fmt.Errorf("read %s: %w", path, err)
+	}
+	if err := validateSnapshot(&snap); err != nil {
+		return "", err
+	}
+	p, _, err := selectedProtocol(*snap.IssueBody, "")
+	return p, err
 }
 
 // selectedProtocol returns the ledger's protocol version and where it came
