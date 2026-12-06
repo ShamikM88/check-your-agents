@@ -10,6 +10,7 @@ package main
 // in CI. The reusable workflow's own run is their evidence.
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,8 +20,9 @@ import (
 )
 
 const (
-	docsLedgerPage    = "../../docs/check-your-ledger.md"
-	docsLedgerFixture = "../../testdata/ledger-check"
+	docsLedgerPage          = "../../docs/check-your-ledger.md"
+	docsLedgerFixture       = "../../testdata/ledger-check"
+	docsLedgerBrokenFixture = "../../testdata/ledger-check/broken.json"
 )
 
 // documentedCommands is every command line docs/check-your-ledger.md shows.
@@ -53,6 +55,49 @@ func buildDocsChecker(t *testing.T) string {
 	return bin
 }
 
+// fencedCommandLines returns every cya-check subcommand the page shows inside a
+// fenced code block. Prose is not read: only what a reader would copy.
+func fencedCommandLines(t *testing.T, text string) []string {
+	t.Helper()
+	var subs []string
+	inFence := false
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "```") {
+			inFence = !inFence
+			continue
+		}
+		if !inFence {
+			continue
+		}
+		if sub, ok := commandSubcommand(trimmed); ok {
+			subs = append(subs, sub)
+		}
+	}
+	return subs
+}
+
+// commandSubcommand reads the subcommand out of a copied command line, for
+// either the `go run ./cmd/cya-check sub ...` form the page uses or a bare
+// `cya-check sub ...`.
+func commandSubcommand(line string) (string, bool) {
+	const tool = "cmd/cya-check"
+	i := strings.Index(line, tool)
+	if i < 0 {
+		if rest := strings.Fields(line); len(rest) > 0 && rest[0] == "cya-check" {
+			if len(rest) > 1 {
+				return rest[1], true
+			}
+		}
+		return "", false
+	}
+	rest := strings.Fields(line[i+len(tool):])
+	if len(rest) == 0 {
+		return "", false
+	}
+	return rest[0], true
+}
+
 // TestDocsLedgerPageMatchesTheBinary fails when the page names a command the
 // binary does not have, which is how a stale page would mislead a reader.
 func TestDocsLedgerPageMatchesTheBinary(t *testing.T) {
@@ -75,6 +120,28 @@ func TestDocsLedgerPageMatchesTheBinary(t *testing.T) {
 	}
 }
 
+// TestDocsLedgerPageCommandsExist reads every command line out of the page's
+// fenced blocks, not just the four this test knows about, so a fifth command
+// with a subcommand the binary does not have fails here even if nobody adds it
+// to documentedCommands (#97, CL117-4).
+func TestDocsLedgerPageCommandsExist(t *testing.T) {
+	page, err := os.ReadFile(docsLedgerPage)
+	if err != nil {
+		t.Fatalf("read %s: %v", docsLedgerPage, err)
+	}
+	subs := fencedCommandLines(t, string(page))
+	if len(subs) == 0 {
+		t.Fatalf("no cya-check command found in the fenced blocks of %s: either the page changed shape or this parser missed it", docsLedgerPage)
+	}
+	bin := buildDocsChecker(t)
+	usage, _ := exec.Command(bin).CombinedOutput()
+	for _, sub := range subs {
+		if !strings.Contains(string(usage), "\n  "+sub+" ") {
+			t.Errorf("the page shows `cya-check %s`, which the binary does not have; its usage lists:\n%s", sub, usage)
+		}
+	}
+}
+
 // TestDocsLedgerPageCommandsRun runs the page's documented commands against
 // the synthetic ledger, so a documented command cannot drift out of working
 // order without CI failing.
@@ -87,5 +154,28 @@ func TestDocsLedgerPageCommandsRun(t *testing.T) {
 		if out, err := exec.Command(bin, c.args...).CombinedOutput(); err != nil {
 			t.Fatalf("%s: want exit 0: %v\n%s", c.line, err, out)
 		}
+	}
+}
+
+// TestDocsLedgerBrokenEntryExitsOne holds the page's exit-code claim to a run:
+// it says a command exits 1 on a problem, and the broken synthetic entry in
+// broken.json is that problem (#97, CL117-5).
+func TestDocsLedgerBrokenEntryExitsOne(t *testing.T) {
+	bin := buildDocsChecker(t)
+	cmd := exec.Command(bin, "entries",
+		"--comments", docsLedgerBrokenFixture, "--issue", "20", "--protocol", "0.2")
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatalf("entries on the broken fixture exited 0, but the page says a problem exits 1:\n%s", out)
+	}
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) {
+		t.Fatalf("run entries on the broken fixture: %v\n%s", err, out)
+	}
+	if code := exitErr.ExitCode(); code != 1 {
+		t.Fatalf("entries on the broken fixture: want exit 1, got %d; 2 would mean the fixture is not a usable ledger:\n%s", code, out)
+	}
+	if !strings.Contains(string(out), "FAILED") {
+		t.Errorf("entries on the broken fixture exited 1 but did not say FAILED:\n%s", out)
 	}
 }
