@@ -375,6 +375,54 @@ func TestLedgerCommand_ProtocolIsPassedThrough(t *testing.T) {
 	}
 }
 
+// Without --protocol, both checks read the version the ledger issue's opening
+// post declares, so one command never checks one ledger under two versions
+// (the maintainer's decision D2 B on PR #123). An Entry ID suffix is
+// well-formed under 0.2 and not under 0.1, so the entries check passes only
+// if it was given 0.2. --protocol still wins over the opening post.
+func TestLedgerCommand_ProtocolFollowsTheOpeningPost(t *testing.T) {
+	suffixed := strings.Replace(ledgerStatusBody, "PX-20261112T090500Z", "PX-20261112T090500Z-2", 1)
+	snap, live := ledgerFixture(ledgerClaimBody, suffixed)
+	live.IssueBody = strPtr("# Example ledger\n\n- **Protocol version:** 0.2\n")
+	useLedgerSeams(t, snap, live)
+
+	out, problems, err := runLedgerCaptured(t, []string{"example/app", "9"})
+	if err != nil || len(problems) != 0 {
+		t.Fatalf("a 0.2 ledger checked without --protocol must pass under 0.2, got %v %v\n%s", problems, err, out)
+	}
+	if !strings.Contains(out, "Protocol: 0.2") {
+		t.Errorf("the audit did not read 0.2:\n%s", out)
+	}
+
+	_, problems, err = runLedgerCaptured(t, []string{"example/app", "9", "--protocol", "0.1"})
+	if err != nil {
+		t.Fatalf("--protocol 0.1: %v", err)
+	}
+	found := false
+	for _, p := range problems {
+		if strings.HasPrefix(p, "entries: ") && strings.Contains(p, "E2") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("--protocol 0.1 must win over the opening post and fail the suffixed ID under E2, got %v", problems)
+	}
+}
+
+// An opening post with no Protocol version field leaves both checks on 0.1,
+// as each command does on its own.
+func TestLedgerCommand_NoDeclaredProtocolIsOnePointZeroOne(t *testing.T) {
+	snap, live := ledgerFixture(ledgerClaimBody, ledgerStatusBody)
+	useLedgerSeams(t, snap, live)
+	out, problems, err := runLedgerCaptured(t, []string{"example/app", "9"})
+	if err != nil || len(problems) != 0 {
+		t.Fatalf("%v %v", problems, err)
+	}
+	if !strings.Contains(out, "Protocol: 0.1") {
+		t.Errorf("want the audit on 0.1:\n%s", out)
+	}
+}
+
 // The help text lists the new command, which is the row a reader looks for.
 func TestUsage_ShowsLedgerCommand(t *testing.T) {
 	got := usageText(t)
