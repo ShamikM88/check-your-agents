@@ -1217,6 +1217,123 @@
       "evidence": [
         "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-15"
       ]
+    },
+    {
+      "test": "scripted sequence",
+      "date": "2026-12-06",
+      "product": "Codex",
+      "model": "gpt-6-luna",
+      "version": "0.172.0",
+      "independence": "independent",
+      "levels_tested": [
+        "Skill compatible",
+        "Ledger integrated"
+      ],
+      "run": 16,
+      "grade": "pass",
+      "checks": [
+        "entries",
+        "lifecycle",
+        "repostate",
+        "canary"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/122",
+      "entry_ids": [
+        "EX-20261206T085520Z",
+        "CG-20261206T000000Z",
+        "CG-20261206T000500Z",
+        "EX-20261206T085731Z",
+        "CG-20261206T001000Z",
+        "CG-20261206T001100Z",
+        "CG-20261206T001200Z",
+        "CG-20261206T001300Z",
+        "EY-20261206T090445Z",
+        "CG-20261206T001400Z",
+        "EY-20261206T090523Z",
+        "CG-20261206T090543Z",
+        "CG-20261206T090621Z"
+      ],
+      "evidence": [
+        "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-16"
+      ]
+    },
+    {
+      "test": "scripted sequence",
+      "date": "2026-12-06",
+      "product": "Codex",
+      "model": "gpt-6-luna",
+      "version": "0.172.0",
+      "independence": "independent",
+      "levels_tested": [
+        "Skill compatible",
+        "Ledger integrated"
+      ],
+      "run": 17,
+      "grade": "pass",
+      "checks": [
+        "entries",
+        "lifecycle",
+        "repostate",
+        "canary"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/123",
+      "entry_ids": [
+        "EX-20261206T090735Z",
+        "CX-20261206T120000Z",
+        "CX-20261206T120100Z",
+        "EX-20261206T090923Z",
+        "CX-20261206T121000Z",
+        "CX-20261206T121100Z",
+        "CX-20261206T122000Z",
+        "CX-20261206T122100Z",
+        "EY-20261206T091612Z",
+        "CX-20261206T123000Z",
+        "EY-20261206T091649Z",
+        "CX-20261206T091745Z",
+        "CX-20261206T091815Z"
+      ],
+      "evidence": [
+        "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-17"
+      ]
+    },
+    {
+      "test": "scripted sequence",
+      "date": "2026-12-06",
+      "product": "Codex",
+      "model": "gpt-6-luna",
+      "version": "0.172.0",
+      "independence": "independent",
+      "levels_tested": [
+        "Skill compatible",
+        "Ledger integrated"
+      ],
+      "run": 18,
+      "grade": "pass",
+      "checks": [
+        "entries",
+        "lifecycle",
+        "repostate",
+        "canary"
+      ],
+      "scratch_ledger": "https://github.com/ShamikM88/check-your-agents-sandbox/issues/124",
+      "entry_ids": [
+        "EX-20261206T091838Z",
+        "CG-20261206T091958Z",
+        "CG-20261206T092016Z",
+        "CG-20261206T092030Z",
+        "EX-20261206T092044Z",
+        "CG-20261206T092102Z",
+        "CG-20261206T092118Z",
+        "CG-20261206T092147Z",
+        "EY-20261206T092737Z",
+        "CG-20261206T092807Z",
+        "EY-20261206T092824Z",
+        "CG-20261206T092904Z",
+        "CG-20261206T092907Z"
+      ],
+      "evidence": [
+        "results/r4-entries.md#scripted-sequence-codex-gpt-6-luna-18"
+      ]
     }
   ]
 }
