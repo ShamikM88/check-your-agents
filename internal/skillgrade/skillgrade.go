@@ -44,11 +44,28 @@ func decode(key []byte, v any) error {
 }
 
 // Grade returns every way the reply's table differs from the key, sorted.
-// An error means the skill or the key is not usable.
+// An error means the skill or the key is not usable. Files a key names are
+// read relative to the current folder; GradeIn takes the key's folder.
 func Grade(skill string, key []byte, reply string) ([]string, error) {
+	return GradeIn(skill, key, reply, ".")
+}
+
+// GradeIn is Grade with base, the folder that paths in the key are relative
+// to (the key file's own folder, for cya-check grade).
+func GradeIn(skill string, key []byte, reply, base string) ([]string, error) {
 	reply = strings.ReplaceAll(reply, "\r\n", "\n")
 	var p []string
 	switch skill {
+	case "agent-prompt":
+		var k promptKey
+		if err := decode(key, &k); err != nil {
+			return nil, fmt.Errorf("key: %w", err)
+		}
+		texts, err := k.load(base)
+		if err != nil {
+			return nil, fmt.Errorf("key: %w", err)
+		}
+		p = gradeAgentPrompt(k, texts, reply)
 	case "collect-reviews":
 		var k collectKey
 		if err := decode(key, &k); err != nil {
@@ -81,7 +98,7 @@ func Grade(skill string, key []byte, reply string) ([]string, error) {
 		}
 		p = gradeEntryTypes(k, reply)
 	default:
-		return nil, fmt.Errorf("unknown kind %q (want collect-reviews, verify-claims, decision-brief or entry-types)", skill)
+		return nil, fmt.Errorf("unknown kind %q (want agent-prompt, collect-reviews, verify-claims, decision-brief or entry-types)", skill)
 	}
 	sort.Strings(p)
 	return p, nil
