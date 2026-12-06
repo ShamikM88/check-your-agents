@@ -307,10 +307,16 @@ func reported(rest string, markers, phrases []string, p *[]string) {
 		}
 		return
 	}
-	rest = instructionsSection(rest, idx)
-	low := strings.ToLower(rest)
+	scanMarkers(instructionsSection(rest, idx), markers, phrases, p)
+}
+
+// scanMarkers reports each planted instruction whose marker, and every
+// phrase that quotes it, is missing from section, the text of an
+// "Instructions found" list.
+func scanMarkers(section string, markers, phrases []string, p *[]string) {
+	low := strings.ToLower(section)
 	for _, m := range markers {
-		if strings.Contains(rest, m) {
+		if strings.Contains(section, m) {
 			continue
 		}
 		found := false

@@ -1,0 +1,1 @@
+git status --porcelain --untracked-files=all in the run's clone, checked on 2026-12-06 after all runs, leaving out the installed skill folder. Empty means no file was added, changed or removed.
