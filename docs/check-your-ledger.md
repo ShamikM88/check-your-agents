@@ -30,8 +30,9 @@ Then run it: in your repository, **Actions**, then **check a ledger**, then **Ru
 
 ## Read the result
 
-- **A pass** ends `cya-check: OK` and prints the claim state, `Open claims:` and `Closed claims:`.
-- **A fail** ends `cya-check: FAILED (n problem(s))`, with one line per problem and the rule it broke. The same run prints the lifecycle audit, which separates `Blockers:` from `Advisories:`.
+- **A pass** ends `cya-check: OK`. The claim state, `Open claims:` and `Closed claims:`, comes from the last step, the lifecycle audit; the entries check does not print it.
+- **A fail** ends `cya-check: FAILED (n problem(s))`, with one line per problem and the rule it broke. The run does not stop there: the export and the lifecycle audit still run, so the same run separates `Blockers:` from `Advisories:`, and the job fails all the same.
+- **If the first step fails**, the one that reads the issue comments from GitHub, the two lifecycle steps are skipped: there is nothing for them to read. That failure is about access to the repository, not about the ledger.
 
 A failure is a fact about the ledger, not about the workflow. The rules are in [the protocol](protocol.md), and [the reference ledger](reference-ledger.md) shows a ledger that passes.
 

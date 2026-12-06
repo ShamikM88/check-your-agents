@@ -57,22 +57,41 @@ jobs:
         with:
           go-version: "1.23"
       - name: Read the repository's issue comments
+        id: snapshot
         env:
           GH_TOKEN: ${{ github.token }}
-        run: go run ./cmd/cya-check unchanged snapshot "${{ github.repository }}" "$RUNNER_TEMP/comments.json"
+          REPOSITORY: ${{ github.repository }}
+          COMMENTS: ${{ runner.temp }}/comments.json
+        run: go run ./cmd/cya-check unchanged snapshot "$REPOSITORY" "$COMMENTS"
       - name: Check the ledger's entries
+        env:
+          COMMENTS: ${{ runner.temp }}/comments.json
+          ISSUE: ${{ inputs.ledger-issue }}
+          PROTOCOL: ${{ inputs.protocol }}
         run: |
           go run ./cmd/cya-check entries \
-            --comments "$RUNNER_TEMP/comments.json" \
-            --issue "${{ inputs.ledger-issue }}" \
-            --protocol "${{ inputs.protocol }}"
+            --comments "$COMMENTS" \
+            --issue "$ISSUE" \
+            --protocol "$PROTOCOL"
+      # The two lifecycle steps run whenever the step that reads GitHub
+      # succeeded, even when the entries check above failed: the case a reader
+      # most needs is the failing one, and the job still fails on that step.
       - name: Export the ledger issue
+        id: export
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          ISSUE: ${{ inputs.ledger-issue }}
+          SNAPSHOT: ${{ runner.temp }}/snapshot.json
         run: |
           go run ./cmd/cya-check lifecycle export \
-            "${{ github.repository }}" "${{ inputs.ledger-issue }}" "$RUNNER_TEMP/snapshot.json"
+            "$REPOSITORY" "$ISSUE" "$SNAPSHOT"
       - name: Audit the ledger's lifecycle
+        if: ${{ !cancelled() && steps.export.outcome == 'success' }}
+        env:
+          SNAPSHOT: ${{ runner.temp }}/snapshot.json
+          PROTOCOL: ${{ inputs.protocol }}
         run: |
           go run ./cmd/cya-check lifecycle audit \
-            "$RUNNER_TEMP/snapshot.json" --protocol "${{ inputs.protocol }}"
+            "$SNAPSHOT" --protocol "$PROTOCOL"
