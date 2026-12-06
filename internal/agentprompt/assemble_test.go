@@ -143,6 +143,16 @@ func TestAssembleRefusesAnUnknownPlaceholder(t *testing.T) {
 	}
 }
 
+func TestAssembleRefusesAMalformedSet(t *testing.T) {
+	for _, bad := range []string{"PRODUCT", "=value", ""} {
+		args := append(setArgs(assembleValues), "--set", bad)
+		out, errOut, code := runAssemble(t, args...)
+		if code != 2 || out != "" || errOut == "" {
+			t.Errorf("--set %q: exit %d, %d bytes printed, stderr %q: want 2, no output, an error", bad, code, len(out), errOut)
+		}
+	}
+}
+
 func TestAssembleRefusesARepeatedName(t *testing.T) {
 	args := append(setArgs(assembleValues), "--set", "PRODUCT=Another Product")
 	out, errOut, code := runAssemble(t, args...)

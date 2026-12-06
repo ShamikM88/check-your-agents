@@ -1,6 +1,8 @@
 package agentprompt
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,5 +35,22 @@ func TestAgentPromptAssemblerWordingIsApproved(t *testing.T) {
 		if strings.Count(skill, want) != 1 {
 			t.Errorf("SKILL.md does not hold this approved text exactly once:\n%s", want)
 		}
+	}
+}
+
+// approvedSkillSHA256 is the SHA-256 of SKILL.md, line endings normalised to
+// LF, as approved on #95 on 2026-12-06. Any change to the file fails here: a
+// change needs the maintainer's word-for-word approval, and then this value is
+// updated in the same pull request.
+const approvedSkillSHA256 = "13307a40c2c8cbeba165a9774f088614454acc2dc3465d6333f4f2cf8475c74b"
+
+func TestAgentPromptSkillIsTheApprovedFile(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(assembleSkillDir, "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.ReplaceAll(string(b), "\r\n", "\n"))))
+	if got != approvedSkillSHA256 {
+		t.Fatalf("SKILL.md differs from the approved file (sha256 %s, want %s); a change needs the maintainer's approval", got, approvedSkillSHA256)
 	}
 }
