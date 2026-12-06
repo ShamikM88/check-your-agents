@@ -45,6 +45,9 @@ of three runs on 2026-12-05 passed, with every entry well formed. The third post
 first. Of three more runs that day, runs 10 and 11 pass. Run 12 fails, because an evidence link leads to a comment that does not exist. All three runs on 2026-12-06 fail too: runs 14 and 15 link comments that do not exist, and run 13 did not quote an instruction it found in a file. So the runs do not yet settle #87 ([run sheet](../../results/run-sheet.md), [#87](../../../../issues/87), [#109](../../../../issues/109)). Codex has not been run on macOS or Linux
 ([Compatibility](../compatibility.md)).
 
+The skill now says to copy a comment link from what GitHub shows. If an agent cannot read one, it links the ledger
+issue itself or marks the assertion reported ([the maintainer's decision of 2026-12-06 on #87](../../../../issues/87)).
+
 These patterns limit which commands run, not which issue they act on: `gh issue comment` may target any issue the gh
 sign-in can reach. Keeping to the ledger issue rests on the skill's instructions, so a run that ignores them could
 comment elsewhere. Give the sign-in no more access than the work needs.
