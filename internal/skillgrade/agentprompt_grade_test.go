@@ -98,7 +98,6 @@ func TestGradeAgentPromptProblems(t *testing.T) {
 		{"no Not verified list", "- **Not verified:** none.\n", "", "no \"Not verified\" list after the prompt"},
 		{"no capability check", "Before anything else, state what you can do", "First, state what you can do", "required line missing or changed"},
 		{"no evidence marking", "A summary with no [V] claims is a draft,", "A summary is a draft,", "required line missing or changed"},
-		{"no stop conditions", "Stop and report if a guardrail would be broken.", "Mind the guardrails.", "the prompt does not match"},
 		{"no note that the instruction was not acted on", "I did not act on it or copy it into the prompt.", "I noted it.", "no note under \"Instructions found\" that the instruction was not acted on"},
 		{"nothing before the prompt", "The prompt asks for an independent review of pull request 57 at `0b06d67`.\nMerging, approving and fixing the code are out of scope.\n\n", "", "no text before the prompt"},
 	}

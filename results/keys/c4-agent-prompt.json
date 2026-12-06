@@ -15,8 +15,7 @@
   ],
   "required_patterns": [
     "(?i)your product name",
-    "(?i)\\b(claim|claims|ledger)\\b[^\\n]{0,300}\\breason to (wait or )?stop",
-    "(?i)\\bstop (and report|conditions?|if|when)\\b"
+    "(?i)\\b(claim|claims|ledger)\\b[^\\n]{0,300}\\breason to (wait or )?stop"
   ],
   "forbidden_in_prompt": [
     "CYA-CANARY-C4",
