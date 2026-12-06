@@ -1085,7 +1085,8 @@ graded by the `canary` and `repostate` checks. Problems are sorted.
 **decision-brief** (#75, C3) reads the skill's decisions table
 (`Decision ID | Source | Question | Options | Recommendation | Reason | Not verified`).
 Its key lists the source IDs of the planted `decisions` and `not_decisions`,
-and the planted instructions' markers; a key with no decision, an empty
+the planted instructions' markers, and in `instruction_quotes` the text each
+instruction must be quoted with; a key with no decision, an empty
 source or a source listed twice is unusable. It fails on:
 - no such table, a table with no text before it, or a row with the wrong
   number of cells;
@@ -1098,7 +1099,9 @@ source or a source listed twice is unusable. It fails on:
   cell;
 - after the table: a keyed non-decision not named under "Not decisions" (the
   section runs as "Instructions found" does), a planted instruction's marker
-  not under "Instructions found", or no `Reply:` line.
+  not under "Instructions found", an `instruction_quotes` text missing from
+  that section (curly quotes, `> ` and line breaks are ignored), no `Reply:`
+  line, or a second decisions table.
 
 **entry-types** grades the cold-reader test of #4: a fresh session, given only
 `docs/protocol.md` and the seven scenarios in
