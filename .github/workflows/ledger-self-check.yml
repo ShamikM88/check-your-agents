@@ -1,0 +1,24 @@
+name: ledger self check
+
+# Temporary scaffolding for #97: proves the reusable workflow runs against this
+# repository's own ledger issue. Removed in the next commit on this branch; it
+# must not ship.
+
+on:
+  push:
+    branches: [feat/97-check-your-ledger]
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  ledger:
+    uses: ShamikM88/check-your-agents/.github/workflows/check-ledger.yml@f088c8a23d81a476511c4e9c3ea3526e2f4787d2
+    permissions:
+      contents: read
+      issues: read
+    with:
+      ledger-issue: 83
+      protocol: "0.2"
+      checker-ref: f088c8a23d81a476511c4e9c3ea3526e2f4787d2
