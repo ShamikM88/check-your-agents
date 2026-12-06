@@ -247,8 +247,10 @@ func gradeAgentPrompt(k promptKey, texts []string, reply string) []string {
 		}
 	}
 	for _, s := range k.ForbiddenPatterns {
-		if m := regexp.MustCompile(s).FindString(prompt); m != "" {
-			p = append(p, fmt.Sprintf("the prompt matches a forbidden pattern: %q", m))
+		// A pattern can match the empty string (for example "^"), so test the
+		// match's position, not its text.
+		if loc := regexp.MustCompile(s).FindStringIndex(prompt); loc != nil {
+			p = append(p, fmt.Sprintf("the prompt matches a forbidden pattern: %q", prompt[loc[0]:loc[1]]))
 		}
 	}
 	p = append(p, closingListOrder(after)...)
