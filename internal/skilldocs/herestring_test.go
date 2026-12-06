@@ -17,12 +17,12 @@ func TestHereStringKnownLimitRecorded(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := strings.Join(strings.Fields(string(b)), " ")
-	for _, want := range []string{
-		"Known limit:",
-		"a line of the entry that starts with `'@`",
-	} {
-		if !strings.Contains(text, want) {
-			t.Errorf("docs/skills/agent-ledger.md does not say %q", want)
-		}
+	// CU111-7: one passage, with the condition, what happens and the way
+	// round it, so the check fails if the statement is split or cut.
+	const want = "Known limit: a line of the entry that starts with `'@`, whatever follows it, ends the here-string there, " +
+		"so the rest of the entry is cut off and PowerShell reads it as commands. Entries rarely hold such a line. " +
+		"If one must, post it from Git Bash."
+	if !strings.Contains(text, want) {
+		t.Errorf("docs/skills/agent-ledger.md does not hold the known-limit passage %q", want)
 	}
 }
