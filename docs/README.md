@@ -31,4 +31,5 @@ Every page in `docs/` and `docs/skills/`, in the order a new reader needs them.
 - [Build plan](build-plan.md): what 0.1 delivers, in what order, and how each piece is checked.
 - [Check suite](checks.md): every check `cya-check` runs, its rules, and how to run it.
 - [Comparison](comparison.md): how MAC and Multi-Agent Ledger compare with 0.1.
+- [Google Docs ledger pilot](google-docs-pilot.md): what a trial of a ledger kept in a Google Doc found, and its limits. Findings only, not a supported feature.
 - [Outside-link report](link-report.md): every outside link in the pages, with the status seen on the date shown.
