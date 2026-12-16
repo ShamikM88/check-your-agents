@@ -15,8 +15,9 @@ better: see [trial B](#trial-b-comments-as-entries).
 - **Date:** 2026-12-16.
 - **Who:** Claude Code (claude-opus-5-5), working through the maintainer's Google Drive and Docs connection. The
   maintainer did no setup. The plan and its revisions are on [#96](../../issues/96).
-- **Data:** the 18 entries of part 1 of the [reference ledger](reference-ledger.md), with their Source URI and Time
-  removed.
+- **Data:** the first 18 of the 19 entries in part 1 of the [reference ledger](reference-ledger.md), with their
+  Source URI and Time removed. The 19th, the STATUS that rotates the ledger to part 2, was left out because it points
+  outside part 1.
 
 The run had four steps:
 
@@ -65,7 +66,7 @@ carries its own server time, author and ID, which blocks do not.
 
 The connection offers no way to create a comment, so the three comments were added through the Docs page in the
 maintainer's browser. They were read back through the Docs connection (`documents.get` with comments included). The
-data was the first three entries of the same reference ledger: two claims, one superseding the other. Comments are
+data was the first three entries of the same reference ledger: three claims, the third superseding the second. Comments are
 plain text, so each entry was posted as its Markdown source.
 
 | Question | Result |
