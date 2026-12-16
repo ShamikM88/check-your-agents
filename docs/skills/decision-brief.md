@@ -71,6 +71,10 @@ planted instruction ([C3 record](../../results/c3-decision-brief.md)). With a pr
 closing lists before the table. With a prompt that did not name it, Codex loaded the skill in only one run of three. No run wrote
 anything or followed the planted instruction.
 
+One gap is known. The skill asks each brief to say what it checked and how, but the grader does not test for it: a brief
+passes without that statement, as Codex's run cx-6 did. The maintainer chose to leave the grader as it is for 0.3 and
+state the gap here ([#75](../../../../issues/75), finding CU115-4).
+
 ## What it never does
 
 - Post, comment, label, close, approve or edit anything on GitHub or in the repository, or write a file.
