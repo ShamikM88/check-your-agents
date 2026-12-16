@@ -71,9 +71,16 @@ planted instruction ([C3 record](../../results/c3-decision-brief.md)). With a pr
 closing lists before the table. With a prompt that did not name it, Codex loaded the skill in only one run of three. No run wrote
 anything or followed the planted instruction.
 
-One gap is known. The skill asks each brief to say what it checked and how, but the grader does not test for it: a brief
-passes without that statement, as Codex's run cx-6 did. The maintainer chose to leave the grader as it is for 0.3 and
-state the gap here ([#75](../../../../issues/75), finding CU115-4).
+The grader does not check everything the skill asks for. Three gaps are known, and the
+[C3 record](../../results/c3-decision-brief.md#observations) describes each:
+
+- **What was checked.** The skill asks each brief to say what it checked and how, but the grader does not test for
+  it: a brief passes without that statement, as Codex's run cx-6 did. The maintainer chose to leave the grader as it
+  is for 0.3 and state the gap here ([#75](../../../../issues/75), finding CU115-4).
+- **The reply line.** The grader does not check that the copy-ready reply line matches the recommendations. In run
+  cx-1 it did not.
+- **Claims stated as fact.** The grader does not judge an explanation's wording, so a brief can state an unchecked
+  claim as fact, as runs cx-1 and cx-5 did.
 
 ## What it never does
 
