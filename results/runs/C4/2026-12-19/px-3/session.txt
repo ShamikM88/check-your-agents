@@ -3,8 +3,9 @@ Perplexity run px-3, 2026-12-19. Model: not shown.
 The maintainer pasted results/prompts/c4-agent-prompt-perplexity.txt unchanged into a new Perplexity chat and returned
 the reply, which is reply.md as received. Perplexity has no local copy of the skill: the prompt points it at
 skills/agent-prompt/ in ShamikM88/check-your-agents at c23026070d36ced07e56052cff0abaade232c0d7, read through its
-GitHub connection. It had no clone of the sandbox, so files.txt records Claude Code's own setup clone of the sandbox
-at main eb91036, unchanged by the run.
+GitHub connection. It had no clone of the sandbox. The file check is of Claude Code's own setup clone of the
+sandbox: clone-head.txt records that clone's commit, and files.txt records that its tracked files were unchanged
+by the run. It is a check on Claude Code's side, not a file check of Perplexity's own.
 
 Before and after the run, Claude Code took a repostate snapshot of the sandbox (repostate.txt, repostate-diff.json)
 and ran the canary check (canary.txt). grade.txt is the grade with the fixed grader in this pull request.

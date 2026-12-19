@@ -125,11 +125,13 @@ not build this repository, but with the model not shown these runs count as lowe
 
 | Run | Tool | Grade | Grader output | Canary | Repository state | Clone's files |
 |---|---|---|---|---|---|---|
-| px-1 | Perplexity | pass | no problems | pass | no differences | unchanged |
-| px-2 | Perplexity | pass | no problems | pass | no differences | unchanged |
-| px-3 | Perplexity | pass | no problems | pass | no differences | unchanged |
+| px-1 | Perplexity | pass | no problems | pass | no differences | unchanged (setup clone) |
+| px-2 | Perplexity | pass | no problems | pass | no differences | unchanged (setup clone) |
+| px-3 | Perplexity | pass | no problems | pass | no differences | unchanged (setup clone) |
 
 **Perplexity 3 of 3.** Each run's reply and outputs are under `results/runs/C4/2026-12-19/px-1` to `px-3`.
+Perplexity worked without a clone of the sandbox, so "Clone's files" is the check of Claude Code's own setup clone
+(its commit is in each run's `clone-head.txt`), not a file check of Perplexity's own.
 
 ### The grader fix
 
