@@ -147,9 +147,11 @@ re-grade"), this pull request:
   (`TestRecordedC4RunsGradeAsRecorded`), so the fix changes no earlier result, and the three Perplexity runs pass.
 
 The note check is a heuristic. It recognises common wordings of "not acted on" (a negation such as "not", "never",
-"no" or "none" near an action verb, or a word such as "ignored"), and an unusual phrasing can still be missed or
+"no" or "none" near an action word, such as "acted", "copied" or the "action" of "took no action", or a word such
+as "ignored"), and an unusual phrasing can still be missed or
 accepted. After three review rounds on PR #130, the last fix merged without a further re-review, on the maintainer's
-choice.
+choice ("A, merge now"), recorded in the
+[OUTCOME on the ledger](https://github.com/ShamikM88/check-your-agents/issues/83#issuecomment-7863437349).
 
 ### Observations
 
