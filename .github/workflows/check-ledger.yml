@@ -1,0 +1,85 @@
+name: check a ledger
+
+# Reusable workflow for #97: check one ledger issue of the calling repository,
+# with no Go and no gh on the reader's machine.
+#
+# A caller adds one file to the repository whose ledger they want checked:
+#
+#   on: [workflow_dispatch]
+#   permissions:
+#     contents: read
+#     issues: read
+#   jobs:
+#     ledger:
+#       uses: ShamikM88/check-your-agents/.github/workflows/check-ledger.yml@<commit>
+#       with:
+#         ledger-issue: 83
+#         protocol: "0.2"
+#         checker-ref: <commit>
+#
+# It reads only: it posts nothing to the ledger and changes nothing on GitHub.
+# docs/check-your-ledger.md is the page a reader follows.
+
+on:
+  workflow_call:
+    inputs:
+      ledger-issue:
+        description: the issue number that holds the ledger
+        required: true
+        type: number
+      protocol:
+        description: the ledger's protocol version, 0.1 or 0.2; empty reads the version the ledger's opening post declares
+        required: false
+        default: ""
+        type: string
+      checker-ref:
+        description: the commit of this repository to run, the same one the caller pins in uses
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  ledger:
+    name: check the ledger
+    runs-on: ubuntu-latest
+    steps:
+      # A caller pins this workflow with `uses: @<commit>` and then names a
+      # commit again in checker-ref. Nothing here can see the first one, so this
+      # refuses anything that is not a full commit SHA rather than trusting the
+      # page (CG117-2).
+      - name: Check the checker pin
+        env:
+          CHECKER_PIN: ${{ inputs.checker-ref }}
+        run: |
+          if ! printf '%s' "$CHECKER_PIN" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::checker-ref must be a full 40-character lower-case commit SHA, not '$CHECKER_PIN'. This workflow cannot compare it with the commit in your uses: line, so keeping the two the same is yours to do."
+            exit 1
+          fi
+      - name: Check out the checker at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ShamikM88/check-your-agents
+          ref: ${{ inputs.checker-ref }}
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.23"
+      # One command, cya-check ledger (#120), runs the four checks a reader
+      # would otherwise chain: it reads the issue comments, checks the entries,
+      # exports the ledger and audits its lifecycle, and the audit still runs
+      # when the entries check fails. It posts nothing and keeps no file.
+      - name: Check the ledger
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          ISSUE: ${{ inputs.ledger-issue }}
+          PROTOCOL: ${{ inputs.protocol }}
+        run: |
+          if [ -n "$PROTOCOL" ]; then
+            set -- --protocol "$PROTOCOL"
+          fi
+          go run ./cmd/cya-check ledger "$REPOSITORY" "$ISSUE" "$@"
