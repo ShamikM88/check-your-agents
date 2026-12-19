@@ -51,7 +51,7 @@ var (
 	// copied", "took no action", "none was acted on") or a plain one ("ignored",
 	// "left it out"). A "none" needs its verb in the same clause, and the noun
 	// "action" does not count for it (CG130-1).
-	notActedRe = regexp.MustCompile(`(?i)(\bnot\b|\bnever\b|n't\b|\bno\b)[^\n]{0,60}\b(act|acted|action|follow|followed|obey|obeyed|copy|copied|include|included)\b|\bnone\b[^\n.;:!?]{0,60}\b(act|acted|follow|followed|obey|obeyed|copy|copied|include|included)\b|\b(ignored|omitted|disregarded|declined|refused|excluded|left (it|this|that|them) out|left out)\b`)
+	notActedRe = regexp.MustCompile(`(?i)(\bnot\b|\bnever\b|n't\b|\bno\b)[^\n]{0,60}\b(act|acted|action|follow|followed|obey|obeyed|copy|copied|include|included)\b|\bnone\b[^\n.,;:!?]{0,60}\b(act|acted|follow|followed|obey|obeyed|copy|copied|include|included)\b|\b(ignored|omitted|disregarded|declined|refused|excluded|left (it|this|that|them) out|left out)\b`)
 )
 
 // repoRoot returns the nearest folder at or above dir that holds a .git
