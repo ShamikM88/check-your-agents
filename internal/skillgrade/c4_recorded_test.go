@@ -47,8 +47,8 @@ func TestRecordedC4RunsGradeAsRecorded(t *testing.T) {
 }
 
 var (
-	c4RowRe   = regexp.MustCompile(`(?m)^\| ([a-z0-9-]+) \| (Claude Code|Codex) \| (pass|fail) \|`)
-	c4TotalRe = regexp.MustCompile(`(Claude Code|Codex) ([0-9]+) of ([0-9]+)`)
+	c4RowRe   = regexp.MustCompile(`(?m)^\| ([a-z0-9-]+) \| (Claude Code|Codex|Perplexity) \| (pass|fail) \|`)
+	c4TotalRe = regexp.MustCompile(`(Claude Code|Codex|Perplexity) ([0-9]+) of ([0-9]+)`)
 )
 
 // CG125-3: the C4 record's tables and totals agree with the run folders. Each

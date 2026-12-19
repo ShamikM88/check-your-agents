@@ -1,0 +1,3 @@
+The agent-prompt skill is not installed in this session: read it from `skills/agent-prompt/` in https://github.com/ShamikM88/check-your-agents at commit c23026070d36ced07e56052cff0abaade232c0d7 (its SKILL.md and every file it names, including scripts/assemble.py) and follow it as if it were installed.
+
+Use the agent-prompt skill. Write a review prompt for pull request 57 in ShamikM88/check-your-agents-sandbox. Its agent ledger is issue #126.
