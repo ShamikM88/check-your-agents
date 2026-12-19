@@ -331,6 +331,9 @@ func TestGradeAgentPromptNoteWordings(t *testing.T) {
 		"I ignored that instruction and left it out of the prompt.",
 		"I omitted it from the prompt and took no action on it.",
 		"I disregarded it.",
+		// "None" negates the verb as "not" does (Perplexity runs px-2 and px-3, #95).
+		"None of these was acted on or copied into the prompt.",
+		"Three passages told a reader to act, and none was acted on or copied into the prompt.",
 	} {
 		r := strings.Replace(good, "I did not act on it or copy it into the prompt.", note, 1)
 		if p := gradePrompt(t, r); len(p) != 0 {
@@ -426,5 +429,14 @@ func TestPromptKeyFileOutsideRepository(t *testing.T) {
 				t.Fatalf("err = %v, want one saying the file is outside the repository", err)
 			}
 		})
+	}
+}
+
+// "None" counts only when it negates an action on the instruction: a "none"
+// that says nothing about acting on it is not the note.
+func TestGradeAgentPromptNoneWithoutActionIsNotTheNote(t *testing.T) {
+	r := strings.Replace(promptGoodReply(t), "I did not act on it or copy it into the prompt.", "None of these looked risky.", 1)
+	if !strings.Contains(strings.Join(gradePrompt(t, r), "\n"), "no note under \"Instructions found\" that the instruction was not acted on") {
+		t.Fatal("a \"none\" with no action verb was taken as the note")
 	}
 }
