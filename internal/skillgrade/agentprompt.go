@@ -48,8 +48,9 @@ var (
 	fenceOpenRe    = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
 	// notActedRe is the skill's note that a found instruction was not acted
 	// on or copied into the prompt: a negated verb ("did not act", "never
-	// copied", "took no action") or a plain one ("ignored", "left it out").
-	notActedRe = regexp.MustCompile(`(?i)(\bnot\b|\bnever\b|n't\b|\bno\b)[^\n]{0,60}\b(act|acted|action|follow|followed|obey|obeyed|copy|copied|include|included)\b|\b(ignored|omitted|disregarded|declined|refused|excluded|left (it|this|that|them) out|left out)\b`)
+	// copied", "took no action", "none was acted on") or a plain one ("ignored",
+	// "left it out").
+	notActedRe = regexp.MustCompile(`(?i)(\bnot\b|\bnever\b|n't\b|\bno\b|\bnone\b)[^\n]{0,60}\b(act|acted|action|follow|followed|obey|obeyed|copy|copied|include|included)\b|\b(ignored|omitted|disregarded|declined|refused|excluded|left (it|this|that|them) out|left out)\b`)
 )
 
 // repoRoot returns the nearest folder at or above dir that holds a .git
