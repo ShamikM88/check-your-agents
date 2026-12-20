@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/ShamikM88/check-your-agents/internal/entry"
@@ -82,5 +83,33 @@ func TestV03CitesMustStillBeWellFormed(t *testing.T) {
 	}
 	if p := CheckCommentsReport(comments, Options{Protocol: entry.Protocol03}).Problems; !has(p, "comment 803", "E9") {
 		t.Errorf("0.3: want the malformed Cites value to fail E9, got %v", p)
+	}
+}
+
+// CG133-1: the CORRECTION has to cite the same entry posted again, so a
+// later entry that differs in anything but its Entry ID is not the repost
+// (decision D3 A, 2026-12-20). Spacing does not count as a difference.
+func TestV03RepostMustBeTheSameEntry(t *testing.T) {
+	const link = "https://github.com/example/app/issues/40#issuecomment-"
+	malformed := claim("PX-20261112T0900Z")
+	for _, tc := range []struct {
+		name, repost string
+		repaired     bool
+	}{
+		{"the same entry", claim("PX-20261112T090000Z"), true},
+		{"the same entry with other spacing", strings.Replace(claim("PX-20261112T090000Z"), "add a changelog", "add  a changelog ", 1), true},
+		{"an unrelated STATUS", status("PX-20261112T090000Z", "PX-20261112T085900Z"), false},
+		{"a CLAIM with another scope", strings.Replace(claim("PX-20261112T090000Z"), "add a changelog template", "add a release note", 1), false},
+	} {
+		comments := []Comment{
+			{ID: 800, Body: claim("PX-20261112T085900Z")},
+			{ID: 801, Body: malformed},
+			{ID: 802, Body: tc.repost},
+			{ID: 803, Body: correctionOfMalformed("PX-20261112T091000Z", "PX-20261112T090000Z", link+"801")},
+		}
+		r := CheckCommentsReport(comments, Options{Protocol: entry.Protocol03})
+		if got := !has(r.Problems, "comment 801", "E2"); got != tc.repaired {
+			t.Errorf("%s: repaired = %v, want %v: %v / %v", tc.name, got, tc.repaired, r.Problems, r.Advisories)
+		}
 	}
 }
