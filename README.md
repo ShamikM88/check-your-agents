@@ -4,6 +4,13 @@
 
 > Your agent says it's done. Here's how to check.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/cya-logo-dark.png">
+    <img src="assets/logo/cya-logo-light.png" alt="Check Your Agents logo: the letters CYA, with the A ending in a green check mark" width="480">
+  </picture>
+</p>
+
 It is a lightweight, tool-independent record of what AI agents were asked to do, what they report doing, the evidence
 behind those reports, and what remains for a person to decide.
 
