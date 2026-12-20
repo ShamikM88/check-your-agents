@@ -110,12 +110,12 @@ func usage() {
 
 subcommands:
   all                                   run the repository's own checks (see docs/checks.md)
-  entries <file> [--protocol 0.1|0.2] [--exported] [--allow-external-cites]
-  entries --comments <comments.json> --issue <N> [--protocol 0.1|0.2] [--allow-external-cites]
-  lifecycle <ledger.md> <expected.json> [--protocol 0.1|0.2]
+  entries <file> [--protocol 0.1|0.2|0.3] [--exported] [--allow-external-cites]
+  entries --comments <comments.json> --issue <N> [--protocol 0.1|0.2|0.3] [--allow-external-cites]
+  lifecycle <ledger.md> <expected.json> [--protocol 0.1|0.2|0.3]
   lifecycle export <owner/repo> <issue> <snapshot.json>
-  lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--protocol 0.1|0.2] [--allow-external-cites]
-  ledger <owner/repo> <issue> [--protocol 0.1|0.2] [--allow-external-cites] [--keep-snapshot <dir>]
+  lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--protocol 0.1|0.2|0.3] [--allow-external-cites]
+  ledger <owner/repo> <issue> [--protocol 0.1|0.2|0.3] [--allow-external-cites] [--keep-snapshot <dir>]
   frozen [protocol.md] [prd.md]
   skills [path...]
   words [file]
@@ -133,7 +133,7 @@ subcommands:
   skillzip build <out.zip> [root] | skillzip check <zip> [root]
   plugin [root] | plugin --tag <vX.Y.Z> [root]
   grade <agent-prompt|collect-reviews|verify-claims|decision-brief|entry-types> <key> <reply.md>
-  regrade <set> <runs-dir> [--manifest <results/regrade/sets.json>] [--protocol 0.1|0.2] [--write]
+  regrade <set> <runs-dir> [--manifest <results/regrade/sets.json>] [--protocol 0.1|0.2|0.3] [--write]
   guide [--write]
 `)
 }
@@ -421,7 +421,7 @@ func envDenylist() ([]string, bool) {
 }
 
 func runEntries(args []string) ([]string, error) {
-	const usage = "usage: cya-check entries <file> [--protocol 0.1|0.2] [--exported] [--allow-external-cites] | entries --comments <comments.json> --issue <N> [--protocol 0.1|0.2] [--allow-external-cites]"
+	const usage = "usage: cya-check entries <file> [--protocol 0.1|0.2|0.3] [--exported] [--allow-external-cites] | entries --comments <comments.json> --issue <N> [--protocol 0.1|0.2|0.3] [--allow-external-cites]"
 	var opt entry.Options
 	var files []string
 	var comments string
@@ -508,7 +508,7 @@ func runEntries(args []string) ([]string, error) {
 }
 
 func runLifecycle(args []string) ([]string, error) {
-	const usage = "usage: cya-check lifecycle <ledger.md> <expected.json> [--protocol 0.1|0.2]"
+	const usage = "usage: cya-check lifecycle <ledger.md> <expected.json> [--protocol 0.1|0.2|0.3]"
 	if len(args) > 0 {
 		switch args[0] {
 		case "export":
@@ -565,7 +565,7 @@ func runLifecycle(args []string) ([]string, error) {
 }
 
 func runLifecycleAudit(args []string) ([]string, error) {
-	const usage = "usage: cya-check lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--protocol 0.1|0.2] [--allow-external-cites]"
+	const usage = "usage: cya-check lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--protocol 0.1|0.2|0.3] [--allow-external-cites]"
 	// The snapshot path comes first; a flag in its place is refused with the
 	// usage line rather than read as an unknown option (PX70-3).
 	if len(args) < 1 || strings.HasPrefix(args[0], "--") {
@@ -637,7 +637,7 @@ var (
 // check fails: the failing case is the one a reader needs. It returns problems
 // for exit 1, and an error for the exit-2 usage and I/O cases.
 func runLedger(args []string) ([]string, error) {
-	const usage = "usage: cya-check ledger <owner/repo> <issue> [--protocol 0.1|0.2] [--allow-external-cites] [--keep-snapshot <dir>]"
+	const usage = "usage: cya-check ledger <owner/repo> <issue> [--protocol 0.1|0.2|0.3] [--allow-external-cites] [--keep-snapshot <dir>]"
 	var (
 		opt      entry.Options
 		keep     string

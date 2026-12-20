@@ -49,6 +49,7 @@ func correctedMalformed(comments []Comment, r Report, opt Options) Report {
 		return r
 	}
 	byEntryID := map[string][]int64{}
+	shape := map[int64]string{} // comment -> its entry without the Entry ID
 	type corr struct {
 		id    int64
 		links map[int64]bool
@@ -64,6 +65,7 @@ func correctedMalformed(comments []Comment, r Report, opt Options) Report {
 		if id := strings.TrimSpace(e.Fields["Entry ID"]); id != "" {
 			byEntryID[id] = append(byEntryID[id], c.ID)
 		}
+		shape[c.ID] = withoutEntryID(e.Text)
 		if e.Type != "CORRECTION" {
 			continue
 		}
@@ -93,7 +95,9 @@ func correctedMalformed(comments []Comment, r Report, opt Options) Report {
 			repost := ""
 			for _, cite := range k.cites {
 				cs := byEntryID[cite]
-				if len(cs) == 1 && cs[0] > c && !failing[cs[0]] && entry.WellFormedID(cite, entry.Protocol03) {
+				// The repost is the same entry posted again: it matches the
+				// malformed one in everything but its Entry ID (CG133-1).
+				if len(cs) == 1 && cs[0] > c && !failing[cs[0]] && entry.WellFormedID(cite, entry.Protocol03) && shape[cs[0]] != "" && shape[cs[0]] == shape[c] {
 					repost = cite
 					break
 				}
@@ -117,4 +121,23 @@ func correctedMalformed(comments []Comment, r Report, opt Options) Report {
 		out.Problems = append(out.Problems, p)
 	}
 	return out
+}
+
+// entryIDLineRe matches an entry's Entry ID field line.
+var entryIDLineRe = regexp.MustCompile(`^\s*[-*]\s+\*\*Entry ID:\*\*`)
+
+// withoutEntryID returns an entry's text without its Entry ID line, with
+// each run of spaces made one and blank lines dropped, so that two posts of
+// one entry compare equal whatever their IDs and spacing (D3 A, 2026-12-20).
+func withoutEntryID(text string) string {
+	var out []string
+	for _, l := range strings.Split(normalizeNewlines(text), "\n") {
+		if entryIDLineRe.MatchString(l) {
+			continue
+		}
+		if l = strings.Join(strings.Fields(l), " "); l != "" {
+			out = append(out, l)
+		}
+	}
+	return strings.Join(out, "\n")
 }

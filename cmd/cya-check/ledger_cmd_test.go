@@ -469,7 +469,7 @@ func TestLedgerCommand_NoDeclaredProtocolIsOnePointZeroOne(t *testing.T) {
 // The help text lists the new command, which is the row a reader looks for.
 func TestUsage_ShowsLedgerCommand(t *testing.T) {
 	got := usageText(t)
-	want := "ledger <owner/repo> <issue> [--protocol 0.1|0.2] [--allow-external-cites] [--keep-snapshot <dir>]"
+	want := "ledger <owner/repo> <issue> [--protocol 0.1|0.2|0.3] [--allow-external-cites] [--keep-snapshot <dir>]"
 	if !strings.Contains(got, want) {
 		t.Errorf("usage does not show %q:\n%s", want, got)
 	}

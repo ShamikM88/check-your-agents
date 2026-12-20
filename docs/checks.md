@@ -25,7 +25,7 @@ go run ./cmd/cya-check entries --comments <comments.json> --issue N  # a ledger 
 go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> # expected state, format 1 or 2
 go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> --protocol 0.1  # its protocol version (default 0.1)
 go run ./cmd/cya-check ledger <owner/repo> <issue> [--protocol 0.3]  # the four steps for one live ledger, in one command
-go run ./cmd/cya-check frozen                                 # protocol.md vs Appendix A and the 0.2 pin; protocol-0.1.md vs the 0.1 pin
+go run ./cmd/cya-check frozen                                 # protocol.md vs the 0.3 pin; protocol-0.2.md vs Appendix A and the 0.2 pin; protocol-0.1.md vs the 0.1 pin
 go run ./cmd/cya-check skills <path/to/skill-dir>            # S1-S16
 go run ./cmd/cya-check words                                  # paste-in block word count
 go run ./cmd/cya-check links                                  # relative links resolve
@@ -296,7 +296,7 @@ commands check a real issue ledger without a hand-written expected file:
 
 ```sh
 cya-check lifecycle export <owner/repo> <issue> <snapshot.json>
-cya-check lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--protocol 0.1|0.2] [--allow-external-cites]
+cya-check lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--protocol 0.1|0.2|0.3] [--allow-external-cites]
 ```
 
 `export` reads the issue opening post and every page of comments with the
@@ -1170,7 +1170,7 @@ from the key fail, naming the scenario. Blank lines are ignored.
 
 ## Check 16: regrade collected runs (`regrade`)
 
-`go run ./cmd/cya-check regrade <set> <runs-dir> [--manifest <results/regrade/sets.json>] [--protocol 0.1|0.2] [--write]`
+`go run ./cmd/cya-check regrade <set> <runs-dir> [--manifest <results/regrade/sets.json>] [--protocol 0.1|0.2|0.3] [--write]`
 grades the runs registered for one set in the manifest. The 0.2 manifest
 contains R2 (the paste-in block) and R4 (the agent-ledger skill). The
 command does not send prompts, contact products or use credentials; collection
@@ -1320,7 +1320,7 @@ right file name and arguments, and getting one wrong is easy. `ledger
 rule of its own: every finding is one the four commands already report, and
 those four are unchanged.
 
-It takes `--protocol 0.1|0.2`, `--allow-external-cites` and `--keep-snapshot
+It takes `--protocol 0.1|0.2|0.3`, `--allow-external-cites` and `--keep-snapshot
 <dir>`, and passes the first two to both checks. Without `--protocol`, both
 checks use the version the ledger issue's opening post declares in its
 `Protocol version` field, or 0.1 when it declares none, which is what
