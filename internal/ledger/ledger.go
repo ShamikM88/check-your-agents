@@ -98,7 +98,7 @@ type Report struct {
 // comment that is not on the ledger is a problem too (E7, #109).
 func CheckCommentsReport(comments []Comment, opt Options) Report {
 	problems := checkComments(comments, opt)
-	if opt.Protocol.Effective() != entry.Protocol02 {
+	if !opt.Protocol.Has02Rules() {
 		return Report{Problems: problems}
 	}
 	// The link problems go in first, so that a repost whose evidence links a
@@ -106,6 +106,9 @@ func CheckCommentsReport(comments []Comment, opt Options) Report {
 	links := evidenceLinks(comments, opt)
 	r := correctedDuplicates(comments, append(problems, links.Problems...), opt)
 	r.Advisories = append(r.Advisories, links.Advisories...)
+	if opt.Protocol.Effective() == entry.Protocol03 {
+		r = correctedMalformed(comments, r, opt)
+	}
 	return r
 }
 

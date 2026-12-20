@@ -419,8 +419,9 @@ const farBeforeComment = time.Hour
 
 // auditor holds one audit's findings and the protocol it applies.
 type auditor struct {
-	report *AuditReport
-	v02    bool
+	report   *AuditReport
+	v02      bool
+	protocol entry.Protocol
 }
 
 // splitCites returns the well-formed Entry IDs of a Cites or Supersedes
@@ -512,7 +513,7 @@ func AuditSnapshot(snap *LiveSnapshot, opt AuditOptions) (*AuditReport, error) {
 		Protocol: string(protocol), ProtocolSource: protocolSource,
 		OpenClaims: []string{}, ClosedClaims: []string{}, Findings: []AuditFinding{},
 	}
-	a := &auditor{report: report, v02: protocol.Effective() == entry.Protocol02}
+	a := &auditor{report: report, v02: protocol.Has02Rules(), protocol: protocol}
 
 	comments := append([]LiveComment(nil), snap.Comments...)
 	sortLiveComments(comments)
@@ -617,11 +618,7 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 		}
 		return task, ids
 	}
-	p := entry.Protocol01
-	if a.v02 {
-		p = entry.Protocol02
-	}
-	checked := ledger.CheckCommentsReport(raw, ledger.Options{AllowExternalCites: opt.AllowExternalCites, Protocol: p, Repository: a.report.Repository, Issue: a.report.Issue})
+	checked := ledger.CheckCommentsReport(raw, ledger.Options{AllowExternalCites: opt.AllowExternalCites, Protocol: a.protocol.Effective(), Repository: a.report.Repository, Issue: a.report.Issue})
 	for _, adv := range checked.Advisories {
 		var ids []string
 		task := ""
@@ -632,6 +629,8 @@ func (a *auditor) checkComments(selected []LiveComment, opt AuditOptions) ([]*au
 		code := "DUPLICATE-ID-CORRECTED"
 		if ledger.IsEvidenceKindAdvisory(adv) {
 			code = "EVIDENCE-LINK-KIND"
+		} else if ledger.IsMalformedIDAdvisory(adv) {
+			code = "MALFORMED-ID-CORRECTED"
 		}
 		a.add(code, "advisory", task, ids, adv)
 	}

@@ -14,6 +14,9 @@ const (
 	// Protocol02 is protocol 0.2. The entries check applies its rules (#67);
 	// the lifecycle check and the audit apply theirs with #68.
 	Protocol02 Protocol = "0.2"
+	// Protocol03 is protocol 0.3: the 0.2 rules, plus the repair of an entry
+	// whose own Entry ID is malformed (#124).
+	Protocol03 Protocol = "0.3"
 )
 
 // Effective is the version a check applies: the zero value, "", is protocol
@@ -25,7 +28,14 @@ func (p Protocol) Effective() Protocol {
 	return p
 }
 
-// ParseProtocol reads a protocol version: 0.1 or 0.2. Anything else,
+// Has02Rules reports whether p applies the 0.2 rules: under 0.2 itself, and
+// under 0.3, which keeps every 0.2 rule and adds one (#124).
+func (p Protocol) Has02Rules() bool {
+	e := p.Effective()
+	return e == Protocol02 || e == Protocol03
+}
+
+// ParseProtocol reads a protocol version: 0.1, 0.2 or 0.3. Anything else,
 // including an empty value, is an error that names the value.
 func ParseProtocol(s string) (Protocol, error) {
 	switch v := strings.TrimSpace(s); v {
@@ -33,7 +43,9 @@ func ParseProtocol(s string) (Protocol, error) {
 		return Protocol01, nil
 	case string(Protocol02):
 		return Protocol02, nil
+	case string(Protocol03):
+		return Protocol03, nil
 	default:
-		return "", fmt.Errorf("unknown protocol version %q: want 0.1 or 0.2", v)
+		return "", fmt.Errorf("unknown protocol version %q: want 0.1, 0.2 or 0.3", v)
 	}
 }

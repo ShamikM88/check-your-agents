@@ -61,10 +61,10 @@ func TestFrozen_Mismatch(t *testing.T) {
 	}
 }
 
-// TestFrozen_Repo checks the repository's own files: docs/protocol.md's
-// normative block must still be Appendix A of docs/prd-0.2.md.
+// TestFrozen_Repo checks the repository's own files: the kept 0.2 text,
+// docs/protocol-0.2.md, must still be Appendix A of docs/prd-0.2.md (#124).
 func TestFrozen_Repo(t *testing.T) {
-	problems, err := CheckFiles(filepath.Join("..", "..", "docs", "protocol.md"), filepath.Join("..", "..", filepath.FromSlash(PRDPath)))
+	problems, err := CheckFiles(filepath.Join("..", "..", "docs", "protocol-0.2.md"), filepath.Join("..", "..", filepath.FromSlash(PRDPath)))
 	if err != nil {
 		t.Fatalf("CheckFiles: %v", err)
 	}
@@ -73,10 +73,15 @@ func TestFrozen_Repo(t *testing.T) {
 	}
 }
 
-// TestFrozen_Pinned_Repo checks the repository's own files against the
-// pinned hash of the current protocol, 0.2 (#65).
+// TestFrozen_Pinned_Repo checks the repository's own files against their
+// pins: the kept 0.2 pair against the 0.2 hash, and docs/protocol.md against
+// the current protocol's, 0.3 (#65, #124).
 func TestFrozen_Pinned_Repo(t *testing.T) {
-	problems, err := CheckPinned(filepath.Join("..", "..", "docs", "protocol.md"), filepath.Join("..", "..", filepath.FromSlash(PRDPath)), CurrentSHA256)
+	current, err := CheckPinnedMarkers(filepath.Join("..", "..", "docs", "protocol.md"), CurrentSHA256)
+	if err != nil || len(current) != 0 {
+		t.Fatalf("docs/protocol.md is not the pinned current protocol: %v %v", current, err)
+	}
+	problems, err := CheckPinned(filepath.Join("..", "..", "docs", "protocol-0.2.md"), filepath.Join("..", "..", filepath.FromSlash(PRDPath)), Protocol02SHA256)
 	if err != nil {
 		t.Fatalf("CheckPinned: %v", err)
 	}

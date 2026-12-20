@@ -13,10 +13,11 @@ Every page in `docs/` and `docs/skills/`, in the order a new reader needs them.
 
 ## The protocol
 
-- [Protocol 0.2](protocol.md): the rules agents follow, with a reader's guide, a template and examples. [Protocol
-  0.1](protocol-0.1.md) is kept for ledgers that state 0.1 or no version.
+- [Protocol 0.3](protocol.md): the rules agents follow, with a reader's guide, a template and examples. [Protocol
+  0.2](protocol-0.2.md) is kept for ledgers that state 0.2, and [protocol 0.1](protocol-0.1.md) for ledgers that state
+  0.1 or no version.
 - [Product requirements](prd.md): the plan for 0.3.
-- [Product requirements for 0.1 and 0.2](prd-0.2.md), frozen: what 0.1 is, who it is for, and the protocol itself (Appendix A, now protocol 0.2; 0.1 is kept in [protocol-0.1.md](protocol-0.1.md)).
+- [Product requirements for 0.1 and 0.2](prd-0.2.md), frozen: what 0.1 is, who it is for, and the protocol itself (Appendix A, protocol 0.2; 0.1 is kept in [protocol-0.1.md](protocol-0.1.md)).
 - [Protocol 0.2 draft](protocol-0.2-draft.md): proposed changes for 0.2, with the decisions taken so far. Not part of the protocol.
 
 ## Skills

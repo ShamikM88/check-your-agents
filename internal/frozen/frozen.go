@@ -32,9 +32,16 @@ const Protocol01SHA256 = "b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42
 // versioned protocol change that the maintainer approves.
 const Protocol02SHA256 = "93c61d57d872ebf99a0fc484bcda6dfd9c8e071c0d671651d633a424b68abb40"
 
-// CurrentSHA256 is the pin of the protocol that docs/protocol.md and
-// Appendix A of docs/prd-0.2.md hold.
-const CurrentSHA256 = Protocol02SHA256
+// Protocol03SHA256 is the SHA-256 of protocol 0.3: the normative block of
+// docs/protocol.md after Normalise, with the rule for a malformed Entry ID
+// that the maintainer approved word for word on 2026-12-20 (#124). It
+// changes only with a versioned protocol change that the maintainer approves.
+const Protocol03SHA256 = "0ca97e9ac0fd6120c962130f13722dab2d14bebe309db8dc02a2cb927a109bc3"
+
+// CurrentSHA256 is the pin of the protocol that docs/protocol.md holds.
+// Protocol 0.2 stays in Appendix A of docs/prd-0.2.md and in
+// docs/protocol-0.2.md, pinned by Protocol02SHA256.
+const CurrentSHA256 = Protocol03SHA256
 
 // Protocol01Heading is the heading line of Appendix A, pinned with the text.
 const Protocol01Heading = "## Appendix A: protocol"

@@ -36,12 +36,15 @@ func copyFile(t *testing.T, from, to string) {
 
 // `frozen` with no arguments, which `all` runs too, must compare the
 // repository's pair with the pinned hash, not only with each other. The
-// fixture pair matches each other and is not the current protocol; the kept
-// 0.1 text is the repository's own, so it passes its pin (#65).
+// fixture pair, copied in as the kept 0.2 pair, matches each other and is
+// not the 0.2 protocol; docs/protocol.md and the kept 0.1 text are the
+// repository's own, so they pass their pins (#65, #124).
 func TestFrozenCommand_DefaultPairIsPinned(t *testing.T) {
 	src, _ := filepath.Abs(filepath.Join("..", "..", "testdata", "frozen"))
 	dir := t.TempDir()
-	copyFile(t, filepath.Join(src, "protocol-ok.md"), filepath.Join(dir, "docs", "protocol.md"))
+	copyFile(t, filepath.Join(src, "protocol-ok.md"), filepath.Join(dir, "docs", "protocol-0.2.md"))
+	current, _ := filepath.Abs(filepath.Join("..", "..", "docs", "protocol.md"))
+	copyFile(t, current, filepath.Join(dir, "docs", "protocol.md"))
 	copyFile(t, filepath.Join(src, "prd-ok.md"), filepath.Join(dir, "docs", "prd-0.2.md"))
 	kept, _ := filepath.Abs(filepath.Join("..", "..", "docs", "protocol-0.1.md"))
 	copyFile(t, kept, filepath.Join(dir, "docs", "protocol-0.1.md"))
@@ -54,7 +57,7 @@ func TestFrozenCommand_DefaultPairIsPinned(t *testing.T) {
 		t.Fatalf("expected the pinned-hash problem, got %v", problems)
 	}
 	// The named-pair form compares the two files with each other only.
-	if problems, err := runFrozen([]string{filepath.Join("docs", "protocol.md"), filepath.Join("docs", "prd-0.2.md")}); err != nil || len(problems) != 0 {
+	if problems, err := runFrozen([]string{filepath.Join("docs", "protocol-0.2.md"), filepath.Join("docs", "prd-0.2.md")}); err != nil || len(problems) != 0 {
 		t.Fatalf("a named pair that matches must pass: %v %v", problems, err)
 	}
 }
