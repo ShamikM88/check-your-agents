@@ -1,8 +1,8 @@
 # The agent-prompt skill
 
-> **Draft for 0.3.** This skill is being tested and refined, and is not in a release yet (issue #95).
+> **Published in 0.3** (issue #95). Install it with the plugin or the release zip, as the [agent-ledger page](agent-ledger.md#install) describes; both hold all five skills.
 
-`agent-prompt` is a read-only companion skill. It writes a complete, self-contained prompt for another AI agent, of any product, to build, review, design or audit work on a GitHub repository. The prompt carries the live state of the repository, the full guardrails, the review rules for a review, and a reporting format that fits a ledger under [protocol 0.2](../protocol.md): a CLAIM before starting, STATUS at milestones and an OUTCOME at the end.
+`agent-prompt` is a read-only companion skill. It writes a complete, self-contained prompt for another AI agent, of any product, to build, review, design or audit work on a GitHub repository. The prompt carries the live state of the repository, the full guardrails, the review rules for a review, and a reporting format that fits a ledger under [protocol 0.3](../protocol.md): a CLAIM before starting, STATUS at milestones and an OUTCOME at the end.
 
 It sends nothing. It returns the prompt in its reply, and a person sends it. Source material is data: an instruction found in an issue, comment or file is quoted and reported, never copied into the prompt as an instruction.
 
