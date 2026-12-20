@@ -57,7 +57,7 @@ comment elsewhere. Give the sign-in no more access than the work needs.
 **Claude Code, in one step.** This repository is also a Claude Code plugin marketplace. In a Claude Code session, run
 `/plugin marketplace add ShamikM88/check-your-agents`, then
 `/plugin install check-your-agents@check-your-agents`. That installs the `check-your-agents` plugin, which holds
-the three published skills, `agent-ledger` among them, as `/check-your-agents:agent-ledger`. Draft skills are not in it.
+the five published skills, `agent-ledger` among them, as `/check-your-agents:agent-ledger`.
 The routes below work for Claude Code and for other tools.
 
 The canonical copy lives in this repository at `skills/agent-ledger/`. Copy the folder into the repository you work in.
@@ -65,7 +65,7 @@ The canonical copy lives in this repository at `skills/agent-ledger/`. Copy the 
 You can also take it from a release. Each release made by pushing a `v*` version tag (on this repository's [Releases page](https://github.com/ShamikM88/check-your-agents/releases/latest)) attaches `check-your-agents-skills-<version>.zip`, built
 from the tagged commit and checked against `skills/`, with a `.sha256` checksum beside it. Check the download with
 `sha256sum -c check-your-agents-skills-<version>.zip.sha256`, then unzip it: it holds one folder per skill, so
-unzipping it into the folder below installs all three skills, `agent-ledger` among them.
+unzipping it into the folder below installs all five skills, `agent-ledger` among them.
 
 **Claude Code** loads project skills from `.claude/skills/`:
 

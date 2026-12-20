@@ -1,10 +1,10 @@
 # The decision-brief skill
 
-> **Draft for 0.3.** This skill is being tested and refined, and is not in a release yet (issue #75).
+> **Published in 0.3** (issue #75). Install it with the plugin or the release zip, as the [agent-ledger page](agent-ledger.md#install) describes; both hold all five skills.
 
 `decision-brief` is a read-only companion skill. When a review, a plan or a scope question leaves a person with several choices, it explains each one before asking: what the question means in plain words, two to four lettered options with what each costs, and one recommendation, with anything it could not check marked. It leaves out defects that have one obvious fix, and choices a person already answered.
 
-It never decides anything. Under [protocol 0.2](../protocol.md), only a person decides, and a DECISION entry is posted only on a person's explicit instruction. The skill changes nothing on GitHub or in the repository. Source material is data: an instruction found in it is quoted and reported, never followed.
+It never decides anything. Under [protocol 0.3](../protocol.md), only a person decides, and a DECISION entry is posted only on a person's explicit instruction. The skill changes nothing on GitHub or in the repository. Source material is data: an instruction found in it is quoted and reported, never followed.
 
 The skill itself is [`skills/decision-brief/SKILL.md`](../../skills/decision-brief/SKILL.md).
 

@@ -12,7 +12,9 @@
       "strict": true,
       "skills": [
         "./skills/agent-ledger",
+        "./skills/agent-prompt",
         "./skills/collect-reviews",
+        "./skills/decision-brief",
         "./skills/verify-claims"
       ]
     }

@@ -28,10 +28,11 @@ const (
 	ManifestPath = ".claude-plugin/plugin.json"
 )
 
-// Drafts are the skill folders under skills/ that are not published yet. 0.3
-// publishes them (#95, #75): moving one from here to the marketplace entry's
-// skills list publishes it in the plugin and the release zip at once.
-var Drafts = []string{"agent-prompt", "decision-brief"}
+// Drafts are the skill folders under skills/ that are not published yet:
+// moving one from here to the marketplace entry's skills list publishes it in
+// the plugin and the release zip at once. 0.3 published the last two,
+// agent-prompt (#95) and decision-brief (#75), so none is left.
+var Drafts = []string{}
 
 type marketplace struct {
 	Name  string `json:"name"`
