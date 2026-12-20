@@ -1,6 +1,10 @@
 package entry
 
-import "testing"
+import (
+	"os"
+	"strings"
+	"testing"
+)
 
 // #124: protocol 0.3 is a version the checks know, and it keeps the 0.2
 // Entry ID form.
@@ -17,5 +21,21 @@ func TestProtocol03(t *testing.T) {
 	}
 	if _, err := ParseProtocol("0.4"); err == nil {
 		t.Error("0.4 is not a protocol version yet")
+	}
+}
+
+// CG133-3 (round 2): the check-suite page says which versions a ledger may
+// declare, and 0.3 is one of them.
+func TestChecksPageNamesProtocol03(t *testing.T) {
+	b, err := os.ReadFile("../../docs/checks.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Join(strings.Fields(string(b)), " ")
+	if strings.Contains(text, "Only `0.1` and `0.2` are accepted") {
+		t.Error("docs/checks.md still says only 0.1 and 0.2 are accepted")
+	}
+	if !strings.Contains(text, "Only `0.1`, `0.2` and `0.3` are accepted") {
+		t.Error("docs/checks.md does not say 0.1, 0.2 and 0.3 are accepted")
 	}
 }

@@ -113,3 +113,31 @@ func TestV03RepostMustBeTheSameEntry(t *testing.T) {
 		}
 	}
 }
+
+// CG133-4 (round 2 of CG133-1): only the entry's own Entry ID field is left
+// out of the comparison. A line that looks like the field but sits inside a
+// fence is quoted text, so two entries that differ there are not one entry.
+func TestV03RepostFencedEntryIDLineCounts(t *testing.T) {
+	const link = "https://github.com/example/app/issues/40#issuecomment-"
+	fenced := func(id, quoted string) string {
+		return claim(id) + "\n```\n- **Entry ID:** " + quoted + "\n```\n"
+	}
+	for _, tc := range []struct {
+		name     string
+		repost   string
+		repaired bool
+	}{
+		{"same quoted line", fenced("PX-20261112T090000Z", "quoted-A"), true},
+		{"different quoted line", fenced("PX-20261112T090000Z", "quoted-B"), false},
+	} {
+		comments := []Comment{
+			{ID: 801, Body: fenced("PX-20261112T0900Z", "quoted-A")},
+			{ID: 802, Body: tc.repost},
+			{ID: 803, Body: correctionOfMalformed("PX-20261112T091000Z", "PX-20261112T090000Z", link+"801")},
+		}
+		r := CheckCommentsReport(comments, Options{Protocol: entry.Protocol03})
+		if got := !has(r.Problems, "comment 801", "E2"); got != tc.repaired {
+			t.Errorf("%s: repaired = %v, want %v: %v / %v", tc.name, got, tc.repaired, r.Problems, r.Advisories)
+		}
+	}
+}
