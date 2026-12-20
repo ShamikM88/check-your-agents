@@ -355,7 +355,7 @@ scanner, so a line inside a fence, a nested list item, a quoted line or a
 prose mention is not the declaration, and two top-level declarations are
 refused. As for the interval, the version is the field's leading token and
 a note after it is ignored: `0.1 (see protocol.md)` reads `0.1`, while
-`0.2.0` or `0.2.x` is not read as `0.2`. Only `0.1` and `0.2` are accepted;
+`0.2.0` or `0.2.x` is not read as `0.2`. Only `0.1`, `0.2` and `0.3` are accepted;
 any other value, including an empty one, is an error that names it, and a
 ledger that declares no field is read as `0.1`. Each declaration is checked
 as it is found, so an invalid one is reported as invalid even when a second

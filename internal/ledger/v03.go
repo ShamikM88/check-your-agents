@@ -65,7 +65,7 @@ func correctedMalformed(comments []Comment, r Report, opt Options) Report {
 		if id := strings.TrimSpace(e.Fields["Entry ID"]); id != "" {
 			byEntryID[id] = append(byEntryID[id], c.ID)
 		}
-		shape[c.ID] = withoutEntryID(e.Text)
+		shape[c.ID] = withoutEntryID(e)
 		if e.Type != "CORRECTION" {
 			continue
 		}
@@ -123,16 +123,19 @@ func correctedMalformed(comments []Comment, r Report, opt Options) Report {
 	return out
 }
 
-// entryIDLineRe matches an entry's Entry ID field line.
-var entryIDLineRe = regexp.MustCompile(`^\s*[-*]\s+\*\*Entry ID:\*\*`)
-
-// withoutEntryID returns an entry's text without its Entry ID line, with
-// each run of spaces made one and blank lines dropped, so that two posts of
-// one entry compare equal whatever their IDs and spacing (D3 A, 2026-12-20).
-func withoutEntryID(text string) string {
+// withoutEntryID returns an entry's text without the line its own Entry ID
+// field was read from, with each run of spaces made one and blank lines
+// dropped, so that two posts of one entry compare equal whatever their IDs
+// and spacing (D3 A, 2026-12-20). A line shaped like the field inside a
+// fence is quoted text and stays in (CG133-1, round 2).
+func withoutEntryID(e entry.Entry) string {
+	skip, ok := e.FieldLine["Entry ID"]
+	if !ok {
+		skip = -1
+	}
 	var out []string
-	for _, l := range strings.Split(normalizeNewlines(text), "\n") {
-		if entryIDLineRe.MatchString(l) {
+	for i, l := range strings.Split(normalizeNewlines(e.Text), "\n") {
+		if i == skip {
 			continue
 		}
 		if l = strings.Join(strings.Fields(l), " "); l != "" {

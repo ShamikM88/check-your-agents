@@ -53,11 +53,14 @@ type Assertion struct {
 
 // Entry is one parsed ledger entry.
 type Entry struct {
-	Line       int               // 1-based line of the heading in the file
-	Type       string            // the heading's TYPE
-	TaskID     string            // the heading's task ID
-	Actor      string            // the heading's actor
-	Fields     map[string]string // label -> value, first occurrence wins
+	Line   int               // 1-based line of the heading in the file
+	Type   string            // the heading's TYPE
+	TaskID string            // the heading's task ID
+	Actor  string            // the heading's actor
+	Fields map[string]string // label -> value, first occurrence wins
+	// FieldLine gives, for each field in Fields, the 0-based line of Text
+	// it was read from: the entry's own field, not a quoted copy (#124).
+	FieldLine  map[string]int
 	Assertions []Assertion
 	Text       string // the full entry text, heading included
 }
@@ -327,7 +330,7 @@ func UnclosedFence(md string) string {
 }
 
 func parseEntry(lines []string, lineNo int) Entry {
-	e := Entry{Line: lineNo, Fields: map[string]string{}}
+	e := Entry{Line: lineNo, Fields: map[string]string{}, FieldLine: map[string]int{}}
 	parts := strings.SplitN(lines[0], " · ", 3)
 	if len(parts) == 3 {
 		e.Type = strings.TrimPrefix(parts[0], "### ")
@@ -344,7 +347,7 @@ func parseEntry(lines []string, lineNo int) Entry {
 	var fch byte
 	var fn int
 	fenceOff := 0 // the column a fence inside an assertion's item is read from
-	for _, line := range lines[1:] {
+	for i, line := range lines[1:] {
 		indent := len(line) - len(strings.TrimLeft(line, " "))
 		if inFence {
 			closer := line
@@ -377,6 +380,7 @@ func parseEntry(lines []string, lineNo int) Entry {
 			if knownLabels[label] {
 				if _, dup := e.Fields[label]; !dup {
 					e.Fields[label] = strings.TrimSpace(fm[2])
+					e.FieldLine[label] = i + 1
 				}
 			}
 			continue
