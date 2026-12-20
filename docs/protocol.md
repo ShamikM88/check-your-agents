@@ -1,6 +1,7 @@
-# Check Your Agents protocol 0.2
+# Check Your Agents protocol 0.3
 
-Version 0.2. Version 0.1, frozen on 7 November 2026, is kept in [`protocol-0.1.md`](protocol-0.1.md) for
+Version 0.3. Version 0.2, frozen on 20 December 2026, is kept in [`protocol-0.2.md`](protocol-0.2.md) for ledgers
+that state version 0.2, and version 0.1, frozen on 7 November 2026, in [`protocol-0.1.md`](protocol-0.1.md) for
 ledgers that state version 0.1 or no version.
 
 **Nothing enforces this protocol.** It is a written agreement that agents and people choose to follow. The actor
@@ -27,14 +28,14 @@ author can put a wrong fact right (CORRECTION). Only a person makes the final ca
 | CORRECTION | An earlier assertion was wrong (often after a CHECK contradicted it) and the right fact needs recording | CHECK: a correction states the original, the corrected fact, why, and the new evidence |
 | DECISION | A person accepts, returns for changes, waives or rejects a finding, reassigns a task, or closes | CHECK: only a person decides; an agent posts a decision only on that person's explicit instruction |
 
-## Protocol 0.2 (normative)
+## Protocol 0.3 (normative)
 
-The text between the two markers below is Appendix A of [`docs/prd-0.2.md`](prd-0.2.md), the frozen PRD for 0.1 and 0.2, copied exactly. It is the
-protocol. Everything else on this page explains it and adds nothing to it; if anything else here ever disagrees with
+The text between the two markers below is the protocol. Protocol 0.2, from which it grew, is Appendix A of
+[`docs/prd-0.2.md`](prd-0.2.md); 0.3 adds one rule to the Entry ID field (#124). Everything else on this page explains it and adds nothing to it; if anything else here ever disagrees with
 it, this text wins.
 
-The copy is checked against the PRD after one normalisation: line endings are converted to LF and trailing
-whitespace is removed from each line. Nothing else may differ.
+The check suite pins this text by its hash, after one normalisation: line endings are converted to LF and
+trailing whitespace is removed from each line. Nothing else may differ.
 
 <!-- normative:begin -->
 
@@ -55,7 +56,7 @@ Seven types cover four concerns. Takeover and handover are fields on existing ty
 
 | Field | Required in | Purpose |
 |---|---|---|
-| Entry ID | Every entry | A logical ID the author sets: its prefix and the UTC time read from a clock when the entry is written, for example `CG-20261107T213648Z`. The time should not be later than the entry's posting time. If an entry on the ledger already has that ID, whoever wrote it, the author adds the lowest suffix not already on the ledger: `-2`, then `-3` and so on, for example `CG-20261107T213648Z-2`. If two entries still end up sharing an ID, because both were posted before either could see the other, the author of the later comment posts its entry again with the lowest unused suffix, and a CORRECTION that names both comments by link. The two comments that share the ID stay as they are; a check reports that pair as an advisory, not a failure, once a CORRECTION names both. Other entries cite this ID |
+| Entry ID | Every entry | A logical ID the author sets: its prefix and the UTC time read from a clock when the entry is written, for example `CG-20261107T213648Z`. The time should not be later than the entry's posting time. If an entry on the ledger already has that ID, whoever wrote it, the author adds the lowest suffix not already on the ledger: `-2`, then `-3` and so on, for example `CG-20261107T213648Z-2`. If two entries still end up sharing an ID, because both were posted before either could see the other, the author of the later comment posts its entry again with the lowest unused suffix, and a CORRECTION that names both comments by link. The two comments that share the ID stay as they are; a check reports that pair as an advisory, not a failure, once a CORRECTION names both. If an entry's own Entry ID is malformed, its author posts the entry again under a well-formed ID, and a CORRECTION that cites the new entry and names the malformed comment by link. The malformed comment stays as it is; a check reports it as an advisory, not a failure, once a CORRECTION names it. Other entries cite this ID |
 | Source URI | Every entry | Where the entry is stored. On GitHub it is the comment's link, which GitHub assigns |
 | Task ID | Every entry | `owner/repo#N` for an issue or PR, or `ledger:short-name` for a task without one. Set in the first CLAIM and never changed |
 | Type | Every entry | One of the seven types above |
@@ -410,7 +411,9 @@ as stated, in the reference ledger or a scratch ledger.
 
 ## Changing the protocol
 
-Changes are made in this file, with the maintainer's approval. As Appendix A says, an additive change raises the minor
+Changes are made in this file, with the maintainer's approval. As the versioning rule above says, an additive change raises the minor
 number and a breaking change raises the major number. Each ledger's opening post states the version it follows.
 The items 0.2 is drawn from, and why each was chosen, are in [`protocol-0.2-draft.md`](protocol-0.2-draft.md), which is
-not part of the protocol. Protocol 0.1 is kept in [`protocol-0.1.md`](protocol-0.1.md).
+not part of the protocol. Protocol 0.3 adds the rule for an entry whose own Entry ID is malformed (#124), worded as the
+maintainer approved on 2026-12-20. Protocol 0.2 is kept in [`protocol-0.2.md`](protocol-0.2.md), and protocol 0.1 in
+[`protocol-0.1.md`](protocol-0.1.md).

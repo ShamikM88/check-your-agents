@@ -153,9 +153,9 @@ func TestUsage_ShowsProtocolFlag(t *testing.T) {
 	}
 	got := buf.String()
 	for _, want := range []string{
-		"entries <file> [--protocol 0.1|0.2]",
-		"lifecycle <ledger.md> <expected.json> [--protocol 0.1|0.2]",
-		"lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--protocol 0.1|0.2] [--allow-external-cites]",
+		"entries <file> [--protocol 0.1|0.2|0.3]",
+		"lifecycle <ledger.md> <expected.json> [--protocol 0.1|0.2|0.3]",
+		"lifecycle audit <snapshot.json> [--as-of RFC3339] [--stale-interval duration] [--protocol 0.1|0.2|0.3] [--allow-external-cites]",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("usage does not show %q:\n%s", want, got)

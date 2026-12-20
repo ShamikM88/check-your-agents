@@ -45,17 +45,18 @@ func TestCurrentPRDHasNoProtocolCopy(t *testing.T) {
 }
 
 // The two protected lines that name the frozen PRD are the wording the
-// maintainer approved word for word on 2026-12-05. Each whole line is pinned
+// maintainer approved word for word on 2026-12-05; the AGENTS.md line names
+// the kept 0.2 text too, in the wording approved on 2026-12-20 (#124, D2 A). Each whole line is pinned
 // (CG107-2): the approved sentence in docs/protocol.md is followed on the
 // same line by the start of the next, unchanged sentence.
 func TestApprovedPRDFreezeLines(t *testing.T) {
 	cases := []struct{ path, prefix, line string }{
-		{"docs/protocol.md", "The text between the two markers below is",
+		{"docs/protocol-0.2.md", "The text between the two markers below is",
 			"The text between the two markers below is Appendix A of [`docs/prd-0.2.md`](prd-0.2.md), the frozen PRD for 0.1 and 0.2, copied exactly. It is the"},
 		{"docs/protocol-0.1.md", "The text between the two markers below is",
 			"The text between the two markers below is Appendix A of the PRD as frozen on 7 November 2026, copied exactly. That PRD is now [`docs/prd-0.2.md`](prd-0.2.md), whose Appendix A holds protocol 0.2. It is the"},
 		{"AGENTS.md", "- `LICENSE` and the protocol text",
-			"- `LICENSE` and the protocol text (Appendix A of `docs/prd-0.2.md`, `docs/protocol.md`, and the 0.1 text in"},
+			"- `LICENSE` and the protocol text (Appendix A of `docs/prd-0.2.md`, `docs/protocol.md`, the 0.2 text in"},
 	}
 	for _, c := range cases {
 		var found []string
@@ -70,7 +71,7 @@ func TestApprovedPRDFreezeLines(t *testing.T) {
 	}
 	// The AGENTS.md sentence goes on to the next line, unchanged (CU107-2).
 	agents := strings.Split(readRepo(t, "AGENTS.md"), "\n")
-	const next = "  `docs/protocol-0.1.md`) change only with the maintainer's explicit approval. A change to the protocol is a versioned protocol change."
+	const next = "  `docs/protocol-0.2.md`, and the 0.1 text in `docs/protocol-0.1.md`) change only with the maintainer's explicit approval. A change to the protocol is a versioned protocol change."
 	for i, l := range agents {
 		if strings.HasPrefix(l, "- `LICENSE` and the protocol text") {
 			if i+1 >= len(agents) || strings.TrimRight(agents[i+1], " \t") != next {

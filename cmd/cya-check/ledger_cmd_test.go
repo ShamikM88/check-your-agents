@@ -398,13 +398,13 @@ func TestLedgerCommand_AllowExternalCites(t *testing.T) {
 }
 
 // --protocol reaches both checks: the same synthetic ledger passes read as
-// 0.2 as well as 0.1, and a protocol the parser does not know is a usage
+// 0.2 and 0.3 as well as 0.1, and a protocol the parser does not know is a usage
 // error rather than a check failure.
 func TestLedgerCommand_ProtocolIsPassedThrough(t *testing.T) {
 	snap, live := ledgerFixture(ledgerClaimBody, ledgerStatusBody)
 	useLedgerSeams(t, snap, live)
 
-	for _, version := range []string{"0.1", "0.2"} {
+	for _, version := range []string{"0.1", "0.2", "0.3"} {
 		out, problems, err := runLedgerCaptured(t, []string{"example/app", "9", "--protocol", version})
 		if err != nil || len(problems) != 0 {
 			t.Fatalf("--protocol %s: %v %v", version, problems, err)
@@ -413,7 +413,7 @@ func TestLedgerCommand_ProtocolIsPassedThrough(t *testing.T) {
 			t.Errorf("--protocol %s did not reach the audit:\n%s", version, out)
 		}
 	}
-	if _, problems, err := runLedgerCaptured(t, []string{"example/app", "9", "--protocol", "0.3"}); err == nil {
+	if _, problems, err := runLedgerCaptured(t, []string{"example/app", "9", "--protocol", "0.4"}); err == nil {
 		t.Errorf("an unknown protocol must be a usage error, got problems %v", problems)
 	}
 }
@@ -469,7 +469,7 @@ func TestLedgerCommand_NoDeclaredProtocolIsOnePointZeroOne(t *testing.T) {
 // The help text lists the new command, which is the row a reader looks for.
 func TestUsage_ShowsLedgerCommand(t *testing.T) {
 	got := usageText(t)
-	want := "ledger <owner/repo> <issue> [--protocol 0.1|0.2] [--allow-external-cites] [--keep-snapshot <dir>]"
+	want := "ledger <owner/repo> <issue> [--protocol 0.1|0.2|0.3] [--allow-external-cites] [--keep-snapshot <dir>]"
 	if !strings.Contains(got, want) {
 		t.Errorf("usage does not show %q:\n%s", want, got)
 	}

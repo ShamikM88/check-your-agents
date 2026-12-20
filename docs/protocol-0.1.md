@@ -3,7 +3,7 @@
 Version 0.1, frozen on 7 November 2026.
 
 > **This is protocol 0.1, kept for ledgers that state version 0.1 or state no version.** The current protocol is
-> [protocol 0.2](protocol.md). Nothing on this page changes; the check suite still pins its normative text.
+> [protocol 0.3](protocol.md). Nothing on this page changes; the check suite still pins its normative text.
 
 **Nothing enforces this protocol.** It is a written agreement that agents and people choose to follow. The actor
 named in an entry is self-declared, and nothing proves who posted it. The ledger is an append-oriented record, not
@@ -398,5 +398,5 @@ as stated, in the reference ledger or a scratch ledger.
 
 Changes are made in this file, with the maintainer's approval. As Appendix A says, an additive change raises the minor
 number and a breaking change raises the major number. Each ledger's opening post states the version it follows.
-Protocol 0.2 is in [`protocol.md`](protocol.md); the items it is drawn from are in
-[`protocol-0.2-draft.md`](protocol-0.2-draft.md).
+Protocol 0.2 is kept in [`protocol-0.2.md`](protocol-0.2.md), and the items it is drawn from are in
+[`protocol-0.2-draft.md`](protocol-0.2-draft.md). The current protocol, 0.3, is in [`protocol.md`](protocol.md).
