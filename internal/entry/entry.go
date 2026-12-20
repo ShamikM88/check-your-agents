@@ -800,7 +800,7 @@ func Check(md string, opt Options) []string {
 	}
 
 	problems = append(problems, NearMisses(md)...)
-	v02 := opt.Protocol.Effective() == Protocol02
+	v02 := opt.Protocol.Has02Rules()
 
 	for _, e := range entries {
 		at := func(format string, args ...any) {

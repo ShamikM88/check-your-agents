@@ -36,7 +36,7 @@ var (
 // WellFormedID reports whether id is a well-formed Entry ID under protocol p:
 // the 0.1 form, or under 0.2 that form with a suffix of -2 or more.
 func WellFormedID(id string, p Protocol) bool {
-	if p.Effective() == Protocol02 {
+	if p.Has02Rules() {
 		return entryID02FullRe.MatchString(id)
 	}
 	return entryIDFullRe.MatchString(id)

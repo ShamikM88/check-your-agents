@@ -24,7 +24,7 @@ go run ./cmd/cya-check entries <ledger.md> --allow-external-cites  # treat outsi
 go run ./cmd/cya-check entries --comments <comments.json> --issue N  # a ledger as GitHub stores it, one comment per entry
 go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> # expected state, format 1 or 2
 go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> --protocol 0.1  # its protocol version (default 0.1)
-go run ./cmd/cya-check ledger <owner/repo> <issue> [--protocol 0.2]  # the four steps for one live ledger, in one command
+go run ./cmd/cya-check ledger <owner/repo> <issue> [--protocol 0.3]  # the four steps for one live ledger, in one command
 go run ./cmd/cya-check frozen                                 # protocol.md vs Appendix A and the 0.2 pin; protocol-0.1.md vs the 0.1 pin
 go run ./cmd/cya-check skills <path/to/skill-dir>            # S1-S16
 go run ./cmd/cya-check words                                  # paste-in block word count
@@ -72,7 +72,7 @@ starts at a heading of the form
 where TYPE is one of `CLAIM`, `RELEASE`, `STATUS`, `OUTCOME`, `CHECK`,
 `CORRECTION` or `DECISION`. Headings are recognised inside fenced Markdown
 blocks too, so the examples in `docs/protocol.md` are checked as entries; `all` checks them under
-protocol 0.2, the version that page holds.
+protocol 0.3, the version that page holds.
 Fields are lines of the form `- **Label:** value`; unknown labels are
 ignored, and for duplicate labels the first occurrence wins. A field or an
 assertion's Level written inside a fenced block within the entry is quoted
@@ -157,6 +157,12 @@ posted (for `X`, `X-2`; for `X-2`, `X-3`). A
 CORRECTION that names only some of them repairs nothing, and the duplicate
 stays a problem. The repair needs the comments' links, so it applies here and
 in the audit; `entries --exported` on a file reports the pair under E2.
+
+Under 0.3 (`--protocol 0.3`), which keeps every 0.2 rule, an entry whose own Entry ID is malformed is an
+advisory, printed and not failing the check, once its author has posted it again under a well-formed ID and a
+CORRECTION cites that repost and names the malformed comment by link (#124). The CORRECTION counts only when it was
+posted after the malformed comment and its own comment passes, and the repost it cites was posted after the malformed
+comment and passes too. The lifecycle audit reports it as `MALFORMED-ID-CORRECTED`.
 
 A ledger with no comment in the snapshot is a problem, because nothing was
 checked. `--allow-external-cites` lets a ledger cite a rotated one.
@@ -490,7 +496,12 @@ more blockers; 2 means usage, I/O, invalid input or an incomplete snapshot.
 
 ## Check 3: frozen protocol text (`frozen`)
 
-The normative block of `docs/protocol.md` — the text between the
+The normative block of `docs/protocol.md`, which holds the current protocol, 0.3, must have its pinned
+hash (`CurrentSHA256` in `internal/frozen/frozen.go`:
+`0ca97e9ac0fd6120c962130f13722dab2d14bebe309db8dc02a2cb927a109bc3`, #124), after the normalisation below. A
+change to it is a versioned protocol change that needs the maintainer's approval.
+
+Protocol 0.2 is kept in `docs/protocol-0.2.md` for ledgers that state 0.2. Its normative block — the text between the
 `<!-- normative:begin -->` and `<!-- normative:end -->` markers — must match
 Appendix A of `docs/prd-0.2.md`, the frozen PRD for 0.1 and 0.2 (the text between the `## Appendix A` and
 `## Appendix B` headings) byte for byte after normalisation: line endings
@@ -498,7 +509,7 @@ converted to LF, trailing whitespace stripped from each line, and leading
 and trailing blank lines removed. Nothing else may differ, so a reflowed
 paragraph or an edited line fails. The first differences are reported line
 by line (up to six, then suppressed). Each marker must appear exactly once in
-`docs/protocol.md`, and each heading must start exactly one line of
+`docs/protocol-0.2.md`, and each heading must start exactly one line of
 `docs/prd-0.2.md`: with two copies, the check would read the first, and an
 unchanged copy placed first would hide an edit to the second. The PRD must
 also hold exactly one Markdown heading whose text starts `Appendix A`, and one
@@ -513,8 +524,8 @@ be that visible heading itself, so a copy hidden in a comment fails.
 
 Comparing the two copies with each other cannot see a change made to both.
 So Appendix A is also pinned: its SHA-256 after the same normalisation must
-equal the current protocol's pin in `internal/frozen/frozen.go`
-(`CurrentSHA256`, now protocol 0.2:
+equal the 0.2 pin in `internal/frozen/frozen.go`
+(`Protocol02SHA256`:
 `93c61d57d872ebf99a0fc484bcda6dfd9c8e071c0d671651d633a424b68abb40`, #65), and
 its heading line must read `## Appendix A: protocol`. A change to the protocol
 is a versioned protocol change that needs the maintainer's approval, and that
@@ -525,7 +536,7 @@ no version. It has no PRD copy, so its normative block is checked against its
 own pin only: `b5758225e191fc438b2311d000f0f8752e0f0ad77b56d60b7a8f42f1ffe5bf42`,
 0.1 as frozen on 7 November 2026, with exactly one `normative:begin` marker.
 
-`frozen` with no arguments and the frozen step of `all` run both checks. `frozen <protocol.md> <prd.md>`, with a pair named on the
+`frozen` with no arguments and the frozen step of `all` run all three checks. `frozen <protocol.md> <prd.md>`, with a pair named on the
 command line, compares the pair with each other only.
 
 The current PRD, `docs/prd.md`, holds no copy of the protocol: it points to

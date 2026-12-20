@@ -28,8 +28,8 @@ ledger skill and a compatibility guide, with two read-only companion skills. Cod
   ledger entry.
 - [All pages](docs/README.md): an index of everything in `docs/`.
 - [Product requirements](docs/prd.md): the plan for 0.3. [The PRD for 0.1 and 0.2](docs/prd-0.2.md), frozen, holds
-  who the product is for, the evidence behind it, and the protocol (Appendix A, now protocol 0.2).
-- [Protocol 0.2](docs/protocol.md): the rules agents follow, with a reader's guide, a template and examples.
+  who the product is for, the evidence behind it, and the protocol (Appendix A, protocol 0.2).
+- [Protocol 0.3](docs/protocol.md): the rules agents follow, with a reader's guide, a template and examples.
   [Protocol 0.1](docs/protocol-0.1.md) is kept for ledgers that state 0.1 or no version.
 - [Build plan](docs/build-plan.md): what 0.1 delivers, in what order, and how each piece is checked.
 - [Reference ledger](docs/reference-ledger.md): a worked, synthetic ledger on real GitHub comments. It shows every protocol

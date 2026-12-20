@@ -43,7 +43,7 @@ var (
 )
 
 func rulesFor(p entry.Protocol) rules {
-	if p.Effective() == entry.Protocol02 {
+	if p.Has02Rules() {
 		return rules{v02: true, assertionRef: assertionRef02Re, verdict: verdict02Re}
 	}
 	return rules{assertionRef: assertionRefRe, verdict: verdictRe}
