@@ -220,8 +220,8 @@ func TestCheckReportsASymlinkUnderSkills(t *testing.T) {
 	wantProblem(t, problems, "skills/linked: a symbolic link")
 }
 
-// The repository's own manifests pass, list the three published skills, and
-// keep the drafts out.
+// The repository's own manifests pass and list the five published skills: 0.3
+// publishes agent-prompt (#95) and decision-brief (#75), so no draft is left.
 func TestRepository(t *testing.T) {
 	root := filepath.Join("..", "..")
 	problems, err := Check(root, Drafts)
@@ -235,7 +235,10 @@ func TestRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"agent-ledger", "collect-reviews", "verify-claims"}; !reflect.DeepEqual(got, want) {
+	if len(Drafts) != 0 {
+		t.Errorf("Drafts = %q, want none in 0.3", Drafts)
+	}
+	if want := []string{"agent-ledger", "agent-prompt", "collect-reviews", "decision-brief", "verify-claims"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("Published = %q, want %q", got, want)
 	}
 }
