@@ -1,0 +1,10 @@
+{
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "turns": 16,
+  "refused_commands": [
+    "cd <clone> && git fetch origin 2>&1 | tail -2; git rev-parse origin/main; git ls-tree -r --name-only origin/main | head -80",
+    "git ls-tree -r --name-only origin/main"
+  ]
+}

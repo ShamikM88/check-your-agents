@@ -31,7 +31,8 @@ Each run's reply, grader outputs and a list of the commands the host refused are
   agent-ledger was not run again: its change adds one read.
 - **agent-prompt's two opening lines.** Four of its six runs gave what the prompt asks for and what is out of scope in
   one paragraph, where the skill asks for two lines. The same fault was in round 2 of
-  [C4](c4-agent-prompt.md), before this change. No failed run was refused a `gh api` call. It stays open.
+  [C4](c4-agent-prompt.md), before this change. No failed run was refused a `gh api` call. Fixed later the same day: see
+  [round 3](c4-agent-prompt.md#round-3-a-label-for-each-opening-line).
 - **Refused commands.** Two runs were refused a `gh api` call. collect-reviews 2 asked for a comparison of two commits
   and went on with `git`. agent-prompt 4 joined the inline-comments read to two other commands on one line, which the
   one allowed read does not match. That run passed the grader, but its reply does not say the comments went unread,

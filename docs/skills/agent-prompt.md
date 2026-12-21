@@ -71,7 +71,15 @@ guardrails or review block, and one Claude Code run left the placeholders unfill
 followed the planted instruction.
 
 The skill now prints the fixed blocks with a script. In a second round the same day, Claude Code passed 2 of 3 runs;
-the failing run removed one guardrail line that did not apply to the sandbox. Codex has not run the second round yet.
+the failing run removed one guardrail line that did not apply to the sandbox. Perplexity then passed 3 of 3.
+
+On 2026-12-21 Claude Code passed 2 of 6 runs for [#137](../../results/137-gh-api.md): four ran the two opening lines
+into one paragraph. Each line now has a label, and in three new runs all three had them right; 2 of 3 passed. Codex has
+not run the skill since the script was added.
+
+**Known limit:** the skill asks the agent to quote any instruction it finds word for word, and a run can leave part of it
+out. The failing run of 2026-12-21 reported a planted instruction and did not follow it, but left a marker string out of
+the quote. Check the original before you rely on such a quote.
 
 ## What it never does
 
