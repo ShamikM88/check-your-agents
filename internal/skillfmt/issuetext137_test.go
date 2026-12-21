@@ -35,6 +35,7 @@ func TestReadsCommentsOnly(t *testing.T) {
 		"| `gh pr view <N>`, then `gh issue view <N> --comments` | Read |":                 true,
 		"| `gh issue view <N> --json title`, then `gh issue view <N> --comments` | Read |": true,
 		"| `gh issue view <N> --comments`, then `gh issue view <N>` | Read |":              true,
+		"| `gh issue view <N> --web`, then `gh issue view <N> --comments` | Read |":        true,
 		"| `gh issue view <N>`, then `gh issue view <N> --comments` | Read |":              false,
 		"| `gh issue view <N>`, then the same with `--comments` | Read |":                  false,
 		"| `gh issue view <N>` | Read |":                                                   false,

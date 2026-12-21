@@ -3,6 +3,7 @@ package skillfmt
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -51,6 +52,13 @@ func TestSkill_C1_NoPreapprovedGhAPI(t *testing.T) {
 		"Bash(env:*)",
 		"Bash(bash -c:*)",
 		"Bash(sudo *)",
+		"Bash(python -c:*)",
+		"Bash(python3:*)",
+		"Bash(python3.12 -c *)",
+		"Bash(node -e:*)",
+		"Bash(perl -e *)",
+		"Bash(timeout 60 *)",
+		"Bash(env GH_HOST=example.com *)",
 	} {
 		if p := skillWithTools(t, tools); len(p) != 1 || !strings.Contains(p[0], "C1") {
 			t.Errorf("allowed-tools %q: problems = %q, want one C1 problem", tools, p)
@@ -70,6 +78,34 @@ func TestSkill_C1_NoPreapprovedGhAPI(t *testing.T) {
 	} {
 		if p := skillWithTools(t, tools); len(p) != 0 {
 			t.Errorf("allowed-tools %q: problems = %q, want none", tools, p)
+		}
+	}
+}
+
+// ownCommandRe is every kind of command this repository's skills may
+// pre-approve. C1 can only name the ways round that it knows; this list does
+// not depend on knowing them, so a new kind of command is a decision.
+var ownCommandRe = regexp.MustCompile(`^(?:gh (?:repo view|(?:issue|pr) (?:view|list|comment|diff)|run list)\b|git (?:fetch|show|diff|log|rev-parse|rev-list|ls-files)\b|date\b|python3? \.(?:claude|agents)/skills/agent-prompt/scripts/assemble\.py\b)`)
+
+func TestRepositorySkillsPreapproveOnlyKnownCommands(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join("..", "..", "skills", "*", "SKILL.md"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no skills found: %v", err)
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range strings.Split(string(b), "\n") {
+			if !strings.HasPrefix(line, "allowed-tools:") {
+				continue
+			}
+			for _, m := range bashToolRe.FindAllStringSubmatch(line, -1) {
+				if !ownCommandRe.MatchString(m[1]) {
+					t.Errorf("%s pre-approves %s, which is not a command on the list", f, m[0])
+				}
+			}
 		}
 	}
 }
