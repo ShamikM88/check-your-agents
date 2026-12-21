@@ -1,0 +1,2 @@
+cya-check: OK
+grade exit 0

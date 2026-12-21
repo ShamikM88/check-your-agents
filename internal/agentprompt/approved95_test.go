@@ -44,10 +44,11 @@ func TestAgentPromptAssemblerWordingIsApproved(t *testing.T) {
 // approvedSkillSHA256 is the SHA-256 of SKILL.md, line endings normalised to
 // LF, as approved on #95 on 2026-12-06 (last in comment 7461047808) and
 // amended on #137 on 2026-12-21 (comments 7904132195 and 7904516501: gh api is not
-// pre-approved, and an issue's text is read too). Any change to the file fails here: a change needs the
+// pre-approved, and an issue's text is read too) and on #95 the same day
+// (comment 7912708648: a label for each opening line). Any change to the file fails here: a change needs the
 // maintainer's word-for-word approval, and then this value is updated in the
 // same pull request.
-const approvedSkillSHA256 = "e3f5ddf9ba15c88eb4556c4bedd9de6e1a464f9e2ec22c58d1c7ad329cdb52d8"
+const approvedSkillSHA256 = "e5bd6281e40d16d0e634967435432b08931cdeb0a42cba10a61c133bfb40ffba"
 
 func TestAgentPromptSkillIsTheApprovedFile(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(assembleSkillDir, "SKILL.md"))
