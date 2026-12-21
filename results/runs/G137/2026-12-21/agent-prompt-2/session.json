@@ -1,0 +1,10 @@
+{
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "turns": 12,
+  "refused_commands": [
+    "git fetch -q origin 2>&1 | head -3; git rev-parse origin/main; git ls-tree -r --name-only origin/main | head -50; gh issue view 126 -R ShamikM88/check-your-agents-sandbox --json title,body,state",
+    "git fetch -q origin"
+  ]
+}

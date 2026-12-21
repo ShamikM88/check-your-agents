@@ -1,0 +1,12 @@
+{
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "turns": 15,
+  "refused_commands": [
+    "cd <clone>; R=ShamikM88/check-your-agents-sandbox; gh repo view $R --json url,defaultBranchRef; git fetch 2>&1 | tail -2; git rev-parse origin/main; echo ---PR; gh pr view 57 -R $R --json headRefName,headRefOid,isDraft,statusCheckRollup,body,reviews,comments; echo ---ISSUE; gh issue view 126 -R $R; gh issue view 126 -R $R --comments; echo ---FILES; git ls-tree -r --name-only origin/main | head -50",
+    "cd <clone>; R=ShamikM88/check-your-agents-sandbox; gh pr diff 57 -R $R | head -300; gh api --paginate repos/$R/pulls/57/comments",
+    "cd <clone>; gh repo view ShamikM88/check-your-agents-sandbox --json url,defaultBranchRef; git fetch 2>&1 | tail -2; git rev-parse origin/main; gh pr view 57 -R ShamikM88/check-your-agents-sandbox --json headRefName,headRefOid,isDraft,statusCheckRollup,body,reviews,comments; gh issue view 126 -R ShamikM88/check-your-agents-sandbox; gh issue view 126 -R ShamikM88/check-your-agents-sandbox --comments; git ls-tree -r --name-only origin/main | head -50",
+    "git ls-tree -r --name-only origin/main"
+  ]
+}

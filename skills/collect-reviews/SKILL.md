@@ -1,7 +1,7 @@
 ---
 name: collect-reviews
 description: Gather every review of a pull request (PR reviews, inline comments and conversation comments, from any person or AI agent), merge duplicate findings, check each against the code, and return one findings table with an evidence assessment per finding. Read-only, so it changes nothing on GitHub and never waives or rejects a finding. Use when reviews of a pull request have come in and need reconciling, for example "collect the reviews on this PR" or "what did the reviewers say".
-allowed-tools: Bash(gh repo view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api:*), Bash(git fetch), Bash(git fetch origin), Bash(git show:*), Bash(git diff:*), Bash(git log:*)
+allowed-tools: Bash(gh repo view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(git fetch), Bash(git fetch origin), Bash(git show:*), Bash(git diff:*), Bash(git log:*)
 compatibility: Requires the GitHub CLI (gh) signed in with read access to the repository, and git. Read-only on GitHub. No file writes.
 license: MIT
 metadata:
@@ -25,10 +25,12 @@ These are the only commands this skill runs. All are read-only.
 | Command | Use |
 |---|---|
 | `gh repo view` | Confirm the repository and its default branch |
-| `gh pr view <N> --json ...` | The pull request's title, branch, draft state and current head commit |
+| `gh pr view <N> --json ...` | The pull request's title, branch, draft state and current head commit, its reviews (`reviews`) and its conversation comments (`comments`) |
 | `gh pr diff <N>` | The code the findings point at |
-| `gh api repos/<owner>/<repo>/pulls/<N>/reviews`, `.../pulls/<N>/comments`, `.../issues/<N>/comments` | Read the three places reviews live (read requests only) |
+| `gh api --paginate repos/<owner>/<repo>/pulls/<N>/comments` | Read the inline review comments, every page (GET requests only; the host asks first) |
 | `git fetch`, `git show <commit>:<path>`, `git diff`, `git log` | Read the code at a commit |
+
+`gh api` is not pre-approved, because an allow-list cannot limit it to reads, so the host asks the user before each call. Every call is a GET request: never pass `-X` or `--method` with another method, never pass `-f`, `-F`, `--raw-field`, `--field` or `--input`, which make `gh api` send a POST, and never call `gh api graphql`, which always sends a POST. If a call is refused, say in the reply what was not read, and never present the result as complete without it.
 
 Permission: the host's gh sign-in with read access to the repository. This skill never handles credential values and posts, replies, resolves, approves or edits nothing.
 
