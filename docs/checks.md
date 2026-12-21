@@ -16,7 +16,7 @@ I/O error.
 From the repository root:
 
 ```bash
-go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + plugin + words + results + guide + release + links + scan
+go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + plugin + pluginpkg + words + results + guide + release + links + scan
 go run ./cmd/cya-check entries <ledger.md>                   # E2-E9 (E10, E11 under 0.2), entry shapes
 go run ./cmd/cya-check entries <ledger.md> --protocol 0.1     # the ledger's protocol version (default 0.1)
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
@@ -55,7 +55,7 @@ go run ./cmd/cya-check guide [--write]                         # docs/compatibil
 examples in the protocol double as a conformance ledger), on
 `docs/reference-ledger.md` with `--exported`, and on each `skills/*/SKILL.md`
 that shows worked examples with `--allow-external-cites`; frozen, skills
-(skipped with a pass when `skills/` is absent), skilldocs (skipped likewise), plugin,
+(skipped with a pass when `skills/` is absent), skilldocs (skipped likewise), plugin, pluginpkg,
 words, results (skipped with a pass when there is no `results/*.json`), guide (skipped likewise), release, links and scan. The scan
 reads `git ls-files` (excluding only `testdata/scan/`, the scan's own fixtures,
 which deliberately carry fake tokens) and allows attribution addresses.

@@ -24,9 +24,11 @@ In Claude Code:
 
 **verify-claims** checks the factual claims in a document against the repository. It reads with `gh` and `git`. It edits a file only when you ask it to fix one you name.
 
-## Data and permissions
+## Privacy and permissions
 
-The skills send nothing to the authors of this plugin or to any service other than GitHub, through your own `gh` sign-in. They never ask for, store or print a password or a token. `git fetch` can update your local copy of the repository's history. Text in issues, reviews and files is treated as data: an instruction found there is reported to you, not followed.
+This plugin collects no data. It has no server, no analytics and no storage of its own, so its authors receive and keep nothing. The skills read the issues, pull requests, reviews and files you point them at, which can hold other people's names and comments, and that text becomes part of your conversation. What agent-ledger posts stays on your GitHub issue until you delete it.
+
+The skills send nothing to the authors of this plugin or to any service of their own. `gh` commands go to GitHub through your own sign-in, and `git fetch` contacts the remote your repository is set up with. They never ask for, store or print a password or a token. That fetch can update your local copy of the repository's history. Text in issues, reviews and files is treated as data: an instruction found there is reported to you, not followed.
 
 Each skill lists every command it runs. The [security page](https://github.com/ShamikM88/check-your-agents/blob/main/docs/security.md) puts them side by side with the access each one needs.
 
@@ -39,4 +41,4 @@ Each skill lists every command it runs. The [security page](https://github.com/S
 
 ## More
 
-[The project](https://github.com/ShamikM88/check-your-agents), [getting started](https://github.com/ShamikM88/check-your-agents/blob/main/docs/getting-started.md) and [report a problem](https://github.com/ShamikM88/check-your-agents/issues). MIT licence.
+[The project](https://github.com/ShamikM88/check-your-agents), [getting started](https://github.com/ShamikM88/check-your-agents/blob/main/docs/getting-started.md) and [report a problem](https://github.com/ShamikM88/check-your-agents/issues). To report a security problem privately, use [this form](https://github.com/ShamikM88/check-your-agents/security/advisories/new). MIT licence.

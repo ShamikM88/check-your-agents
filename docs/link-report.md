@@ -44,5 +44,5 @@ report was regenerated after this repository went public and v0.2.0 was tagged; 
 GitHub Support finishes the purge (#41), so a fetch returns 404. The report is regenerated again when the sandbox is
 public (#41).
 
-The row for `https://claude.com/docs/plugins/pre-submission-checklist` was added on 2026-12-21 from a fetch that day; the other rows
-were left as they are, for the reason above.
+The row for `https://claude.com/docs/plugins/pre-submission-checklist` was added on 2026-12-21 from a fetch that day. The rest of the
+report was not regenerated: a fetch now would record 404 for the sandbox rows explained above.

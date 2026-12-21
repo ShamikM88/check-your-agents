@@ -9,8 +9,9 @@ import (
 	"fmt"
 	"image/png"
 	"io/fs"
+	"net/http"
+	"net/url"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -155,14 +156,12 @@ func Check(root, dir string) ([]string, error) {
 	return problems, nil
 }
 
-// isImage reports whether the directory treats a file as an image or a font,
-// which its size limit for other files leaves out.
-func isImage(name string) bool {
-	switch strings.ToLower(path.Ext(name)) {
-	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ttf", ".otf", ".woff", ".woff2":
-		return true
-	}
-	return false
+// isImage reports whether a file is an image or a font, which the directory's
+// size limit for other files leaves out. It reads the bytes and not the name,
+// so a large text file cannot pass by being called .png.
+func isImage(body []byte) bool {
+	kind := http.DetectContentType(body)
+	return strings.HasPrefix(kind, "image/") || strings.HasPrefix(kind, "font/")
 }
 
 func limits(pkg map[string][]byte) []string {
@@ -173,7 +172,7 @@ func limits(pkg map[string][]byte) []string {
 	}
 	names := map[string]bool{}
 	for _, name := range sortedKeys(pkg) {
-		if !isImage(name) && len(pkg[name]) >= maxTextBytes {
+		if !isImage(pkg[name]) && len(pkg[name]) >= maxTextBytes {
 			add("%s: %d bytes; the directory wants a file that is not an image under %d", name, len(pkg[name]), maxTextBytes)
 		}
 		if parts := strings.Split(name, "/"); parts[0] == "skills" {
@@ -183,7 +182,20 @@ func limits(pkg map[string][]byte) []string {
 	return append(append(problems, readmeProblems(string(pkg[readmePath]), names)...), iconProblems(pkg[iconPath])...)
 }
 
-var linkRe = regexp.MustCompile(`\]\(([^)\s]+)`)
+// linkRes find a link's target in the three forms Markdown takes: inline,
+// a reference definition, and an HTML attribute.
+var linkRes = []*regexp.Regexp{
+	regexp.MustCompile(`\]\(\s*<?([^)\s>]+)`),
+	regexp.MustCompile(`(?m)^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)`),
+	regexp.MustCompile(`(?i)\b(?:href|src)\s*=\s*["']?([^"'\s>]+)`),
+}
+
+// relative reports whether a link points at another file: it has no scheme
+// and is not a place on the same page.
+func relative(link string) bool {
+	u, err := url.Parse(link)
+	return err != nil || (!u.IsAbs() && !strings.HasPrefix(link, "#"))
+}
 
 // readmeProblems checks the package's page: long enough for the directory,
 // which does not count words in code blocks; every skill named, since its
@@ -192,14 +204,21 @@ var linkRe = regexp.MustCompile(`\]\(([^)\s]+)`)
 func readmeProblems(text string, skills map[string]bool) []string {
 	var problems []string
 	var prose []string
-	fenced := false
+	fence := "" // the marker that opened the current code block
 	for _, line := range strings.Split(text, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "```") {
-			fenced = !fenced
-			continue
+		mark := ""
+		for _, m := range []string{"```", "~~~"} {
+			if strings.HasPrefix(strings.TrimSpace(line), m) {
+				mark = m
+			}
 		}
-		if !fenced {
+		switch {
+		case fence == "" && mark != "":
+			fence = mark
+		case fence == "":
 			prose = append(prose, line)
+		case mark == fence:
+			fence = ""
 		}
 	}
 	body := strings.Join(prose, "\n")
@@ -216,9 +235,11 @@ func readmeProblems(text string, skills map[string]bool) []string {
 			problems = append(problems, fmt.Sprintf("%s: does not say what the skill %s does", readmePath, s))
 		}
 	}
-	for _, m := range linkRe.FindAllStringSubmatch(body, -1) {
-		if !strings.HasPrefix(m[1], "https://") && !strings.HasPrefix(m[1], "#") {
-			problems = append(problems, fmt.Sprintf("%s: the link %s is not absolute", readmePath, m[1]))
+	for _, re := range linkRes {
+		for _, m := range re.FindAllStringSubmatch(body, -1) {
+			if relative(m[1]) {
+				problems = append(problems, fmt.Sprintf("%s: the link %s is not absolute", readmePath, m[1]))
+			}
 		}
 	}
 	return problems
@@ -231,6 +252,10 @@ func iconProblems(body []byte) []string {
 	}
 	if cfg.Width != cfg.Height || cfg.Width < minIcon || cfg.Width > maxIcon {
 		return []string{fmt.Sprintf("%s: %d by %d px; the directory wants a square of %d to %d", iconPath, cfg.Width, cfg.Height, minIcon, maxIcon)}
+	}
+	// The size is checked first, so that a header cannot ask for a huge image.
+	if _, err := png.Decode(bytes.NewReader(body)); err != nil {
+		return []string{fmt.Sprintf("%s: not a PNG: %v", iconPath, err)}
 	}
 	if len(body) >= maxIconBytes {
 		return []string{fmt.Sprintf("%s: %d bytes; the directory wants under %d", iconPath, len(body), maxIconBytes)}

@@ -65,6 +65,7 @@ jobs:
           # The commit is made from the package folder with an index of its own,
           # so the branch holds the package and nothing else. An ordinary push:
           # if the branch has moved since it was read, the push is refused.
+          set -o pipefail
           export GIT_INDEX_FILE="$RUNNER_TEMP/package-index"
           git --git-dir="$PWD/.git" --work-tree="$RUNNER_TEMP/package" -C "$RUNNER_TEMP/package" add --all -f .
           tree=$(git write-tree)

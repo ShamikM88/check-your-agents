@@ -1357,7 +1357,7 @@ func checkPluginpkgDefault(root string) ([]string, error) {
 	defer os.RemoveAll(tmp)
 	dir := filepath.Join(tmp, "package")
 	if err := pluginpkg.Build(root, dir); err != nil {
-		return []string{err.Error()}, nil
+		return nil, err
 	}
 	return pluginpkg.Check(root, dir)
 }
