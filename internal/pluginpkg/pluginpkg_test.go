@@ -2,7 +2,9 @@ package pluginpkg
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
+	"hash/crc32"
 	"image"
 	"image/png"
 	"os"
@@ -22,6 +24,16 @@ func icon(t *testing.T, w, h int) string {
 		t.Fatal(err)
 	}
 	return b.String()
+}
+
+// hugeIcon is a small file whose header claims 100000 by 100000 pixels.
+func hugeIcon(t *testing.T) string {
+	t.Helper()
+	b := []byte(icon(t, 512, 512))
+	binary.BigEndian.PutUint32(b[16:], 100000)
+	binary.BigEndian.PutUint32(b[20:], 100000)
+	binary.BigEndian.PutUint32(b[29:], crc32.ChecksumIEEE(b[12:29]))
+	return string(b)
 }
 
 func write(t *testing.T, root, rel, body string) {
@@ -207,11 +219,11 @@ func TestCheckDirectoryLimits(t *testing.T) {
 		{"a relative HTML link", map[string]string{"plugin/README.md": page(60, "<img src=\"logo.png\">")}, "logo.png"},
 		{"an http link", map[string]string{"plugin/README.md": page(60, "[a](http://example.com) [b](#top)")}, ""},
 		{"a text file named as an image", map[string]string{"skills/beta/big.png": strings.Repeat("x", 256*1024)}, "big.png: 262144 bytes"},
-		{"a large real image", map[string]string{"skills/beta/big.png": icon(t, 512, 512) + strings.Repeat("x", 256*1024)}, ""},
-		{"a file of 5 MiB", map[string]string{"skills/beta/big.png": icon(t, 512, 512) + strings.Repeat("x", 5*1024*1024)}, "big.png: "},
-		{"an image cut short", map[string]string{"skills/beta/a.png": icon(t, 512, 512)[:60]}, "a.png: neither"},
-		{"an .ico file", map[string]string{"skills/beta/a.ico": "\x00\x00\x01\x00\x01\x00"}, "a.ico: neither"},
-		{"a zip file", map[string]string{"skills/beta/a.zip": "PK\x03\x04\x00\xff"}, "a.zip: neither"},
+		{"a whole image beside the icon", map[string]string{"skills/beta/a.png": icon(t, 512, 512)}, "a.png: not text"},
+		{"an icon with bytes after its end", map[string]string{"plugin/icon.png": icon(t, 512, 512) + "x"}, "after the end of the image"},
+		{"an icon that claims a huge size", map[string]string{"plugin/icon.png": hugeIcon(t)}, "100000 by 100000"},
+		{"an .ico file", map[string]string{"skills/beta/a.ico": "\x00\x00\x01\x00\x01\x00"}, "a.ico: not text"},
+		{"a zip file", map[string]string{"skills/beta/a.zip": "PK\x03\x04\x00\xff"}, "a.zip: not text"},
 		{"a drawing in SVG", map[string]string{"skills/beta/a.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"}, ""},
 		{"a macOS system file", map[string]string{"skills/beta/.DS_Store": "x"}, ".DS_Store: a system file"},
 		{"a Windows system file", map[string]string{"skills/beta/thumbs.db": "x"}, "thumbs.db: a system file"},
@@ -249,6 +261,7 @@ func TestPortableNames(t *testing.T) {
 		"skills/a/SKILL.md": true, "skills/a/console.md": true, ".claude-plugin/icon.png": true,
 		"skills/a/con.md": false, "skills/PRN/a.md": false, "skills/a/b:c.md": false,
 		"skills/a/b.": false, "skills/a /b.md": false, "skills/a/COM1.txt": false,
+		"skills/a/bad\nname.md": false, "skills/a/COM¹.md": false, "skills/a/lpt³": false,
 	} {
 		if got := portable(name); got != want {
 			t.Errorf("portable(%q) = %v, want %v", name, got, want)
