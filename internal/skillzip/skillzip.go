@@ -22,13 +22,13 @@ import (
 // gives the same bytes.
 var modified = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
-// files reads every regular file in the published skill folders, keyed by its
+// Files reads every regular file in the published skill folders, keyed by its
 // path relative to skills/ with forward slashes (so "agent-ledger/SKILL.md").
 // The published skills are the ones the plugin marketplace lists (#81); a
 // draft folder under skills/ is left out. Anything that is neither a folder
 // nor a regular file, such as a symbolic link, is an error: the zip must not
 // depend on what a link points at.
-func files(root string) (map[string][]byte, error) {
+func Files(root string) (map[string][]byte, error) {
 	published, err := plugin.Published(root)
 	if err != nil {
 		return nil, fmt.Errorf("the published skills: %w", err)
@@ -81,7 +81,7 @@ func sortedKeys(m map[string][]byte) []string {
 // named <skill>/<path>, so unzipping it into a tool's skills folder gives one
 // folder per skill. Entries are sorted and carry a fixed time.
 func Build(root, out string) error {
-	fsys, err := files(root)
+	fsys, err := Files(root)
 	if err != nil {
 		return err
 	}
@@ -116,7 +116,7 @@ func Build(root, out string) error {
 // with no entry, or an entry whose content differs. Folder entries in the zip
 // are ignored.
 func Check(root, zipPath string) ([]string, error) {
-	want, err := files(root)
+	want, err := Files(root)
 	if err != nil {
 		return nil, err
 	}

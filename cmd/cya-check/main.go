@@ -22,6 +22,7 @@ import (
 	"github.com/ShamikM88/check-your-agents/internal/links"
 	"github.com/ShamikM88/check-your-agents/internal/outsidelinks"
 	"github.com/ShamikM88/check-your-agents/internal/plugin"
+	"github.com/ShamikM88/check-your-agents/internal/pluginpkg"
 	"github.com/ShamikM88/check-your-agents/internal/release"
 	"github.com/ShamikM88/check-your-agents/internal/repostate"
 	"github.com/ShamikM88/check-your-agents/internal/results"
@@ -78,6 +79,8 @@ func main() {
 		problems, err = runRelease(os.Args[2:])
 	case "skillzip":
 		problems, err = runSkillzip(os.Args[2:])
+	case "pluginpkg":
+		problems, err = runPluginpkg(os.Args[2:])
 	case "plugin":
 		problems, err = runPlugin(os.Args[2:])
 	case "grade":
@@ -132,6 +135,7 @@ subcommands:
   release [root]
   skillzip build <out.zip> [root] | skillzip check <zip> [root]
   plugin [root] | plugin --tag <vX.Y.Z> [root]
+  pluginpkg build <dir> [root] | pluginpkg check <dir> [root]
   grade <agent-prompt|collect-reviews|verify-claims|decision-brief|entry-types> <key> <reply.md>
   regrade <set> <runs-dir> [--manifest <results/regrade/sets.json>] [--protocol 0.1|0.2|0.3] [--write]
   guide [--write]
@@ -212,6 +216,19 @@ func runAll() ([]string, error) {
 		problems = append(problems, p...)
 	} else {
 		fmt.Println("== plugin: OK")
+	}
+
+	// 4d. The plugin directory package builds and keeps the limits (#138).
+	if p, err := checkPluginpkgDefault("."); err != nil {
+		return nil, err
+	} else if len(p) > 0 {
+		fmt.Println("== pluginpkg ==")
+		for _, x := range p {
+			fmt.Println(x)
+		}
+		problems = append(problems, p...)
+	} else {
+		fmt.Println("== pluginpkg: OK")
 	}
 
 	// 5b. Results files for the agent-run items, if any.
@@ -1305,4 +1322,42 @@ func runPlugin(args []string) ([]string, error) {
 		root = args[0]
 	}
 	return plugin.Check(root, plugin.Drafts)
+}
+
+// runPluginpkg builds or checks the plugin directory package (#138).
+func runPluginpkg(args []string) ([]string, error) {
+	const usage = "usage: cya-check pluginpkg build <dir> [root] | pluginpkg check <dir> [root]"
+	if len(args) < 2 || len(args) > 3 {
+		return nil, fmt.Errorf(usage)
+	}
+	root := "."
+	if len(args) == 3 {
+		root = args[2]
+	}
+	switch args[0] {
+	case "build":
+		if err := pluginpkg.Build(root, args[1]); err != nil {
+			return nil, err
+		}
+		fmt.Println("wrote", args[1])
+		return nil, nil
+	case "check":
+		return pluginpkg.Check(root, args[1])
+	}
+	return nil, fmt.Errorf(usage)
+}
+
+// checkPluginpkgDefault builds the package in a temporary folder and checks
+// it, so that a pull request that would break the next release fails.
+func checkPluginpkgDefault(root string) ([]string, error) {
+	tmp, err := os.MkdirTemp("", "cya-pluginpkg")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(tmp)
+	dir := filepath.Join(tmp, "package")
+	if err := pluginpkg.Build(root, dir); err != nil {
+		return []string{err.Error()}, nil
+	}
+	return pluginpkg.Check(root, dir)
 }
