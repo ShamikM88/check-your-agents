@@ -76,6 +76,7 @@ func TestSkill_C1_NoPreapprovedGhAPI(t *testing.T) {
 		"Bash(python3 .claude/skills/demo/scripts/run.py:*)",
 		"Read Grep",
 		"BashOutput",
+		"Bash(gh apiary:*)",
 		"Bash(gh api)", // the exact command alone, which calls nothing
 		"Bash(git log --grep=high:*)",
 		"Bash(/usr/bin/git log:*)",
@@ -113,23 +114,6 @@ func TestRepositorySkillsPreapproveOnlyKnownCommands(t *testing.T) {
 					t.Errorf("%s pre-approves %s, which is not a command on the list", f, m[0])
 				}
 			}
-		}
-	}
-}
-
-// The repository's own skills keep to it.
-func TestRepositorySkillsDoNotPreapproveGhAPI(t *testing.T) {
-	files, err := filepath.Glob(filepath.Join("..", "..", "skills", "*", "SKILL.md"))
-	if err != nil || len(files) == 0 {
-		t.Fatalf("no skills found: %v", err)
-	}
-	for _, f := range files {
-		b, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.Contains(string(b), "Bash(gh api") {
-			t.Errorf("%s pre-approves gh api", f)
 		}
 	}
 }
