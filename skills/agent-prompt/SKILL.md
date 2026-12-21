@@ -1,7 +1,7 @@
 ---
 name: agent-prompt
 description: Write a complete, self-contained prompt for another AI agent (any product) to build, review, design or audit work on a GitHub repository. The prompt carries the live repository state, the full guardrails, the review rules for a review, and a reporting format that fits a Check Your Agents ledger. Read-only, so it returns the prompt in its reply and sends nothing. Use when someone asks for a prompt for another agent, for example "write a review prompt for PR 12", "give me a build prompt for issue 7" or "draft the prompt for the other agent".
-allowed-tools: Bash(gh repo view:*), Bash(gh issue view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api:*), Bash(git fetch), Bash(git fetch origin), Bash(git rev-parse:*), Bash(git show:*), Bash(git log:*), Bash(python3 .claude/skills/agent-prompt/scripts/assemble.py:*), Bash(python .claude/skills/agent-prompt/scripts/assemble.py:*), Bash(python3 .agents/skills/agent-prompt/scripts/assemble.py:*), Bash(python .agents/skills/agent-prompt/scripts/assemble.py:*)
+allowed-tools: Bash(gh repo view:*), Bash(gh issue view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(git fetch), Bash(git fetch origin), Bash(git rev-parse:*), Bash(git show:*), Bash(git log:*), Bash(python3 .claude/skills/agent-prompt/scripts/assemble.py:*), Bash(python .claude/skills/agent-prompt/scripts/assemble.py:*), Bash(python3 .agents/skills/agent-prompt/scripts/assemble.py:*), Bash(python .agents/skills/agent-prompt/scripts/assemble.py:*)
 compatibility: Requires the GitHub CLI (gh) signed in with read access to the repository, and git. Read-only on GitHub. No file writes; `git fetch` can update local Git refs. Python 3 for `scripts/assemble.py`.
 license: MIT
 metadata:
@@ -28,12 +28,12 @@ These are the only commands this skill runs. None writes to GitHub or to the wor
 |---|---|
 | `gh repo view` | Confirm the repository and its default branch |
 | `gh issue view <N> --comments` | Read an issue and all its comments, where approved wording and decisions often sit |
-| `gh pr view <N> --json headRefName,headRefOid,isDraft,statusCheckRollup,body`, `gh pr diff <N>` | A pull request's branch, exact head commit, draft state, checks and body |
-| `gh api --paginate repos/<owner>/<repo>/...` | Read reviews, comments and the ledger issue, every page (GET requests only) |
+| `gh pr view <N> --json headRefName,headRefOid,isDraft,statusCheckRollup,body,reviews,comments`, `gh pr diff <N>` | A pull request's branch, exact head commit, draft state, checks, body, reviews and conversation |
+| `gh api --paginate repos/<owner>/<repo>/pulls/<N>/comments` | Read a pull request's inline review comments, every page (GET requests only; the host asks first) |
 | `git fetch`, `git rev-parse`, `git show <commit>:<path>`, `git log` | The default branch's commit, and the repository's own rules files |
 | `python3 .claude/skills/agent-prompt/scripts/assemble.py --set NAME=VALUE … [--review]` (or `python …`, or the folder where this skill is installed) | Print the guardrails, and the review block, with the placeholders filled; writes nothing |
 
-Every `gh api` call is a GET request: never pass `-X` or `--method` with another method, never pass `-f`, `-F`, `--raw-field`, `--field` or `--input`, which make `gh api` send a POST, and never call `gh api graphql`, which always sends a POST.
+`gh api` is not pre-approved, because an allow-list cannot limit it to reads, so the host asks the user before each call. Every call is a GET request: never pass `-X` or `--method` with another method, never pass `-f`, `-F`, `--raw-field`, `--field` or `--input`, which make `gh api` send a POST, and never call `gh api graphql`, which always sends a POST. If a call is refused, say in the reply what was not read, and never present the result as complete without it.
 
 Permission: the host's gh sign-in with read access to the repository. This skill never handles credential values and posts, sends, labels or edits nothing.
 

@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -189,8 +190,32 @@ func CheckDir(dir string) []string {
 	if at, ok := fm["allowed-tools"]; ok {
 		if _, isString := at.(string); !isString {
 			problem("S16: allowed-tools must be a space-separated string")
+		} else if tool := preapprovesGhAPI(at.(string)); tool != "" {
+			// C1 is this repository's own rule, not the specification's.
+			problem("C1: allowed-tools pre-approves gh api through %s, and an allow-list cannot limit gh api to reads", tool)
 		}
 	}
 
 	return problems
+}
+
+// bashToolRe matches a Bash entry of an allowed-tools value, with the command
+// pattern in its brackets when it has one.
+var bashToolRe = regexp.MustCompile(`\bBash\b(?:\(([^)]*)\))?`)
+
+// preapprovesGhAPI returns the first Bash entry of an allowed-tools value that
+// lets a gh api call run without asking, or "" when none does (#137). A
+// pattern with a wildcard allows every command that starts with the text
+// before it, so one shorter than "gh api" covers it too.
+func preapprovesGhAPI(tools string) string {
+	const api = "gh api"
+	for _, m := range bashToolRe.FindAllStringSubmatch(tools, -1) {
+		pattern := strings.ToLower(strings.Join(strings.Fields(m[1]), " "))
+		prefix, _, wild := strings.Cut(pattern, "*")
+		prefix = strings.TrimSpace(strings.TrimSuffix(prefix, ":"))
+		if prefix == "" || strings.HasPrefix(prefix, api) || wild && strings.HasPrefix(api, prefix) {
+			return m[0]
+		}
+	}
+	return ""
 }

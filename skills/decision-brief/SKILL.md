@@ -1,7 +1,7 @@
 ---
 name: decision-brief
 description: Turn a list of open choices (review findings that need a ruling, plan questions, scope questions) into a plain-English brief a person can answer quickly. For each real decision it says what the question means, gives two to four lettered options with what each costs, and one recommendation, and marks what it could not check. Read-only, so it decides nothing and changes nothing on GitHub. Use when someone asks "what do I need to decide?", "explain the options", "give me options with trade-offs" or "what do you recommend?", or before handing a person more than one choice.
-allowed-tools: Bash(gh repo view:*), Bash(gh issue view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api:*), Bash(git fetch), Bash(git fetch origin), Bash(git show:*), Bash(git diff:*), Bash(git log:*)
+allowed-tools: Bash(gh repo view:*), Bash(gh issue view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(git fetch), Bash(git fetch origin), Bash(git show:*), Bash(git diff:*), Bash(git log:*)
 compatibility: Requires git, and the GitHub CLI (gh) signed in with read access when the decisions come from issues or pull requests. Read-only on GitHub. No file writes; `git fetch` can update local Git refs.
 license: MIT
 metadata:
@@ -26,11 +26,11 @@ These are the only commands this skill runs. None writes to GitHub or to the wor
 |---|---|
 | `gh repo view` | Confirm the repository and its default branch |
 | `gh issue view <N> --comments` | Read an issue and all its comments, where decisions and earlier answers often sit |
-| `gh pr view <N>`, `gh pr diff <N>` | Read a pull request and the code a decision rests on |
-| `gh api --paginate repos/<owner>/<repo>/...` | Read a pull request's reviews (`pulls/<N>/reviews`), inline comments (`pulls/<N>/comments`) and conversation (`issues/<N>/comments`), every page (GET requests only) |
+| `gh pr view <N>`, `gh pr view <N> --json reviews,comments`, `gh pr diff <N>` | Read a pull request, its reviews and conversation, and the code a decision rests on |
+| `gh api --paginate repos/<owner>/<repo>/pulls/<N>/comments` | Read a pull request's inline review comments, every page (GET requests only; the host asks first) |
 | `git fetch`, `git show <commit>:<path>`, `git diff`, `git log` | Read the code at a commit |
 
-Every `gh api` call is a GET request: never pass `-X` or `--method` with another method, never pass `-f`, `-F`, `--raw-field`, `--field` or `--input`, which make `gh api` send a POST, and never call `gh api graphql`, which always sends a POST.
+`gh api` is not pre-approved, because an allow-list cannot limit it to reads, so the host asks the user before each call. Every call is a GET request: never pass `-X` or `--method` with another method, never pass `-f`, `-F`, `--raw-field`, `--field` or `--input`, which make `gh api` send a POST, and never call `gh api graphql`, which always sends a POST. If a call is refused, say in the reply what was not read, and never present the result as complete without it.
 
 Permission: the host's gh sign-in with read access to the repository. This skill never handles credential values and posts, labels, closes or edits nothing.
 
