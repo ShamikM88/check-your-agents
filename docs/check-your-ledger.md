@@ -62,4 +62,19 @@ It writes its working files to a temporary folder and deletes them. If you keep 
 
 ## What it cannot tell you
 
-It checks that the ledger follows the protocol. It cannot tell you whether the work the ledger describes is any good, and it cannot check a ledger in a private repository you have no read access to. The [reference ledger](reference-ledger.md)'s live issues are in a private sandbox until it opens (#41), so nobody outside can run this against them yet.
+It checks that the ledger follows the protocol. It cannot tell you whether the work the ledger describes is any good, and it cannot check a ledger in a private repository you have no read access to.
+
+## Try it on the reference ledger
+
+The live issues of the [reference ledger](reference-ledger.md) are public, so you can run the check on them. Parts 1 and 3 pass as they are:
+
+```bash
+go run ./cmd/cya-check ledger ShamikM88/check-your-agents-sandbox 1
+go run ./cmd/cya-check ledger ShamikM88/check-your-agents-sandbox 80
+```
+
+Part 2 continues part 1, so its first entry cites one that is in part 1. Tell the check to allow that:
+
+```bash
+go run ./cmd/cya-check ledger --allow-external-cites ShamikM88/check-your-agents-sandbox 2
+```

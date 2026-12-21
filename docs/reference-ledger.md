@@ -12,8 +12,7 @@ its task over. A report turns out to be wrong and is corrected in the open. Two 
 makes the final call. Then the ledger fills up and moves to a second issue. Each entry is followed by a line saying what
 it shows.
 
-The live ledger is in the sandbox, which is private until the release (#41), so its links open only for people
-with access until then. It is in three issues:
+The live ledger is in the sandbox, which is public. It is in three issues:
 - [Reference ledger, part 1](https://github.com/ShamikM88/check-your-agents-sandbox/issues/1);
 - [Reference ledger, part 2](https://github.com/ShamikM88/check-your-agents-sandbox/issues/2);
 - [Reference ledger, part 3](https://github.com/ShamikM88/check-your-agents-sandbox/issues/80), the cases protocol 0.2
