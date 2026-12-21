@@ -14,6 +14,9 @@
 //   - D4: an empty compatibility fails ("Must be 1-500 characters if
 //     provided"). The validator passes it, so an empty compatibility is a
 //     known disagreement and never appears in a cross-checked folder.
+//
+// C1 is this repository's own rule (#137), which the validator does not have:
+// allowed-tools may not pre-approve gh api.
 package skillfmt
 
 import (
