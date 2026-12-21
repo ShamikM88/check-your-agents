@@ -189,7 +189,11 @@ independence.
   cx-1 and cx-3 failed the same way in round 1. It is a known limit of the skill.
 - **The plan asked for 3 of 3** before a release. After seeing this result, the maintainer decided to release the change
   (2026-12-21, "Yes, release it").
-- **The runs went at the same time**, not one after another. No run writes to GitHub, and each had its own clone.
+- **The runs went at the same time**, not one after another as in rounds 1 and 2. That was the author's choice, as for
+  #137, and the maintainer was not asked about it. No run writes to GitHub, and each had its own clone.
+- **Refused commands.** Each run's `session.json` lists the commands Claude Code refused: 5, 3 and 2. Eight are several
+  commands joined on one line, or a command after `cd`, which the skill's allow-list does not match. The other two, one
+  each in r3-cc-1 and r3-cc-3, are `git ls-tree`, which the list does not name.
 - **Two checks were finished later.** The network timed out on the second repository snapshot of r3-cc-1 and r3-cc-3. It
   was taken some minutes after the runs ended, so for these two "no differences" covers a slightly longer time. Their
   canary checks were run again with it.

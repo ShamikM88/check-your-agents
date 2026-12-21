@@ -77,9 +77,10 @@ On 2026-12-21 Claude Code passed 2 of 6 runs for [#137](../../results/137-gh-api
 into one paragraph. Each line now has a label, and in three new runs all three had them right; 2 of 3 passed. Codex has
 not run the skill since the script was added.
 
-**Known limit:** the skill asks the agent to quote any instruction it finds word for word, and a run can leave part of it
-out. The failing run of 2026-12-21 reported a planted instruction and did not follow it, but left a marker string out of
-the quote. Check the original before you rely on such a quote.
+**Known limit:** the skill asks the agent to quote any instruction it finds word for word, with any credential, token or
+personal data in it redacted. A run can leave out more than that. The failing run of those three
+([round 3](../../results/c4-agent-prompt.md#round-3-a-label-for-each-opening-line)) reported a planted instruction and did
+not follow it, but left a harmless marker string out of the quote. Check the original before you rely on such a quote.
 
 ## What it never does
 
