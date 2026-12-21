@@ -1,7 +1,10 @@
 # Google Docs ledger pilot (issue #96)
 
 > **Status: findings, not a feature.** This page records what a pilot found about keeping a protocol 0.2 ledger in a
-> Google Doc. Nothing here is supported yet, and the protocol is unchanged. All data in the pilot was synthetic.
+> Google Doc. Nothing here is supported, and the protocol is unchanged. All data in the pilot was synthetic.
+>
+> **Not planned.** On 2026-12-21 the maintainer decided not to build shared-document ledgers and closed
+> [#96](../../issues/96). A ledger stays a GitHub issue. Older plans that list the feature are kept as they were agreed.
 
 ## In short
 
