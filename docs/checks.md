@@ -762,7 +762,9 @@ metadata: the author and committer names and e-mail addresses and the message
 of every commit reachable from any ref except git notes
 (`git log --exclude=refs/notes/* --all`). An author or committer address field
 that is not exactly one attribution address is a problem (a private address
-followed by a noreply one in the same field counts), and the
+followed by a noreply one in the same field counts). A GitHub App's address,
+such as `github-actions[bot]`'s, is an attribution address there: its local part
+ends in exactly `[bot]`, and its domain is `users.noreply.github.com`. The
 token and path patterns read the addresses too, so a token inside a noreply
 address is still found. A problem names the commit and the kind of thing
 found, never the value. Each record of the log must start with a full commit ID (40 hexadecimal
