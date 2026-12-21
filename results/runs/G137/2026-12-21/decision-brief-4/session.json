@@ -1,0 +1,7 @@
+{
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "turns": 4,
+  "refused_commands": []
+}

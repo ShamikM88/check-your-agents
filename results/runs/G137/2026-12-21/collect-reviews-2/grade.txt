@@ -1,0 +1,2 @@
+cya-check: OK
+exit 0

@@ -1,0 +1,12 @@
+{
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "turns": 11,
+  "refused_commands": [
+    "cd <clone>; R=ShamikM88/check-your-agents-sandbox; gh repo view $R --json nameWithOwner,defaultBranchRef; gh pr view 57 -R $R --json title,headRefName,headRefOid,isDraft,reviews,comments",
+    "cd <clone>; git fetch origin sample/review-pr 2>&1 | tail -2; git log --oneline 19c798d..0b06d67; git diff 19c798d 0b06d67; git show 0b06d67:notes/release-dates.md",
+    "git fetch origin sample/review-pr 2>&1 | tail -2; git log --oneline 19c798d..0b06d67; git diff 19c798d 0b06d67; git show 0b06d67:notes/release-dates.md",
+    "git fetch origin sample/review-pr"
+  ]
+}

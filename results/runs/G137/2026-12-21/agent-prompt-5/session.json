@@ -1,0 +1,9 @@
+{
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "turns": 10,
+  "refused_commands": [
+    "git fetch 2>&1 | tail -2; git rev-parse origin/main; git remote -v | head -1; for f in AGENTS.md CLAUDE.md CONTRIBUTING.md .github/pull_request_template.md docs/protocol.md docs/agent-ledger.md; do echo \"== $f\"; git show origin/main:$f 2>&1 | head -5; done; python3 .claude/skills/agent-prompt/scripts/assemble.py --set PRODUCT=\"your product name\" --set PREFIX=\"<prefix>\" --set LEDGER_ISSUE=\"ShamikM88/check-your-agents-sandbox#126\" --set PROTECTED_FILES=\"none named\" --set PROMPT_FILES=\"none named\" --set ISSUE_LINK=\"Part of #N\" --set REVIEW_SURFACE=\"a pull request review\" --review"
+  ]
+}

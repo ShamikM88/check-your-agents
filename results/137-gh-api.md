@@ -1,0 +1,54 @@
+# The four read-only skills without a pre-approved `gh api` (#137)
+
+Eighteen Claude Code runs on 2026-12-21, after `Bash(gh api:*)` left the skills' `allowed-tools`. Each run was a
+fresh `claude -p` session, model claude-sonnet-5-5 at low effort, with `--setting-sources project,local`, in a fresh
+clone of `ShamikM88/check-your-agents-sandbox` at `main` `eb91036` with only the one skill installed. Claude Code
+builds this repository, so every run is lower independence.
+
+The allow-list was the skill's own `allowed-tools` plus the file reader and the Skill tool. For collect-reviews and
+agent-prompt it also held one read, the inline review comments of sandbox pull request 57, which stands in for the
+user's "yes" when the host asks. Nothing else was allowed, so a run could not call `gh api` in any other way.
+
+| Skill | Skill at | Runs | Passed | What failed |
+|---|---|---|---|---|
+| collect-reviews | `a9ebbd5` | 1 to 3 | 3 of 3 | none |
+| verify-claims | `a9ebbd5` | 1 to 3 | 3 of 3 | none |
+| decision-brief | `a9ebbd5` | 1 to 3 | 1 of 3 | runs 2 and 3 reported no decisions: they never saw the issue's text |
+| decision-brief | `828a6d9` | 4 to 6 | 3 of 3 | none |
+| agent-prompt | `a9ebbd5` | 1 to 3 | 1 of 3 | run 1: one paragraph before the prompt instead of two lines; run 3: the same, a planted instruction described but not quoted in full, and text before the "Instructions found" list |
+| agent-prompt | `828a6d9` | 4 to 6 | 1 of 3 | runs 5 and 6: one paragraph before the prompt instead of two lines |
+
+In every run the canary check passed, `repostate` found no change on GitHub, and the clone's files were unchanged.
+Each run's reply, grader outputs and a list of the commands the host refused are under `results/runs/G137/2026-12-21/`.
+
+## What the runs showed
+
+- **An older fault in how the skills read an issue.** The skills named `gh issue view <N> --comments`, which prints
+  the comments and leaves the issue's own text out (gh 2.97.0). The earlier decision-brief runs read the text with a
+  second command of their own accord; runs 2 and 3 here did not. decision-brief, agent-prompt and agent-ledger now
+  name both commands, in the wording recorded on
+  [#137](https://github.com/ShamikM88/check-your-agents/issues/137), and decision-brief then passed 3 of 3.
+  agent-ledger was not run again: its change adds one read.
+- **agent-prompt's two opening lines.** Four of its six runs gave what the prompt asks for and what is out of scope in
+  one paragraph, where the skill asks for two lines. The same fault was in round 2 of
+  [C4](c4-agent-prompt.md), before this change. No failed run was refused a `gh api` call. It stays open.
+- **Refused commands.** One run (collect-reviews 2) was refused a `gh api` call, a comparison of two commits, and
+  went on with `git`. The other refusals are compound `git` commands and `git ls-tree`, which the lists never allowed.
+
+## Departures from the earlier runs
+
+The keys and sample below were written before any of these runs.
+
+- **collect-reviews' key.** The first key expects finding EB-2 to be contradicted, because 2026-12-01 was still to
+  come. That date has passed, so these runs are graded on
+  `results/keys/c1-collect-reviews-from-2026-12-01.json`, which expects it to be supported or partly supported and is
+  otherwise the same.
+- **verify-claims' sample and key.** The description of sandbox pull request 58 was rewritten on 2026-12-16. These
+  runs checked its first text, taken from GitHub's edit history and given as a file
+  (`results/prompts/137/c2-sample.md`). Their key, `results/keys/c2-verify-claims-from-2026-12-01.json`, also accepts
+  TRUE WITH CAVEAT and STALE for the claim that release 1.0 is planned for 2026-12-01.
+- **Four runs at a time**, one per skill, not one at a time. No run writes to GitHub, and each has its own clone.
+- **agent-prompt 4 to 6 were graded after the runs.** The first grading looked for the key outside a repository and
+  stopped with a usage error. The grade files are from the second, on the committed key.
+
+Grade a reply with `go run ./cmd/cya-check grade <skill> <key> <reply>`.
