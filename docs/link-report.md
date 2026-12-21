@@ -6,6 +6,7 @@ Date: 2026-11-29
 |---|---|---|
 | https://agents.md/ | 200 | https://agents.md/ |
 | https://arxiv.org/abs/2606.09863 | 200 | https://arxiv.org/abs/2606.09863 |
+| https://claude.com/docs/plugins/pre-submission-checklist | 200 | https://claude.com/docs/plugins/pre-submission-checklist |
 | https://dev.to/vinzenz_eiberger/i-checked-101-tests-pass-claims-from-my-ai-coding-agents-35-werent-true-h6n | 200 | https://dev.to/vinzenz_eiberger/i-checked-101-tests-pass-claims-from-my-ai-coding-agents-35-werent-true-h6n |
 | https://github.com/Blackstonehealth/multi-agent-ledger | 200 | https://github.com/Blackstonehealth/multi-agent-ledger |
 | https://github.com/JosephIvon/multi-agent-coordinator | 200 | https://github.com/JosephIvon/multi-agent-coordinator |
@@ -42,3 +43,6 @@ The four `check-your-agents-sandbox` rows keep the status they had when the sand
 report was regenerated after this repository went public and v0.2.0 was tagged; the sandbox is still private until
 GitHub Support finishes the purge (#41), so a fetch returns 404. The report is regenerated again when the sandbox is
 public (#41).
+
+The row for `https://claude.com/docs/plugins/pre-submission-checklist` was added on 2026-12-21 from a fetch that day. The rest of the
+report was not regenerated: a fetch now would record 404 for the sandbox rows explained above.

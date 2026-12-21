@@ -16,7 +16,7 @@ I/O error.
 From the repository root:
 
 ```bash
-go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + plugin + words + results + guide + release + links + scan
+go run ./cmd/cya-check all                                   # entries + frozen + skills + skilldocs + plugin + pluginpkg + words + results + guide + release + links + scan
 go run ./cmd/cya-check entries <ledger.md>                   # E2-E9 (E10, E11 under 0.2), entry shapes
 go run ./cmd/cya-check entries <ledger.md> --protocol 0.1     # the ledger's protocol version (default 0.1)
 go run ./cmd/cya-check entries <ledger.md> --exported        # + entries that cite outside issues
@@ -45,6 +45,8 @@ go run ./cmd/cya-check skillzip build <out.zip> [root]          # the release zi
 go run ./cmd/cya-check skillzip check <zip> [root]              # a zip holds exactly the files of the published skills
 go run ./cmd/cya-check plugin [root]                           # the plugin marketplace files agree with skills/
 go run ./cmd/cya-check plugin --tag <vX.Y.Z> [root]            # a release tag matches the plugin version
+go run ./cmd/cya-check pluginpkg build <dir> [root]            # the small package for Anthropic's plugin directory
+go run ./cmd/cya-check pluginpkg check <dir> [root]            # a package matches the repository and the directory's limits
 go run ./cmd/cya-check grade <kind> <key> <reply.md>           # grade a companion-skill or cold-reader run against its key
 go run ./cmd/cya-check guide [--write]                         # docs/compatibility.md matches what results/*.json generate
 ```
@@ -53,7 +55,7 @@ go run ./cmd/cya-check guide [--write]                         # docs/compatibil
 examples in the protocol double as a conformance ledger), on
 `docs/reference-ledger.md` with `--exported`, and on each `skills/*/SKILL.md`
 that shows worked examples with `--allow-external-cites`; frozen, skills
-(skipped with a pass when `skills/` is absent), skilldocs (skipped likewise), plugin,
+(skipped with a pass when `skills/` is absent), skilldocs (skipped likewise), plugin, pluginpkg,
 words, results (skipped with a pass when there is no `results/*.json`), guide (skipped likewise), release, links and scan. The scan
 reads `git ls-files` (excluding only `testdata/scan/`, the scan's own fixtures,
 which deliberately carry fake tokens) and allows attribution addresses.
@@ -1296,8 +1298,8 @@ root (#81). `.claude-plugin/marketplace.json` lists the plugin, and its
 `skills` list names the published skills; `.claude-plugin/plugin.json` is the
 plugin's manifest. The format follows Claude Code's plugin documentation, read
 on 2026-12-05. That list is the one place a skill is published: the release
-zip (Check 17) reads it too. The skills not yet published are named in the
-check's drafts list (`agent-prompt` and `decision-brief`, for 0.3).
+zip (Check 17) and the directory package (Check 20) read it too. The skills
+not yet published are named in the check's drafts list, empty since 0.3.
 
 `plugin` fails when either file is missing or is not valid JSON; the
 marketplace has no name or `owner.name`, or other than one plugin entry; the
@@ -1392,6 +1394,33 @@ forms below; anything else is not promised.
   assertion's list item; one indented to the text is inside it. Entries in a
   block quote are not read as entries.
 
+## Check 20: plugin directory package (`pluginpkg`)
+
+Anthropic's plugin directory reads a plugin from a folder of at most 512
+files, and this repository holds more. `pluginpkg build <dir>` writes a small
+package instead (#138): `.claude-plugin/plugin.json`, the published skills
+(the marketplace list, as for Check 17), `LICENSE`, and the package's own
+`README.md` and `.claude-plugin/icon.png`, whose sources are
+`plugin/README.md` and `plugin/icon.png`. The folder must be missing or empty.
+
+`pluginpkg check <dir>` fails when a file of the package is missing, extra or
+different from the repository's copy, or is not a regular file. It also fails
+on the directory's limits: more than 512 files; a file of 256 KiB or more other
+than the icon; a system file such as `.DS_Store`; a name that Windows or macOS
+refuses, or two that differ only by case; a README of fewer than 40 words
+outside code blocks; an icon that is not a square PNG of 512 to 2048 px, is 2
+MB or larger, or has bytes after the end of the image. Three rules are this
+repository's own: every file but the icon is text, though the directory takes
+other images and fonts; the README names every published skill, since the
+directory scans for behaviour a plugin does not disclose, and it has no
+relative link. The limits are from the directory's [pre-submission
+checklist](https://claude.com/docs/plugins/pre-submission-checklist) and
+`claude plugin validate`, read on 2026-12-21. The directory runs more checks
+than these, a safety scan and a policy review among them.
+
+`all` builds the package in a temporary folder and checks it. The release
+workflow publishes it on the `plugin` branch.
+
 ## CI
 
 `.github/workflows/checks.yml` runs on every pull request and on pushes to
@@ -1406,7 +1435,10 @@ Check 4. A `secrets` job checks out the full history, runs gitleaks 8.30.1 over 
 tagged commit it runs `go vet ./...`, `go test ./...` and `cya-check all`,
 checks the tag matches the plugin version with `plugin --tag`, builds `check-your-agents-skills-<tag>.zip` with `skillzip build`, checks it
 with `skillzip check`, writes its SHA-256 checksum, and attaches both to the
-tag's GitHub Release, creating the release if it does not exist. A test
+tag's GitHub Release, creating the release if it does not exist. Last, it
+builds and checks the plugin directory package (Check 20) and pushes it to the
+`plugin` branch as an ordinary commit, never a forced one, or does nothing when
+the branch already holds it. A test
 fails if the workflow's trigger is anything but a `v*` tag push, if it
 attaches before it checks, or if it builds before the plugin version check.
 

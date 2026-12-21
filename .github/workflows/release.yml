@@ -3,7 +3,9 @@ name: release
 # Runs only when a version tag is pushed (issue #80). It checks the tagged
 # commit, checks the tag matches the plugin version (#81), builds the zip of
 # the published skills from it, checks the zip against skills/, and attaches
-# the zip and its SHA-256 checksum to that tag's release.
+# the zip and its SHA-256 checksum to that tag's release. It then publishes the
+# small package that Anthropic's plugin directory reads on the plugin branch
+# (#138).
 on:
   push:
     tags: ["v*"]
@@ -49,3 +51,31 @@ jobs:
             gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" \
               --notes "The skills at $GITHUB_REF_NAME. Unzip into .claude/skills/ (Claude Code) or .agents/skills/ (Codex); check the download with: sha256sum -c check-your-agents-skills-$GITHUB_REF_NAME.zip.sha256"
           fi
+      - name: Build the plugin directory package
+        run: go run ./cmd/cya-check pluginpkg build "$RUNNER_TEMP/package"
+      - name: Check the package against the repository and the directory's limits
+        run: go run ./cmd/cya-check pluginpkg check "$RUNNER_TEMP/package"
+      - name: Publish the package on the plugin branch
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          # The commit is made from the package folder with an index of its own,
+          # so the branch holds the package and nothing else. An ordinary push:
+          # if the branch has moved since it was read, the push is refused.
+          set -o pipefail
+          export GIT_INDEX_FILE="$RUNNER_TEMP/package-index"
+          git --git-dir="$PWD/.git" --work-tree="$RUNNER_TEMP/package" -C "$RUNNER_TEMP/package" add --all -f .
+          tree=$(git write-tree)
+          parent=$(git ls-remote origin refs/heads/plugin | cut -f1)
+          if [ -n "$parent" ]; then
+            git fetch --no-tags --depth=1 origin refs/heads/plugin
+            if [ "$(git rev-parse "$parent^{tree}")" = "$tree" ]; then
+              echo "The plugin branch already holds this package."
+              exit 0
+            fi
+          fi
+          commit=$(git commit-tree "$tree" ${parent:+-p "$parent"} -m "Plugin package for $GITHUB_REF_NAME" -m "Built from $GITHUB_SHA by the release workflow.")
+          git push origin "$commit:refs/heads/plugin"
