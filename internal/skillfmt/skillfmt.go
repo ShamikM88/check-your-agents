@@ -211,9 +211,14 @@ var ghAPIRe = regexp.MustCompile(`(?:^|[\s/])gh(?:\.exe)?\s+api(?:$|\s+(.*))`)
 // ghCutRe matches a prefix that stops at gh, or part of the way into "api".
 var ghCutRe = regexp.MustCompile(`(?:^|[\s/])gh(?:\.exe)?(?:\s+ap?)?$`)
 
-// wrapperRe matches a prefix that is only a program that runs the command or
-// the code given to it, with or without flags, numbers and settings.
-var wrapperRe = regexp.MustCompile(`^(?:\S*/)?(?:env|command|exec|eval|sudo|xargs|nohup|nice|time|timeout|bash|sh|zsh|cmd|powershell|pwsh|python[\d.]*|py|node|deno|bun|perl|ruby|php)(?:\.exe)?(?:\s+(?:[-/]\S*|\d\S*|\w+=\S*))*$`)
+// wrapperRe matches a prefix that starts with a program whose work is to run
+// another command. What follows it is not read: options, their values and the
+// command itself cannot be told apart safely, so any wildcard is refused.
+var wrapperRe = regexp.MustCompile(`^(?:\w+=\S*\s+)*(?:\S*/)?(?:env|command|exec|eval|sudo|xargs|nohup|nice|time|timeout)(?:\.exe)?(?:\s|$)`)
+
+// interpreterRe matches a prefix that starts with a shell or a language and
+// does not go on to name a script file.
+var interpreterRe = regexp.MustCompile(`^(?:\w+=\S*\s+)*(?:\S*/)?(?:bash|sh|zsh|cmd|powershell|pwsh|python[\d.]*|py|node|deno|bun|perl|ruby|php)(?:\.exe)?(?:\s+[-/]|$)`)
 
 // preapprovesGhAPI returns the first Bash entry of an allowed-tools value that
 // lets a gh api call run without asking, or "" when none does (#137). A
@@ -239,7 +244,7 @@ func preapprovesGhAPI(tools string) string {
 		// A single word cut short, such as "g*" or "/usr/bin/*".
 		word := prefix[strings.LastIndex(prefix, "/")+1:]
 		short := !strings.Contains(prefix, " ") && strings.HasPrefix("gh", word)
-		if short || ghCutRe.MatchString(prefix) || wrapperRe.MatchString(prefix) {
+		if short || ghCutRe.MatchString(prefix) || wrapperRe.MatchString(prefix) || interpreterRe.MatchString(prefix) {
 			return m[0]
 		}
 	}

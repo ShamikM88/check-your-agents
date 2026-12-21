@@ -11,8 +11,9 @@ import (
 // issueCommentsRe matches a gh issue view command that asks for comments.
 var issueCommentsRe = regexp.MustCompile("`gh issue view ([^`]*?) ?--comments[^`]*`|the same with `--comments`")
 
-// issuePlainRe matches one that prints the issue's own text.
-var issuePlainRe = regexp.MustCompile("`gh issue view [^`]*`")
+// issuePlainRe matches one that prints the issue's own text: no option but
+// the repository.
+var issuePlainRe = regexp.MustCompile("`gh issue view <[^>`]+>(?: --repo <owner/repo>)?`")
 
 // readsCommentsOnly reports whether a table row names the comments command
 // without the plain one before it.
@@ -21,12 +22,7 @@ func readsCommentsOnly(line string) bool {
 	if !strings.HasPrefix(strings.TrimSpace(line), "|") || at == nil {
 		return false
 	}
-	for _, cmd := range issuePlainRe.FindAllString(line[:at[0]], -1) {
-		if !strings.Contains(cmd, " --") || strings.HasSuffix(cmd, " --repo <owner/repo>`") {
-			return false
-		}
-	}
-	return true
+	return !issuePlainRe.MatchString(line[:at[0]])
 }
 
 func TestReadsCommentsOnly(t *testing.T) {
