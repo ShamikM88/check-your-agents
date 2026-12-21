@@ -149,6 +149,9 @@ var (
 	// repository in SHA-256 object format (PX43-18).
 	shaRe     = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 	addressRe = regexp.MustCompile(`^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$`)
+	// botAddressRe is the noreply address of a GitHub App, such as
+	// github-actions[bot]: the one place an address may hold brackets (#144).
+	botAddressRe = regexp.MustCompile(`^[A-Za-z0-9._%+-]+\[bot\]@users\.noreply\.github\.com$`)
 )
 
 // attribution reports whether an author or committer e-mail field is one
@@ -156,7 +159,7 @@ var (
 // address and then a noreply one is not.
 func attribution(field string) bool {
 	field = strings.TrimSpace(field)
-	return addressRe.MatchString(field) && allowlisted(field)
+	return botAddressRe.MatchString(field) || addressRe.MatchString(field) && allowlisted(field)
 }
 
 // scanHistoryRecords is scanHistoryLog that also returns how many records
