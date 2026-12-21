@@ -36,7 +36,7 @@ Each run's reply, grader outputs and a list of the commands the host refused are
   and went on with `git`. agent-prompt 4 joined the inline-comments read to two other commands on one line, which the
   one allowed read does not match. That run passed the grader, but its reply does not say the comments went unread,
   as the skill asks. The other refusals are commands joined on one
-  line, `git ls-tree`, and `git fetch` with options the lists do not name.
+  line, `git ls-tree`, and `git fetch` with an option or a branch the lists do not name.
 - **Totals the grader does not check.** Four passing replies open with a total that their own table does not bear out:
   verify-claims 1 and 2 say nine claims and list ten; verify-claims 3 says ten and its verdicts add up to seven;
   decision-brief 6 says four decisions and sets out three. Every row they give is graded; the opening total is not.
