@@ -3,9 +3,47 @@ package skillfmt
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
+
+// issueCommentsRe matches a gh issue view command that asks for comments.
+var issueCommentsRe = regexp.MustCompile("`gh issue view ([^`]*?) ?--comments[^`]*`|the same with `--comments`")
+
+// issuePlainRe matches one that prints the issue's own text.
+var issuePlainRe = regexp.MustCompile("`gh issue view [^`]*`")
+
+// readsCommentsOnly reports whether a table row names the comments command
+// without the plain one before it.
+func readsCommentsOnly(line string) bool {
+	at := issueCommentsRe.FindStringIndex(line)
+	if !strings.HasPrefix(strings.TrimSpace(line), "|") || at == nil {
+		return false
+	}
+	for _, cmd := range issuePlainRe.FindAllString(line[:at[0]], -1) {
+		if !strings.Contains(cmd, "--comments") && !strings.Contains(cmd, "--json") {
+			return false
+		}
+	}
+	return true
+}
+
+func TestReadsCommentsOnly(t *testing.T) {
+	for line, want := range map[string]bool{
+		"| `gh issue view <N> --comments` | Read an issue |":                               true,
+		"| `gh pr view <N>`, then `gh issue view <N> --comments` | Read |":                 true,
+		"| `gh issue view <N> --json title`, then `gh issue view <N> --comments` | Read |": true,
+		"| `gh issue view <N> --comments`, then `gh issue view <N>` | Read |":              true,
+		"| `gh issue view <N>`, then `gh issue view <N> --comments` | Read |":              false,
+		"| `gh issue view <N>`, then the same with `--comments` | Read |":                  false,
+		"| `gh issue view <N>` | Read |":                                                   false,
+	} {
+		if got := readsCommentsOnly(line); got != want {
+			t.Errorf("readsCommentsOnly(%q) = %v, want %v", line, got, want)
+		}
+	}
+}
 
 // #137: `gh issue view <N> --comments` prints only the comments, not the
 // issue's own text, so a skill that names it must also name the plain command.
@@ -22,7 +60,7 @@ func TestSkillsReadTheIssueTextToo(t *testing.T) {
 				t.Fatal(err)
 			}
 			for i, line := range strings.Split(string(b), "\n") {
-				if strings.HasPrefix(line, "| `gh issue view ") && strings.Contains(line, "--comments`") && !strings.Contains(line, "`, then ") {
+				if readsCommentsOnly(line) {
 					t.Errorf("%s:%d names --comments without the command that prints the issue's text", f, i+1)
 				}
 			}

@@ -40,6 +40,17 @@ func TestSkill_C1_NoPreapprovedGhAPI(t *testing.T) {
 		"Bash()",
 		"Bash",
 		"Read, Bash",
+		"Bash(/usr/bin/gh api:*)",
+		"Bash(/usr/bin/gh:*)",
+		"Bash(/usr/bin/*)",
+		"Bash(gh.exe api:*)",
+		`Bash("C:/Program Files/GitHub CLI/gh.exe" api:*)`,
+		"Bash(env gh api:*)",
+		"Bash(GH_HOST=example.com gh api:*)",
+		"Bash(command gh:*)",
+		"Bash(env:*)",
+		"Bash(bash -c:*)",
+		"Bash(sudo *)",
 	} {
 		if p := skillWithTools(t, tools); len(p) != 1 || !strings.Contains(p[0], "C1") {
 			t.Errorf("allowed-tools %q: problems = %q, want one C1 problem", tools, p)
@@ -52,6 +63,10 @@ func TestSkill_C1_NoPreapprovedGhAPI(t *testing.T) {
 		"Bash(python3 .claude/skills/demo/scripts/run.py:*)",
 		"Read Grep",
 		"BashOutput",
+		"Bash(gh api)", // the exact command alone, which calls nothing
+		"Bash(git log --grep=high:*)",
+		"Bash(/usr/bin/git log:*)",
+		"Bash([DateTime]::UtcNow.ToString:*)",
 	} {
 		if p := skillWithTools(t, tools); len(p) != 0 {
 			t.Errorf("allowed-tools %q: problems = %q, want none", tools, p)
