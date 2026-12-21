@@ -1404,18 +1404,18 @@ package instead (#138): `.claude-plugin/plugin.json`, the published skills
 
 `pluginpkg check <dir>` fails when a file of the package is missing, extra or
 different from the repository's copy, or is not a regular file. It also fails
-on the directory's limits: more than 512 files; a file of 5 MiB or more, or of
-256 KiB or more that is not an image or a font; a file that is neither text nor
-a complete PNG, JPEG or GIF, a WebP (known by its header only) or a font; a
-system file such as `.DS_Store`; a name that Windows or macOS refuses, or two
-that differ only by case; a README of fewer than 40 words outside code blocks;
-an icon that is not a square PNG of 512 to 2048 px, or is 2 MB or larger. Two
-rules are this repository's own: the README names every published skill, since
-the directory scans for behaviour a plugin does not disclose, and it has no
-relative link. The limits are from the directory's
-[pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist)
-and `claude plugin validate`, read on 2026-12-21. The directory runs more
-checks than these, a safety scan and a policy review among them.
+on the directory's limits: more than 512 files; a file of 256 KiB or more other
+than the icon; a system file such as `.DS_Store`; a name that Windows or macOS
+refuses, or two that differ only by case; a README of fewer than 40 words
+outside code blocks; an icon that is not a square PNG of 512 to 2048 px, is 2
+MB or larger, or has bytes after the end of the image. Three rules are this
+repository's own: every file but the icon is text, though the directory takes
+other images and fonts; the README names every published skill, since the
+directory scans for behaviour a plugin does not disclose, and it has no
+relative link. The limits are from the directory's [pre-submission
+checklist](https://claude.com/docs/plugins/pre-submission-checklist) and
+`claude plugin validate`, read on 2026-12-21. The directory runs more checks
+than these, a safety scan and a policy review among them.
 
 `all` builds the package in a temporary folder and checks it. The release
 workflow publishes it on the `plugin` branch.

@@ -7,18 +7,15 @@ package pluginpkg
 import (
 	"bytes"
 	"fmt"
-	"image"
-	_ "image/gif"
-	_ "image/jpeg"
 	"image/png"
 	"io/fs"
-	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/ShamikM88/check-your-agents/internal/skillzip"
@@ -29,8 +26,7 @@ import (
 // `claude plugin validate` prints, both read on 2026-12-21.
 const (
 	maxFiles     = 512
-	maxTextBytes = 256 * 1024 // a file that is not an image or a font stays under this
-	maxAnyBytes  = 5 * 1024 * 1024
+	maxTextBytes = 256 * 1024 // every file but the icon stays under this
 	minWords     = 40
 	minIcon      = 512
 	maxIcon      = 2048
@@ -161,33 +157,21 @@ func Check(root, dir string) ([]string, error) {
 	return problems, nil
 }
 
-// isImage reports whether a file is an image or a font the directory takes,
-// which its size limit for other files leaves out. It reads the bytes and not
-// the name, so a large text file cannot pass by being called .png. A WebP is
-// known by its header alone: the standard library does not decode it.
-func isImage(body []byte) bool {
-	switch kind := http.DetectContentType(body); kind {
-	case "image/png", "image/jpeg", "image/gif":
-		_, _, err := image.Decode(bytes.NewReader(body))
-		return err == nil
-	case "image/webp":
-		return true
-	default:
-		return strings.HasPrefix(kind, "font/")
-	}
-}
-
+// isText reports whether a file is text. The directory also takes images and
+// fonts, but the icon is the only one this package needs, so nothing else is
+// decoded or let past the size limit.
 func isText(body []byte) bool {
 	return utf8.Valid(body) && bytes.IndexByte(body, 0) < 0
 }
 
-var deviceRe = regexp.MustCompile(`(?i)^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)`)
+var deviceRe = regexp.MustCompile(`(?i)^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)`)
 
 // portable reports whether every part of a path is a name that both Windows
 // and macOS accept.
 func portable(name string) bool {
 	for _, part := range strings.Split(name, "/") {
-		if part == "" || strings.ContainsAny(part, `<>:"|?*\`) || strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") || deviceRe.MatchString(part) {
+		control := strings.IndexFunc(part, unicode.IsControl) >= 0
+		if part == "" || control || strings.ContainsAny(part, `<>:"|?*\`) || strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") || deviceRe.MatchString(part) {
 			return false
 		}
 	}
@@ -234,15 +218,12 @@ func limits(pkg map[string][]byte) []string {
 	names := map[string]bool{}
 	for _, name := range sortedKeys(pkg) {
 		size := len(pkg[name])
-		img := isImage(pkg[name])
 		switch {
-		case size >= maxAnyBytes:
-			add("%s: %d bytes; the directory wants every file under %d", name, size, maxAnyBytes)
 		case name == iconPath: // iconProblems checks it
-		case !img && !isText(pkg[name]):
-			add("%s: neither text nor a complete image or font the directory takes", name)
-		case !img && size >= maxTextBytes:
-			add("%s: %d bytes; the directory wants a file that is not an image or a font under %d", name, size, maxTextBytes)
+		case !isText(pkg[name]):
+			add("%s: not text; the package holds only text and its icon", name)
+		case size >= maxTextBytes:
+			add("%s: %d bytes; the directory wants a text file under %d", name, size, maxTextBytes)
 		}
 		if parts := strings.Split(name, "/"); parts[0] == "skills" {
 			names[parts[1]] = true
@@ -328,7 +309,12 @@ func readmeProblems(text string, skills map[string]bool) []string {
 	return problems
 }
 
+// iconProblems checks the icon. Its size and the size its header claims come
+// before the decoding, so that a small file cannot ask for a huge image.
 func iconProblems(body []byte) []string {
+	if len(body) >= maxIconBytes {
+		return []string{fmt.Sprintf("%s: %d bytes; the directory wants under %d", iconPath, len(body), maxIconBytes)}
+	}
 	cfg, err := png.DecodeConfig(bytes.NewReader(body))
 	if err != nil {
 		return []string{fmt.Sprintf("%s: not a PNG: %v", iconPath, err)}
@@ -336,12 +322,12 @@ func iconProblems(body []byte) []string {
 	if cfg.Width != cfg.Height || cfg.Width < minIcon || cfg.Width > maxIcon {
 		return []string{fmt.Sprintf("%s: %d by %d px; the directory wants a square of %d to %d", iconPath, cfg.Width, cfg.Height, minIcon, maxIcon)}
 	}
-	// The size is checked first, so that a header cannot ask for a huge image.
-	if _, err := png.Decode(bytes.NewReader(body)); err != nil {
+	r := bytes.NewReader(body)
+	if _, err := png.Decode(r); err != nil {
 		return []string{fmt.Sprintf("%s: not a PNG: %v", iconPath, err)}
 	}
-	if len(body) >= maxIconBytes {
-		return []string{fmt.Sprintf("%s: %d bytes; the directory wants under %d", iconPath, len(body), maxIconBytes)}
+	if r.Len() > 0 {
+		return []string{fmt.Sprintf("%s: %d bytes after the end of the image", iconPath, r.Len())}
 	}
 	return nil
 }
