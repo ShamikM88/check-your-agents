@@ -208,6 +208,17 @@ func TestCheckDirectoryLimits(t *testing.T) {
 		{"an http link", map[string]string{"plugin/README.md": page(60, "[a](http://example.com) [b](#top)")}, ""},
 		{"a text file named as an image", map[string]string{"skills/beta/big.png": strings.Repeat("x", 256*1024)}, "big.png: 262144 bytes"},
 		{"a large real image", map[string]string{"skills/beta/big.png": icon(t, 512, 512) + strings.Repeat("x", 256*1024)}, ""},
+		{"a file of 5 MiB", map[string]string{"skills/beta/big.png": icon(t, 512, 512) + strings.Repeat("x", 5*1024*1024)}, "big.png: "},
+		{"an image cut short", map[string]string{"skills/beta/a.png": icon(t, 512, 512)[:60]}, "a.png: neither"},
+		{"an .ico file", map[string]string{"skills/beta/a.ico": "\x00\x00\x01\x00\x01\x00"}, "a.ico: neither"},
+		{"a zip file", map[string]string{"skills/beta/a.zip": "PK\x03\x04\x00\xff"}, "a.zip: neither"},
+		{"a drawing in SVG", map[string]string{"skills/beta/a.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"}, ""},
+		{"a macOS system file", map[string]string{"skills/beta/.DS_Store": "x"}, ".DS_Store: a system file"},
+		{"a Windows system file", map[string]string{"skills/beta/thumbs.db": "x"}, "thumbs.db: a system file"},
+		{"a system folder", map[string]string{"skills/beta/__MACOSX/a.txt": "x"}, "a.txt: a system file"},
+		{"indented code does not count", map[string]string{"plugin/README.md": page(39, "\n\n    five more words in code\n")}, "39 words"},
+		{"a longer fence holds a shorter one", map[string]string{"plugin/README.md": page(39, "\n````\n```\nstill code here\n````\n")}, "39 words"},
+		{"an indented line in a paragraph counts", map[string]string{"plugin/README.md": page(39, "\n    fortieth\n")}, ""},
 		{"icon cut short", map[string]string{"plugin/icon.png": icon(t, 512, 512)[:60]}, "not a PNG"},
 		{"a relative link", map[string]string{"plugin/README.md": page(60, "[docs](docs/checks.md)")}, "docs/checks.md"},
 		{"a skill the page leaves out", map[string]string{"plugin/README.md": "alpha " + strings.Repeat("word ", 60)}, "beta"},
@@ -229,6 +240,23 @@ func TestCheckDirectoryLimits(t *testing.T) {
 			}
 			wantOne(t, p, tc.want)
 		})
+	}
+}
+
+// Names must hold on Windows and macOS.
+func TestPortableNames(t *testing.T) {
+	for name, want := range map[string]bool{
+		"skills/a/SKILL.md": true, "skills/a/console.md": true, ".claude-plugin/icon.png": true,
+		"skills/a/con.md": false, "skills/PRN/a.md": false, "skills/a/b:c.md": false,
+		"skills/a/b.": false, "skills/a /b.md": false, "skills/a/COM1.txt": false,
+	} {
+		if got := portable(name); got != want {
+			t.Errorf("portable(%q) = %v, want %v", name, got, want)
+		}
+	}
+	pkg := map[string][]byte{"skills/a/Notes.md": []byte("x"), "skills/a/notes.md": []byte("x")}
+	if p := nameProblems(pkg); len(p) != 1 || !strings.Contains(p[0], "differ only by case") {
+		t.Errorf("problems = %q, want one about names that differ only by case", p)
 	}
 }
 
