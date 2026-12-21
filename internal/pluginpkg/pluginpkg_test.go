@@ -201,6 +201,14 @@ func TestCheckDirectoryLimits(t *testing.T) {
 		{"40 words", map[string]string{"plugin/README.md": page(40, "")}, ""},
 		{"39 words", map[string]string{"plugin/README.md": page(39, "")}, "39 words"},
 		{"code does not count", map[string]string{"plugin/README.md": page(39, "\n```\nfive more words in code\n```\n")}, "39 words"},
+		{"tilde code does not count", map[string]string{"plugin/README.md": page(39, "\n~~~\nfive more words in code\n~~~\n")}, "39 words"},
+		{"a backtick line inside a tilde block", map[string]string{"plugin/README.md": page(39, "\n~~~\n```\nstill code here\n~~~\n")}, "39 words"},
+		{"a relative reference link", map[string]string{"plugin/README.md": page(60, "[docs][d]\n\n[d]: docs/ref.md\n")}, "docs/ref.md"},
+		{"a relative HTML link", map[string]string{"plugin/README.md": page(60, "<img src=\"logo.png\">")}, "logo.png"},
+		{"an http link", map[string]string{"plugin/README.md": page(60, "[a](http://example.com) [b](#top)")}, ""},
+		{"a text file named as an image", map[string]string{"skills/beta/big.png": strings.Repeat("x", 256*1024)}, "big.png: 262144 bytes"},
+		{"a large real image", map[string]string{"skills/beta/big.png": icon(t, 512, 512) + strings.Repeat("x", 256*1024)}, ""},
+		{"icon cut short", map[string]string{"plugin/icon.png": icon(t, 512, 512)[:60]}, "not a PNG"},
 		{"a relative link", map[string]string{"plugin/README.md": page(60, "[docs](docs/checks.md)")}, "docs/checks.md"},
 		{"a skill the page leaves out", map[string]string{"plugin/README.md": "alpha " + strings.Repeat("word ", 60)}, "beta"},
 		{"icon 2048", map[string]string{"plugin/icon.png": icon(t, 2048, 2048)}, ""},
@@ -252,6 +260,9 @@ func TestReleaseWorkflowPublishesThePackage(t *testing.T) {
 	var runs string
 	for _, s := range wf.Jobs["release"].Steps {
 		runs += s.Run + "\n"
+	}
+	if !strings.Contains(runs, "set -o pipefail") {
+		t.Error("release.yml: a failed read of the plugin branch must stop the step (set -o pipefail)")
 	}
 	last := -1
 	for _, want := range []string{"cya-check plugin --tag", "cya-check pluginpkg build", "cya-check pluginpkg check", "git push origin"} {
