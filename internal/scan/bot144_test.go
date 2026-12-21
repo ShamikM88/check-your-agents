@@ -46,8 +46,10 @@ func TestScanHistory_BracketsAreNotAPassElsewhere(t *testing.T) {
 		if !strings.Contains(all, "author e-mail is not a noreply address") || strings.Contains(all, "committer") {
 			t.Errorf("%s: expected the author finding and no committer finding, got %v", name, p)
 		}
-		if strings.Contains(all, addr) {
-			t.Errorf("%s: a finding must not print the address", name)
+		for _, part := range []string{addr, private, actionsBot} {
+			if strings.Contains(all, part) {
+				t.Errorf("%s: a finding must not print an address, whole or in part", name)
+			}
 		}
 	}
 }
@@ -60,7 +62,7 @@ func TestScanHistory_TokenInBotAddress(t *testing.T) {
 	if len(p) != 1 || !strings.Contains(p[0], "GitHub token") || strings.Contains(p[0], "QQQ") {
 		t.Errorf("expected one GitHub-token finding that does not print it, got %v", p)
 	}
-	if p := ScanHistoryLog(identityLog(actionsBot, actionsBot), []string{"github-actions"}); len(p) != 1 || !strings.Contains(p[0], "deny-list term 1") {
-		t.Errorf("the deny-list must still read a bot address, got %v", p)
+	if p := ScanHistoryLog(identityLog(actionsBot, actionsBot), []string{"github-actions"}); len(p) != 1 || !strings.Contains(p[0], "deny-list term 1") || strings.Contains(p[0], actionsBot) {
+		t.Errorf("the deny-list must still read a bot address and not print it, got %v", p)
 	}
 }
