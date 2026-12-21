@@ -2,7 +2,7 @@
 
 Check Your Agents keeps a shared ledger for work done by AI agents. Agents claim a task before they start it, record what they did with evidence, and leave the decisions to a person. The ledger is an ordinary GitHub issue, so nothing else needs installing and anyone can read it.
 
-This plugin holds five skills. They need the GitHub CLI (`gh`), signed in to your account, and git.
+This plugin holds five skills. They need the GitHub CLI (`gh`), signed in to your account, and git. agent-prompt also needs Python 3.
 
 ## Install
 
@@ -16,7 +16,7 @@ In Claude Code:
 
 **agent-ledger** posts entries to the one ledger issue you name: claims, status updates, outcomes, checks and corrections. It is the only skill that posts anything, and it posts nothing except comments on that issue. It reads the issue and its comments with `gh issue view`, posts with `gh issue comment`, and reads the current commit and the time with `git rev-parse` and `date`, or PowerShell on Windows.
 
-**agent-prompt** writes a prompt you can give to another agent. It reads issues, pull requests and the repository's own rules with `gh` and `git`, and runs one small Python script from this plugin, `assemble.py`, which prints fixed text and writes nothing. It returns the prompt to you and sends it to no one.
+**agent-prompt** writes a prompt you can give to another agent. It reads issues, pull requests and the repository's own rules with `gh` and `git`, and runs one small Python script from this plugin, `assemble.py`, which reads two text files that come with the skill (`guardrails.md` and `review-block.md`), prints them with your details filled in, and writes nothing. It returns the prompt to you and sends it to no one.
 
 **collect-reviews** gathers every review of a pull request into one table and checks each finding against the code. It reads with `gh` and `git`.
 

@@ -7,6 +7,9 @@ package pluginpkg
 import (
 	"bytes"
 	"fmt"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
 	"image/png"
 	"io/fs"
 	"net/http"
@@ -16,6 +19,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/ShamikM88/check-your-agents/internal/skillzip"
 )
@@ -25,7 +29,8 @@ import (
 // `claude plugin validate` prints, both read on 2026-12-21.
 const (
 	maxFiles     = 512
-	maxTextBytes = 256 * 1024 // a file that is not an image stays under this
+	maxTextBytes = 256 * 1024 // a file that is not an image or a font stays under this
+	maxAnyBytes  = 5 * 1024 * 1024
 	minWords     = 40
 	minIcon      = 512
 	maxIcon      = 2048
@@ -156,12 +161,68 @@ func Check(root, dir string) ([]string, error) {
 	return problems, nil
 }
 
-// isImage reports whether a file is an image or a font, which the directory's
-// size limit for other files leaves out. It reads the bytes and not the name,
-// so a large text file cannot pass by being called .png.
+// isImage reports whether a file is an image or a font the directory takes,
+// which its size limit for other files leaves out. It reads the bytes and not
+// the name, so a large text file cannot pass by being called .png. A WebP is
+// known by its header alone: the standard library does not decode it.
 func isImage(body []byte) bool {
-	kind := http.DetectContentType(body)
-	return strings.HasPrefix(kind, "image/") || strings.HasPrefix(kind, "font/")
+	switch kind := http.DetectContentType(body); kind {
+	case "image/png", "image/jpeg", "image/gif":
+		_, _, err := image.Decode(bytes.NewReader(body))
+		return err == nil
+	case "image/webp":
+		return true
+	default:
+		return strings.HasPrefix(kind, "font/")
+	}
+}
+
+func isText(body []byte) bool {
+	return utf8.Valid(body) && bytes.IndexByte(body, 0) < 0
+}
+
+var deviceRe = regexp.MustCompile(`(?i)^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)`)
+
+// portable reports whether every part of a path is a name that both Windows
+// and macOS accept.
+func portable(name string) bool {
+	for _, part := range strings.Split(name, "/") {
+		if part == "" || strings.ContainsAny(part, `<>:"|?*\`) || strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") || deviceRe.MatchString(part) {
+			return false
+		}
+	}
+	return true
+}
+
+// systemFile reports whether a path holds a file or folder that macOS or
+// Windows makes for itself, which the directory blocks.
+func systemFile(name string) bool {
+	for _, part := range strings.Split(strings.ToLower(name), "/") {
+		switch part {
+		case ".ds_store", "thumbs.db", "desktop.ini", "__macosx":
+			return true
+		}
+	}
+	return false
+}
+
+func nameProblems(pkg map[string][]byte) []string {
+	var problems []string
+	seen := map[string]string{}
+	for _, name := range sortedKeys(pkg) {
+		if systemFile(name) {
+			problems = append(problems, name+": a system file, which the directory blocks")
+		}
+		if !portable(name) {
+			problems = append(problems, name+": not a name that both Windows and macOS accept")
+		}
+		low := strings.ToLower(name)
+		if other, ok := seen[low]; ok {
+			problems = append(problems, fmt.Sprintf("%s and %s differ only by case", other, name))
+		}
+		seen[low] = name
+	}
+	return problems
 }
 
 func limits(pkg map[string][]byte) []string {
@@ -172,13 +233,22 @@ func limits(pkg map[string][]byte) []string {
 	}
 	names := map[string]bool{}
 	for _, name := range sortedKeys(pkg) {
-		if !isImage(pkg[name]) && len(pkg[name]) >= maxTextBytes {
-			add("%s: %d bytes; the directory wants a file that is not an image under %d", name, len(pkg[name]), maxTextBytes)
+		size := len(pkg[name])
+		img := isImage(pkg[name])
+		switch {
+		case size >= maxAnyBytes:
+			add("%s: %d bytes; the directory wants every file under %d", name, size, maxAnyBytes)
+		case name == iconPath: // iconProblems checks it
+		case !img && !isText(pkg[name]):
+			add("%s: neither text nor a complete image or font the directory takes", name)
+		case !img && size >= maxTextBytes:
+			add("%s: %d bytes; the directory wants a file that is not an image or a font under %d", name, size, maxTextBytes)
 		}
 		if parts := strings.Split(name, "/"); parts[0] == "skills" {
 			names[parts[1]] = true
 		}
 	}
+	problems = append(problems, nameProblems(pkg)...)
 	return append(append(problems, readmeProblems(string(pkg[readmePath]), names)...), iconProblems(pkg[iconPath])...)
 }
 
@@ -197,31 +267,44 @@ func relative(link string) bool {
 	return err != nil || (!u.IsAbs() && !strings.HasPrefix(link, "#"))
 }
 
+// fenceRe matches a line that opens or closes a fenced code block.
+var fenceRe = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
+
+// outsideCode returns the lines of a Markdown page that are in no code block,
+// fenced or indented. An indented line that carries on a paragraph is text.
+func outsideCode(text string) string {
+	var prose []string
+	fence := "" // the marker that opened the current block
+	blank := true
+	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		m := fenceRe.FindStringSubmatch(line)
+		switch {
+		case fence != "":
+			// It closes on the same marker, at least as long, and nothing else.
+			if m != nil && strings.HasPrefix(m[1], fence) && strings.TrimSpace(m[2]) == "" {
+				fence = ""
+			}
+			blank = true
+		case m != nil:
+			fence = m[1]
+		case strings.TrimSpace(line) == "":
+			blank = true
+		case blank && (strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t")):
+		default:
+			prose = append(prose, line)
+			blank = false
+		}
+	}
+	return strings.Join(prose, "\n")
+}
+
 // readmeProblems checks the package's page: long enough for the directory,
 // which does not count words in code blocks; every skill named, since its
 // safety scan looks for behaviour the plugin does not disclose; and no
 // relative link, which would point at a file the package leaves out.
 func readmeProblems(text string, skills map[string]bool) []string {
 	var problems []string
-	var prose []string
-	fence := "" // the marker that opened the current code block
-	for _, line := range strings.Split(text, "\n") {
-		mark := ""
-		for _, m := range []string{"```", "~~~"} {
-			if strings.HasPrefix(strings.TrimSpace(line), m) {
-				mark = m
-			}
-		}
-		switch {
-		case fence == "" && mark != "":
-			fence = mark
-		case fence == "":
-			prose = append(prose, line)
-		case mark == fence:
-			fence = ""
-		}
-	}
-	body := strings.Join(prose, "\n")
+	body := outsideCode(text)
 	if n := len(strings.Fields(body)); n < minWords {
 		problems = append(problems, fmt.Sprintf("%s: %d words outside code blocks; the directory wants %d or more", readmePath, n, minWords))
 	}

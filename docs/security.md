@@ -39,6 +39,7 @@ The `cya-check` suite is a development tool. Since #97 a read-only part of it is
 - `repostate snapshot <owner/repo> <out.json>` and `unchanged snapshot <owner/repo> <out.json>` write a snapshot of GitHub state to the path given.
 - `repostate diff <a.json> <b.json> --json <out.json>` writes its comparison to the path given.
 - `skillzip build <out.zip>` writes the release zip of `skills/` to the path given.
+- `pluginpkg build <dir>` writes the plugin directory package to the folder given, which must be missing or empty. `pluginpkg check` writes nothing.
 
 These writes are local files a person asked for: `guide --write` and `regrade --write` write in the repository without being given a path, and every other one writes to the path given. They are not GitHub writes and they are not ledger entries.
 
