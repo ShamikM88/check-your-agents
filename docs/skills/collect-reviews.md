@@ -13,16 +13,18 @@ These are the only commands the skill runs. All are read-only.
 | Command | Use |
 |---|---|
 | `gh repo view` | Confirm the repository and its default branch |
-| `gh pr view <N> --json ...` | The pull request's title, branch, draft state and current head commit |
+| `gh pr view <N> --json ...` | The pull request's title, branch, draft state and current head commit, its reviews (`reviews`) and its conversation comments (`comments`) |
 | `gh pr diff <N>` | The code the findings point at |
-| `gh api repos/<owner>/<repo>/pulls/<N>/reviews`, `.../pulls/<N>/comments`, `.../issues/<N>/comments` | Read the three places reviews live (read requests only) |
+| `gh api --paginate repos/<owner>/<repo>/pulls/<N>/comments` | Read the inline review comments, every page (GET requests only; the host asks first) |
 | `git fetch`, `git show <commit>:<path>`, `git diff`, `git log` | Read the code at a commit |
+
+`gh api` is not pre-approved, because an allow-list cannot limit it to reads, so the host asks the user before each call. Every call is a GET request: never pass `-X` or `--method` with another method, never pass `-f`, `-F`, `--raw-field`, `--field` or `--input`, which make `gh api` send a POST, and never call `gh api graphql`, which always sends a POST. If a call is refused, say in the reply what was not read, and never present the result as complete without it.
 
 Permission: the host's gh sign-in with read access to the repository. This skill never handles credential values and posts, replies, resolves, approves or edits nothing.
 
 Its `allowed-tools` field limits Claude Code to these command families:
-`Bash(gh repo view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api:*), Bash(git fetch), Bash(git fetch origin), Bash(git show:*), Bash(git diff:*), Bash(git log:*)`.
-The `gh api` pattern allows any request method, so that the skill stays read-only rests on its instructions: it makes read requests only. Give the sign-in no more access than the work needs. Tools that do not read `allowed-tools` use their own approval settings.
+`Bash(gh repo view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(git fetch), Bash(git fetch origin), Bash(git show:*), Bash(git diff:*), Bash(git log:*)`.
+Give the sign-in no more access than the work needs. Tools that do not read `allowed-tools` use their own approval settings.
 
 ## What you get
 

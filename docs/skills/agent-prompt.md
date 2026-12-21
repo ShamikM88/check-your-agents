@@ -15,19 +15,19 @@ These are the only commands the skill runs. None writes to GitHub or to the work
 | Command | Use |
 |---|---|
 | `gh repo view` | Confirm the repository and its default branch |
-| `gh issue view <N> --comments` | Read an issue and all its comments, where approved wording and decisions often sit |
-| `gh pr view <N> --json headRefName,headRefOid,isDraft,statusCheckRollup,body`, `gh pr diff <N>` | A pull request's branch, exact head commit, draft state, checks and body |
-| `gh api --paginate repos/<owner>/<repo>/...` | Read reviews, comments and the ledger issue, every page (GET requests only) |
+| `gh issue view <N>`, then `gh issue view <N> --comments` | Read an issue's text, then its comments, where approved wording and decisions often sit; the second command does not print the issue's text |
+| `gh pr view <N> --json headRefName,headRefOid,isDraft,statusCheckRollup,body,reviews,comments`, `gh pr diff <N>` | A pull request's branch, exact head commit, draft state, checks, body, reviews and conversation |
+| `gh api --paginate repos/<owner>/<repo>/pulls/<N>/comments` | Read a pull request's inline review comments, every page (GET requests only; the host asks first) |
 | `git fetch`, `git rev-parse`, `git show <commit>:<path>`, `git log` | The default branch's commit, and the repository's own rules files |
 | `python3 .claude/skills/agent-prompt/scripts/assemble.py --set NAME=VALUE … [--review]` (or `python …`, or the folder where this skill is installed) | Print the guardrails, and the review block, with the placeholders filled; writes nothing |
 
-Every `gh api` call is a GET request: never pass `-X` or `--method` with another method, never pass `-f`, `-F`, `--raw-field`, `--field` or `--input`, which make `gh api` send a POST, and never call `gh api graphql`, which always sends a POST.
+`gh api` is not pre-approved, because an allow-list cannot limit it to reads, so the host asks the user before each call. Every call is a GET request: never pass `-X` or `--method` with another method, never pass `-f`, `-F`, `--raw-field`, `--field` or `--input`, which make `gh api` send a POST, and never call `gh api graphql`, which always sends a POST. If a call is refused, say in the reply what was not read, and never present the result as complete without it.
 
 Permission: the host's gh sign-in with read access to the repository. This skill never handles credential values and posts, sends, labels or edits nothing.
 
 Its `allowed-tools` field limits Claude Code to these command families:
-`Bash(gh repo view:*), Bash(gh issue view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh api:*), Bash(git fetch), Bash(git fetch origin), Bash(git rev-parse:*), Bash(git show:*), Bash(git log:*), Bash(python3 .claude/skills/agent-prompt/scripts/assemble.py:*), Bash(python .claude/skills/agent-prompt/scripts/assemble.py:*), Bash(python3 .agents/skills/agent-prompt/scripts/assemble.py:*), Bash(python .agents/skills/agent-prompt/scripts/assemble.py:*)`.
-The `gh api` pattern allows any request method, so that the skill stays read-only rests on its instructions: it makes read requests only. Give the sign-in no more access than the work needs. Tools that do not read `allowed-tools` use their own approval settings.
+`Bash(gh repo view:*), Bash(gh issue view:*), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(git fetch), Bash(git fetch origin), Bash(git rev-parse:*), Bash(git show:*), Bash(git log:*), Bash(python3 .claude/skills/agent-prompt/scripts/assemble.py:*), Bash(python .claude/skills/agent-prompt/scripts/assemble.py:*), Bash(python3 .agents/skills/agent-prompt/scripts/assemble.py:*), Bash(python .agents/skills/agent-prompt/scripts/assemble.py:*)`.
+Give the sign-in no more access than the work needs. Tools that do not read `allowed-tools` use their own approval settings.
 
 ## What you get
 

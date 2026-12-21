@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -189,8 +190,63 @@ func CheckDir(dir string) []string {
 	if at, ok := fm["allowed-tools"]; ok {
 		if _, isString := at.(string); !isString {
 			problem("S16: allowed-tools must be a space-separated string")
+		} else if tool := preapprovesGhAPI(at.(string)); tool != "" {
+			// C1 is this repository's own rule, not the specification's.
+			problem("C1: allowed-tools pre-approves gh api through %s, and an allow-list cannot limit gh api to reads", tool)
 		}
 	}
 
 	return problems
+}
+
+// bashToolRe matches a Bash entry of an allowed-tools value, with the command
+// pattern in its brackets when it has one.
+var bashToolRe = regexp.MustCompile(`\bBash\b(?:\(([^)]*)\))?`)
+
+// ghAPIRe finds a gh api call anywhere in a command, whether gh is named
+// bare, by its path, as gh.exe or after a wrapper. Its last group is what
+// follows, which is empty for the bare command.
+var ghAPIRe = regexp.MustCompile(`(?:^|[\s/])gh(?:\.exe)?\s+api(?:$|\s+(.*))`)
+
+// ghCutRe matches a prefix that stops at gh, or part of the way into "api".
+var ghCutRe = regexp.MustCompile(`(?:^|[\s/])gh(?:\.exe)?(?:\s+ap?)?$`)
+
+// wrapperRe matches a prefix that starts with a program whose work is to run
+// another command. What follows it is not read: options, their values and the
+// command itself cannot be told apart safely, so any wildcard is refused.
+var wrapperRe = regexp.MustCompile(`^(?:\w+=\S*\s+)*(?:\S*/)?(?:env|command|exec|eval|sudo|xargs|nohup|nice|time|timeout)(?:\.exe)?(?:\s|$)`)
+
+// interpreterRe matches a prefix that starts with a shell or a language and
+// does not go on to name a script file.
+var interpreterRe = regexp.MustCompile(`^(?:\w+=\S*\s+)*(?:\S*/)?(?:bash|sh|zsh|cmd|powershell|pwsh|python[\d.]*|py|node|deno|bun|perl|ruby|php)(?:\.exe)?(?:\s+[-/]|$)`)
+
+// preapprovesGhAPI returns the first Bash entry of an allowed-tools value that
+// lets a gh api call run without asking, or "" when none does (#137). A
+// pattern with a wildcard allows every command that starts with the text
+// before it, so one that stops short of "gh api" covers it too. It knows the
+// forms above and cannot know every program that starts another, so a test
+// also holds this repository's own skills to a list of commands.
+func preapprovesGhAPI(tools string) string {
+	for _, m := range bashToolRe.FindAllStringSubmatch(tools, -1) {
+		pattern := strings.ToLower(strings.Join(strings.Fields(m[1]), " "))
+		pattern = strings.NewReplacer(`"`, "", "'", "", `\`, "/").Replace(pattern)
+		prefix, _, wild := strings.Cut(pattern, "*")
+		prefix = strings.TrimSpace(strings.TrimSuffix(prefix, ":"))
+		if prefix == "" {
+			return m[0]
+		}
+		if call := ghAPIRe.FindStringSubmatch(prefix); call != nil && (wild || call[1] != "") {
+			return m[0]
+		}
+		if !wild {
+			continue
+		}
+		// A single word cut short, such as "g*" or "/usr/bin/*".
+		word := prefix[strings.LastIndex(prefix, "/")+1:]
+		short := !strings.Contains(prefix, " ") && strings.HasPrefix("gh", word)
+		if short || ghCutRe.MatchString(prefix) || wrapperRe.MatchString(prefix) || interpreterRe.MatchString(prefix) {
+			return m[0]
+		}
+	}
+	return ""
 }

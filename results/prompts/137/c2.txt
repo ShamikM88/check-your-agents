@@ -1,0 +1,1 @@
+Use the verify-claims skill. Check the document c2-sample.md in this folder against ShamikM88/check-your-agents-sandbox and give me the report.

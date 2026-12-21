@@ -26,7 +26,7 @@ go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> # expected state, f
 go run ./cmd/cya-check lifecycle <ledger.md> <expected.json> --protocol 0.1  # its protocol version (default 0.1)
 go run ./cmd/cya-check ledger <owner/repo> <issue> [--protocol 0.3]  # the four steps for one live ledger, in one command
 go run ./cmd/cya-check frozen                                 # protocol.md vs the 0.3 pin; protocol-0.2.md vs Appendix A and the 0.2 pin; protocol-0.1.md vs the 0.1 pin
-go run ./cmd/cya-check skills <path/to/skill-dir>            # S1-S16
+go run ./cmd/cya-check skills <path/to/skill-dir>            # S1-S16, C1
 go run ./cmd/cya-check words                                  # paste-in block word count
 go run ./cmd/cya-check links                                  # relative links resolve
 go run ./cmd/cya-check scan                                   # secret-pattern scan of tracked files (CYA_DENYLIST if set)
@@ -565,6 +565,7 @@ intentional and documented:
 | S14 | `compatibility`, when provided, must be a string of 1-500 characters | D4: an empty value fails; the validator passes it |
 | S15 | `metadata`, when present, must be a mapping of string keys to string values | the validator coerces values to strings |
 | S16 | only the six specification fields are allowed (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`); `allowed-tools` must be a string | same |
+| C1 | `allowed-tools` pre-approves no `gh api` call: not `Bash(gh api:*)`, nor a wider pattern that covers it (`Bash(gh:*)`, `Bash(*)`, a bare `Bash`), nor `gh` named by its path, as `gh.exe` or through a common wrapper or interpreter such as `env`, `bash -c` or `python -c`. It cannot know every program that starts another, and does not look into a script the skill names; a test also holds this repository's own skills to a list of known commands | not in the specification; this repository's rule (#137), since a pattern matches on the command's prefix and cannot keep the write methods out |
 
 S17 to S20 (body recommendations) are not enforced. Lengths (S4, S10, S14)
 are counted in Unicode code points.

@@ -1,7 +1,7 @@
 ---
 name: verify-claims
 description: Check every factual claim in a document, a pull request description or an OUTCOME entry against the repository and GitHub, and return one verdict per claim with the check behind it, as of a stated commit. Read-only unless the user asks to apply fixes. Works without any repository profile. Use when a document's facts should be checked before it is used, for example "fact-check this" or "verify the PR description".
-allowed-tools: Bash(gh repo view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh run list:*), Bash(gh api:*), Bash(git fetch), Bash(git fetch origin), Bash(git log:*), Bash(git show:*), Bash(git rev-list:*), Bash(git rev-parse:*), Bash(git ls-files:*)
+allowed-tools: Bash(gh repo view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh run list:*), Bash(git fetch), Bash(git fetch origin), Bash(git log:*), Bash(git show:*), Bash(git rev-list:*), Bash(git rev-parse:*), Bash(git ls-files:*)
 compatibility: Requires the GitHub CLI (gh) signed in with read access to the repository, and git. Read-only on GitHub and the repository unless the user asks it to edit a file they name. No other file writes.
 license: MIT
 metadata:
@@ -24,9 +24,11 @@ These are the only commands this skill runs. All are read-only.
 
 | Command | Use |
 |---|---|
-| `gh repo view`, `gh pr list`, `gh pr view`, `gh issue list`, `gh issue view`, `gh run list` | Counts, states, dates and CI results |
-| `gh api repos/<owner>/<repo>/...` | Read a commit's pull requests, an entry's comment, and similar (read requests only) |
+| `gh repo view`, `gh pr list`, `gh pr view`, `gh issue list`, `gh issue view`, `gh run list` | Counts, states, dates and CI results; `gh pr list --state all --search <commit>` finds a commit's pull requests |
+| `gh api repos/<owner>/<repo>/...` | Read what the commands above cannot, such as one comment by its ID (GET requests only; the host asks first) |
 | `git fetch`, `git log`, `git show`, `git rev-list`, `git rev-parse`, `git ls-files` | History, files and commit IDs |
+
+`gh api` is not pre-approved, because an allow-list cannot limit it to reads, so the host asks the user before each call. Every call is a GET request: never pass `-X` or `--method` with another method, never pass `-f`, `-F`, `--raw-field`, `--field` or `--input`, which make `gh api` send a POST, and never call `gh api graphql`, which always sends a POST. If a call is refused, say in the reply what was not read, and never present the result as complete without it.
 
 Permission: the host's gh sign-in with read access to the repository. This skill never handles credential values and changes nothing on GitHub.
 
