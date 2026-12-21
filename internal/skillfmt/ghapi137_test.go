@@ -59,6 +59,11 @@ func TestSkill_C1_NoPreapprovedGhAPI(t *testing.T) {
 		"Bash(perl -e *)",
 		"Bash(timeout 60 *)",
 		"Bash(env GH_HOST=example.com *)",
+		"Bash(timeout 60 python -c:*)",
+		"Bash(env -u FOO python -c:*)",
+		"Bash(sudo -u other nice -n 5 *)",
+		"Bash(FOO=1 python -c:*)",
+		"Bash(python -m demo:*)",
 	} {
 		if p := skillWithTools(t, tools); len(p) != 1 || !strings.Contains(p[0], "C1") {
 			t.Errorf("allowed-tools %q: problems = %q, want one C1 problem", tools, p)
@@ -74,6 +79,8 @@ func TestSkill_C1_NoPreapprovedGhAPI(t *testing.T) {
 		"Bash(gh api)", // the exact command alone, which calls nothing
 		"Bash(git log --grep=high:*)",
 		"Bash(/usr/bin/git log:*)",
+		"Bash(node scripts/build.js:*)",
+		"Bash(timeout 60 git log)",
 		"Bash([DateTime]::UtcNow.ToString:*)",
 	} {
 		if p := skillWithTools(t, tools); len(p) != 0 {

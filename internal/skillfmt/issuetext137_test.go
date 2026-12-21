@@ -31,14 +31,17 @@ func readsCommentsOnly(line string) bool {
 
 func TestReadsCommentsOnly(t *testing.T) {
 	for line, want := range map[string]bool{
-		"| `gh issue view <N> --comments` | Read an issue |":                               true,
-		"| `gh pr view <N>`, then `gh issue view <N> --comments` | Read |":                 true,
-		"| `gh issue view <N> --json title`, then `gh issue view <N> --comments` | Read |": true,
-		"| `gh issue view <N> --comments`, then `gh issue view <N>` | Read |":              true,
-		"| `gh issue view <N> --web`, then `gh issue view <N> --comments` | Read |":        true,
-		"| `gh issue view <N>`, then `gh issue view <N> --comments` | Read |":              false,
-		"| `gh issue view <N>`, then the same with `--comments` | Read |":                  false,
-		"| `gh issue view <N>` | Read |":                                                   false,
+		"| `gh issue view <N> --comments` | Read an issue |":                                                   true,
+		"| `gh pr view <N>`, then `gh issue view <N> --comments` | Read |":                                     true,
+		"| `gh issue view <N> --json title`, then `gh issue view <N> --comments` | Read |":                     true,
+		"| `gh issue view <N> --comments`, then `gh issue view <N>` | Read |":                                  true,
+		"| `gh issue view <N> --web`, then `gh issue view <N> --comments` | Read |":                            true,
+		"| `gh issue view <N> --web --repo <owner/repo>`, then `gh issue view <N> --comments` | Read |":        true,
+		"| `gh issue view <N> --json title --repo <owner/repo>`, then `gh issue view <N> --comments` | Read |": true,
+		"| `gh issue view <N> --repo <owner/repo>`, then the same with `--comments` | Read |":                  false,
+		"| `gh issue view <N>`, then `gh issue view <N> --comments` | Read |":                                  false,
+		"| `gh issue view <N>`, then the same with `--comments` | Read |":                                      false,
+		"| `gh issue view <N>` | Read |":                                                                       false,
 	} {
 		if got := readsCommentsOnly(line); got != want {
 			t.Errorf("readsCommentsOnly(%q) = %v, want %v", line, got, want)
