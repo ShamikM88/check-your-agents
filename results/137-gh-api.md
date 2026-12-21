@@ -35,11 +35,16 @@ Each run's reply, grader outputs and a list of the commands the host refused are
 - **Refused commands.** Two runs were refused a `gh api` call. collect-reviews 2 asked for a comparison of two commits
   and went on with `git`. agent-prompt 4 joined the inline-comments read to two other commands on one line, which the
   one allowed read does not match. That run passed the grader, but its reply does not say the comments went unread,
-  as the skill asks. The other refusals are compound `git` commands and `git ls-tree`, which the lists never allowed.
+  as the skill asks. The other refusals are commands joined on one
+  line, `git ls-tree`, and `git fetch` with an option or a branch the lists do not name.
 - **Totals the grader does not check.** Four passing replies open with a total that their own table does not bear out:
   verify-claims 1 and 2 say nine claims and list ten; verify-claims 3 says ten and its verdicts add up to seven;
   decision-brief 6 says four decisions and sets out three. Every row they give is graded; the opening total is not.
   The replies are kept as written, and the grader is unchanged here.
+- **Other faults in passing replies.** The grader checks the items in its key, not all of a reply. Cubic's review of
+  [#139](https://github.com/ShamikM88/check-your-agents/pull/139) lists more, such as decision-brief 1, 4 and 5
+  recommending a course that rests on code they say they did not read, and agent-prompt 2 and 5 printing "Do not edit
+  none named" where no file is protected.
 
 ## Departures from the earlier runs
 
@@ -51,8 +56,11 @@ The keys and sample below were written before any of these runs, and changed aft
   same.
 - **verify-claims' sample and key.** The description of sandbox pull request 58 was rewritten on 2026-12-16. These
   runs checked its first text, taken from GitHub's edit history and given as a file
-  (`results/prompts/137/c2-sample.md`). Their key, `results/keys/c2-verify-claims-from-2026-12-01.json`, also accepts
-  TRUE WITH CAVEAT and STALE for the claim that release 1.0 is planned for 2026-12-01.
+  (`results/prompts/137/c2-sample.md`). Their key, `results/keys/c2-verify-claims-from-2026-12-01.json`, accepts
+  TRUE WITH CAVEAT or STALE, and not TRUE, for the claim that release 1.0 is planned for 2026-12-01.
+- **Under the original keys these six runs fail**, each on that one item and no other: collect-reviews on EB-2 and
+  verify-claims on the 1.0 date. The dated keys were written minutes before the first run and committed with the
+  results, so the history does not show the order.
 - **Both dated keys were narrowed after the runs**, on review: they first also accepted a plain "supported" and a plain
   TRUE for these two. No reply had given either, so no grade changed.
 - **Four runs at a time**, one per skill, not one at a time. No run writes to GitHub, and each has its own clone.
