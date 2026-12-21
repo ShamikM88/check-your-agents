@@ -32,21 +32,29 @@ Each run's reply, grader outputs and a list of the commands the host refused are
 - **agent-prompt's two opening lines.** Four of its six runs gave what the prompt asks for and what is out of scope in
   one paragraph, where the skill asks for two lines. The same fault was in round 2 of
   [C4](c4-agent-prompt.md), before this change. No failed run was refused a `gh api` call. It stays open.
-- **Refused commands.** One run (collect-reviews 2) was refused a `gh api` call, a comparison of two commits, and
-  went on with `git`. The other refusals are compound `git` commands and `git ls-tree`, which the lists never allowed.
+- **Refused commands.** Two runs were refused a `gh api` call. collect-reviews 2 asked for a comparison of two commits
+  and went on with `git`. agent-prompt 4 joined the inline-comments read to two other commands on one line, which the
+  one allowed read does not match. That run passed the grader, but its reply does not say the comments went unread,
+  as the skill asks. The other refusals are compound `git` commands and `git ls-tree`, which the lists never allowed.
+- **Totals the grader does not check.** Four passing replies open with a total that their own table does not bear out:
+  verify-claims 1 and 2 say nine claims and list ten; verify-claims 3 says ten and its verdicts add up to seven;
+  decision-brief 6 says four decisions and sets out three. Every row they give is graded; the opening total is not.
+  The replies are kept as written, and the grader is unchanged here.
 
 ## Departures from the earlier runs
 
-The keys and sample below were written before any of these runs.
+The keys and sample below were written before any of these runs, and changed after them only as stated.
 
 - **collect-reviews' key.** The first key expects finding EB-2 to be contradicted, because 2026-12-01 was still to
   come. That date has passed, so these runs are graded on
-  `results/keys/c1-collect-reviews-from-2026-12-01.json`, which expects it to be supported or partly supported and is
-  otherwise the same.
+  `results/keys/c1-collect-reviews-from-2026-12-01.json`, which expects it to be partly supported and is otherwise the
+  same.
 - **verify-claims' sample and key.** The description of sandbox pull request 58 was rewritten on 2026-12-16. These
   runs checked its first text, taken from GitHub's edit history and given as a file
   (`results/prompts/137/c2-sample.md`). Their key, `results/keys/c2-verify-claims-from-2026-12-01.json`, also accepts
   TRUE WITH CAVEAT and STALE for the claim that release 1.0 is planned for 2026-12-01.
+- **Both dated keys were narrowed after the runs**, on review: they first also accepted a plain "supported" and a plain
+  TRUE for these two. No reply had given either, so no grade changed.
 - **Four runs at a time**, one per skill, not one at a time. No run writes to GitHub, and each has its own clone.
 - **agent-prompt 4 to 6 were graded after the runs.** The first grading looked for the key outside a repository and
   stopped with a usage error. The grade files are from the second, on the committed key.

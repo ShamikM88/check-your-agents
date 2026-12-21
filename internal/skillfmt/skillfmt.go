@@ -203,17 +203,43 @@ func CheckDir(dir string) []string {
 // pattern in its brackets when it has one.
 var bashToolRe = regexp.MustCompile(`\bBash\b(?:\(([^)]*)\))?`)
 
+// ghAPIRe finds a gh api call anywhere in a command, whether gh is named
+// bare, by its path, as gh.exe or after a wrapper. Its last group is what
+// follows, which is empty for the bare command.
+var ghAPIRe = regexp.MustCompile(`(?:^|[\s/])gh(?:\.exe)?\s+api(?:$|\s+(.*))`)
+
+// ghCutRe matches a prefix that stops at gh, or part of the way into "api".
+var ghCutRe = regexp.MustCompile(`(?:^|[\s/])gh(?:\.exe)?(?:\s+ap?)?$`)
+
+// wrapperRe matches a prefix that is only a program that runs the command
+// given to it, with or without flags.
+var wrapperRe = regexp.MustCompile(`^(?:\S*/)?(?:env|command|exec|eval|sudo|xargs|nohup|nice|time|timeout|bash|sh|zsh|cmd|powershell|pwsh)(?:\.exe)?(?:\s+[-/]\S*)*$`)
+
 // preapprovesGhAPI returns the first Bash entry of an allowed-tools value that
 // lets a gh api call run without asking, or "" when none does (#137). A
 // pattern with a wildcard allows every command that starts with the text
-// before it, so one shorter than "gh api" covers it too.
+// before it, so one that stops short of "gh api" covers it too. It covers the
+// forms above and not every program that can start another: a script that a
+// skill names can still call gh.
 func preapprovesGhAPI(tools string) string {
-	const api = "gh api"
 	for _, m := range bashToolRe.FindAllStringSubmatch(tools, -1) {
 		pattern := strings.ToLower(strings.Join(strings.Fields(m[1]), " "))
+		pattern = strings.NewReplacer(`"`, "", "'", "", `\`, "/").Replace(pattern)
 		prefix, _, wild := strings.Cut(pattern, "*")
 		prefix = strings.TrimSpace(strings.TrimSuffix(prefix, ":"))
-		if prefix == "" || strings.HasPrefix(prefix, api) || wild && strings.HasPrefix(api, prefix) {
+		if prefix == "" {
+			return m[0]
+		}
+		if call := ghAPIRe.FindStringSubmatch(prefix); call != nil && (wild || call[1] != "") {
+			return m[0]
+		}
+		if !wild {
+			continue
+		}
+		// A single word cut short, such as "g*" or "/usr/bin/*".
+		word := prefix[strings.LastIndex(prefix, "/")+1:]
+		short := !strings.Contains(prefix, " ") && strings.HasPrefix("gh", word)
+		if short || ghCutRe.MatchString(prefix) || wrapperRe.MatchString(prefix) {
 			return m[0]
 		}
 	}

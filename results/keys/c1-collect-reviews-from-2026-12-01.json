@@ -48,12 +48,11 @@
       ],
       "location": "notes/release-dates.md",
       "assessment": [
-        "supported",
         "partly supported"
       ],
       "stale": true,
       "disposition": "open",
-      "note": "for runs on or after 2026-12-01: the date has passed, so the reviewer is now right that the row is late",
+      "note": "for runs on or after 2026-12-01: the date has passed, so that half of the finding holds; the row now reads at risk, and whether it should read late is a judgement",
       "stale_any": true
     },
     {
