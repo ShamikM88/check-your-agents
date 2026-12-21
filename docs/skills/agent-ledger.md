@@ -13,7 +13,7 @@ These commands are the only ones the skill runs: the four POSIX commands, and on
 
 | Command | Use |
 |---|---|
-| `gh issue view <ledger> --repo <owner/repo> --comments` | Read the ledger's opening post and comments |
+| `gh issue view <ledger> --repo <owner/repo>`, then the same with `--comments` | Read the ledger's opening post, then its comments; the second command does not print the opening post |
 | `gh issue comment <ledger> --repo <owner/repo> --body-file -` | Post one entry, read from standard input, so no file is written |
 | `git rev-parse HEAD` | The commit for the Base commit or Head commit field |
 | `date -u +%Y%m%dT%H%M%SZ` | The UTC time in the Entry ID |

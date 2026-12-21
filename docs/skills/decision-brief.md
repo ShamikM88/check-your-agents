@@ -15,7 +15,7 @@ These are the only commands the skill runs. None writes to GitHub or to the work
 | Command | Use |
 |---|---|
 | `gh repo view` | Confirm the repository and its default branch |
-| `gh issue view <N> --comments` | Read an issue and all its comments, where decisions and earlier answers often sit |
+| `gh issue view <N>`, then `gh issue view <N> --comments` | Read an issue's text, then its comments, where decisions and earlier answers often sit; the second command does not print the issue's text |
 | `gh pr view <N>`, `gh pr view <N> --json reviews,comments`, `gh pr diff <N>` | Read a pull request, its reviews and conversation, and the code a decision rests on |
 | `gh api --paginate repos/<owner>/<repo>/pulls/<N>/comments` | Read a pull request's inline review comments, every page (GET requests only; the host asks first) |
 | `git fetch`, `git show <commit>:<path>`, `git diff`, `git log` | Read the code at a commit |
