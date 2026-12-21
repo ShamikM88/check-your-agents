@@ -565,7 +565,7 @@ intentional and documented:
 | S14 | `compatibility`, when provided, must be a string of 1-500 characters | D4: an empty value fails; the validator passes it |
 | S15 | `metadata`, when present, must be a mapping of string keys to string values | the validator coerces values to strings |
 | S16 | only the six specification fields are allowed (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`); `allowed-tools` must be a string | same |
-| C1 | `allowed-tools` pre-approves no `gh api` call: not `Bash(gh api:*)`, nor a wider pattern that covers it (`Bash(gh:*)`, `Bash(*)`, a bare `Bash`), nor `gh` named by its path, as `gh.exe` or through a wrapper such as `env` or `bash -c`; a script the skill names is not looked into | not in the specification; this repository's rule (#137), since a pattern matches on the command's prefix and cannot keep the write methods out |
+| C1 | `allowed-tools` pre-approves no `gh api` call: not `Bash(gh api:*)`, nor a wider pattern that covers it (`Bash(gh:*)`, `Bash(*)`, a bare `Bash`), nor `gh` named by its path, as `gh.exe` or through a common wrapper or interpreter such as `env`, `bash -c` or `python -c`. It cannot know every program that starts another, and does not look into a script the skill names; a test also holds this repository's own skills to a list of known commands | not in the specification; this repository's rule (#137), since a pattern matches on the command's prefix and cannot keep the write methods out |
 
 S17 to S20 (body recommendations) are not enforced. Lengths (S4, S10, S14)
 are counted in Unicode code points.

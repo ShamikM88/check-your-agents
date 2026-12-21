@@ -22,7 +22,7 @@ func readsCommentsOnly(line string) bool {
 		return false
 	}
 	for _, cmd := range issuePlainRe.FindAllString(line[:at[0]], -1) {
-		if !strings.Contains(cmd, "--comments") && !strings.Contains(cmd, "--json") {
+		if !strings.Contains(cmd, " --") || strings.HasSuffix(cmd, " --repo <owner/repo>`") {
 			return false
 		}
 	}
