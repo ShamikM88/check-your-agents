@@ -35,6 +35,8 @@ ledger skill and a compatibility guide, with four read-only companion skills. Co
 - [Build plan](docs/build-plan.md): what 0.1 delivers, in what order, and how each piece is checked.
 - [Reference ledger](docs/reference-ledger.md): a worked, synthetic ledger on real GitHub comments. It shows every protocol
   test case except the planted instruction, which the ledger skill's agent runs test.
+- [Check your ledger](docs/check-your-ledger.md): check a ledger issue in your own repository with one read-only
+  workflow, with no Go and no clone ([#97](../../issues/97)).
 - [The agent-ledger skill](docs/skills/agent-ledger.md): a skill that keeps the ledger for tools that load skills, such
   as Claude Code. Codex uses the same skill format, but no Codex run was made for 0.1.
 - [The collect-reviews skill](docs/skills/collect-reviews.md): a read-only companion that gathers every review of a pull
@@ -54,7 +56,7 @@ ledger skill and a compatibility guide, with four read-only companion skills. Co
 - [Compatibility](docs/compatibility.md): which tools were tested at which of the four levels, counted from the graded runs.
 - [Comparison](docs/comparison.md): how MAC and Multi-Agent Ledger compare with 0.1, and what each does better.
 - [Check suite](docs/checks.md): every check `cya-check` runs, its rules, and how to run it.
-- [Agent ledger](../../issues/83): this repository's own ledger, under protocol 0.2. [The first ledger](../../issues/1) was kept while the protocol and its checks were being built, so many of its entries do not pass `cya-check entries` ([#40](../../issues/40)).
+- [Agent ledger](../../issues/83): this repository's own ledger, under protocol 0.2. It closed on 2026-12-21, with no open claims. [The first ledger](../../issues/1) was kept while the protocol and its checks were being built, so many of its entries do not pass `cya-check entries` ([#40](../../issues/40)).
 
 ## Licence
 
